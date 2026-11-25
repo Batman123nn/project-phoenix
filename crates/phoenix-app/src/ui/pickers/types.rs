@@ -70,4 +70,5 @@ pub struct Frecency {
     pub favorite_sounds: Vec<u64>,
     pub played_sounds: Vec<u64>,
     pub commands: Vec<String>,
+    pub places: std::collections::HashMap<u64, i64>,
 }

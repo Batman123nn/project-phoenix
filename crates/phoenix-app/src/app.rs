@@ -837,6 +837,7 @@ impl PhoenixApp {
         crate::ui::search::on_context_change(self, cx);
         crate::notifications::clear(id.0);
         crate::ui::chat::voice_message::on_channel_change(self, cx);
+        crate::ui::switcher::visit(self, id);
         if !guild.is_some_and(ui::join_flow::is_lurking) {
             self.last_channel.insert(guild, id);
             self.nav_channel_selected(guild);

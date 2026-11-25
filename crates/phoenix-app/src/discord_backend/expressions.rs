@@ -136,6 +136,7 @@ pub(super) async fn frecency(s: Arc<Session>) -> Result<crate::ui::pickers::type
         favorite_sounds: f.favorite_sounds(),
         played_sounds: f.played_sounds_ranked(),
         commands: f.commands_ranked_at(&order, now),
+        places: f.places_at(now),
     })
 }
 
