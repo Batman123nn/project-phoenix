@@ -333,7 +333,7 @@ fn render_text_area(app: &PhoenixApp, window: &mut Window, cx: &mut Context<Phoe
     let reply = reply_bar(app, cx);
     let sched = if reply.is_none() { super::scheduled::bar(app, cx) } else { None };
     let has_banner = reply.is_some() || sched.is_some();
-    let tray = upload_tray(app, cx);
+    let tray = upload_tray(app, Tray::Chat, cx);
     let blocked = channel_read_only(app);
     let show_send_button = should_show_send_button(app.prefs.local.flag("send-btn", false), blocked);
     let can_send = !placeholder_empty || !app.chat.uploads.is_empty();
