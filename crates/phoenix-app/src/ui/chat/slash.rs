@@ -112,7 +112,15 @@ pub fn cached_commands(app: &PhoenixApp, cx: &App) -> Vec<SlashCommand> {
 }
 
 pub fn message_commands(app: &PhoenixApp, cx: &App) -> Vec<SlashCommand> {
-    let mut v: Vec<SlashCommand> = cached_commands(app, cx).into_iter().filter(|c| c.kind == 3).collect();
+    context_commands(app, 3, cx)
+}
+
+pub fn user_commands(app: &PhoenixApp, cx: &App) -> Vec<SlashCommand> {
+    context_commands(app, 2, cx)
+}
+
+fn context_commands(app: &PhoenixApp, kind: u8, cx: &App) -> Vec<SlashCommand> {
+    let mut v: Vec<SlashCommand> = cached_commands(app, cx).into_iter().filter(|c| c.kind == kind).collect();
     v.sort_by(|a, b| a.app_name.cmp(&b.app_name).then(a.name.cmp(&b.name)));
     v
 }
@@ -122,7 +130,7 @@ pub fn run_message_command(app: &mut PhoenixApp, cmd: SlashCommand, ch: Id, targ
     let nonce = next_nonce();
     let bot = cmd.bot_id.or(cmd.app_id).unwrap_or(Id(0));
     command_msg::track(nonce, command_msg::Pending { channel: ch, app_name: cmd.app_name.clone(), phase: command_msg::Phase::Sending, interaction: None });
-    let ph = command_msg::placeholder(app, ch, nonce, bot, &cmd.name, cmd.kind, None);
+    let ph = command_msg::placeholder(app, ch, nonce, bot, &cmd.name, cmd.kind, (cmd.kind == 2).then_some(target));
     app.append_message(ph, cx);
     let fut = app.backend.parity(ParityRequest::ContextCommand { guild, channel: ch, command: cmd.raw.clone(), target, nonce });
     cx.spawn(async move |this, cx| {
@@ -356,7 +364,7 @@ pub fn submit(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<Phoeni
         nonce,
         command_msg::Pending { channel: ch, app_name: cmd.app_name.clone(), phase: command_msg::Phase::Sending, interaction: None },
     );
-    let ph = command_msg::placeholder(app, ch, nonce, bot, &cmd.name, cmd.kind, None);
+    let ph = command_msg::placeholder(app, ch, nonce, bot, &cmd.name, cmd.kind, (cmd.kind == 2).then_some(target));
     app.append_message(ph, cx);
     let fut = app.backend.parity(ParityRequest::RunCommand { guild, channel: ch, command: cmd.raw.clone(), options, nonce });
     app.composer.update(cx, |s, cx| s.set_value("", window, cx));

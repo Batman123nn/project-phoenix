@@ -106,7 +106,30 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
         }
     }
     if g.is_some() {
-        items.push(MenuItem::submenu(crate::t!("menu.apps"), vec![MenuItem::disabled(crate::t!("menu.apps_none"), None)]));
+        let ch = app.selected_channel.filter(|c| app.channels.get(c).is_some_and(|c| c.guild == g));
+        if ch.is_some() {
+            crate::ui::chat::slash::ensure_loaded(app, cx);
+        }
+        let cmds = if ch.is_some() { crate::ui::chat::slash::user_commands(app, cx) } else { Vec::new() };
+        let apps: Vec<MenuItem> = match ch {
+            Some(ch) if !cmds.is_empty() => cmds
+                .into_iter()
+                .map(|c| {
+                    let ee = e.clone();
+                    let icon = crate::ui::chat::slash::app_icon(&c, 20.);
+                    let label: gpui::SharedString = c.name.clone().into();
+                    let run: context_menu::Handler = Rc::new(move |_, w, cx| {
+                        let c = c.clone();
+                        OPEN.with(|o| *o.borrow_mut() = None);
+                        w.refresh();
+                        ee.update(cx, |a, cx| crate::ui::chat::slash::run_message_command(a, c, ch, u, cx))
+                    });
+                    MenuItem::leading(label, icon, None, Some(run))
+                })
+                .collect(),
+            _ => vec![MenuItem::disabled(crate::t!("menu.apps_none"), None)],
+        };
+        items.push(MenuItem::submenu_with_icon(crate::t!("menu.apps"), "apps", apps));
     }
     if !me {
         if !bot {
