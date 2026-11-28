@@ -49,6 +49,7 @@ pub mod slash;
 pub mod spoiler;
 pub mod system;
 pub mod embed_rules;
+pub mod file_drop;
 pub mod skeleton;
 pub use state::ChatState;
 
@@ -110,16 +111,17 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
                 .flex()
                 .flex_row()
                 .child(
-                    panels::track_drop(div().id("chat-column"))
+                    panels::track_drop(div().id("chat-column"), file_drop::Zone::Chat)
                         .group("chat-drop")
                         .relative()
                         .flex_1()
                         .min_w_0()
                         .flex()
                         .flex_col()
-                        .on_drop(cx.listener(|a, paths: &gpui::ExternalPaths, _, cx| {
+                        .on_drop(cx.listener(|a, paths: &gpui::ExternalPaths, window, cx| {
+                            let direct = file_drop::shift_held() || window.modifiers().shift;
                             panels::drop_ended();
-                            a.add_paths(paths.paths().to_vec(), cx)
+                            a.drop_files(paths.paths().to_vec(), direct, window, cx)
                         }))
                         .children(thread_banner::render(app, cx))
                         .children(crate::ui::join_flow::verification_banner(app, cx))
@@ -145,7 +147,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
                                 .children(panels::jump_bar(app, cx)),
                         )
                         .child(composer::render(app, window, cx))
-                        .child(panels::drop_overlay(app))
+                        .children(panels::drop_overlay(app, file_drop::Zone::Chat, app.selected_channel))
                         .children(crate::ui::forum::render(app, cx)),
                 )
                 .when(search_results && !has_split, |d| d.child(div().flex_none().w(search_width)))

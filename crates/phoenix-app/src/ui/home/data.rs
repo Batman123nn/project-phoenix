@@ -45,6 +45,7 @@ pub struct ChannelExtra {
     pub slowmode: u32,
     pub bypass_slowmode: bool,
     pub send_blocked: bool,
+    pub attach_blocked: bool,
     pub thread_archived: bool,
     pub thread_locked: bool,
     pub can_manage_threads: bool,

@@ -937,8 +937,15 @@ pub fn thread_panel(app: &PhoenixApp, width: gpui::Pixels, cx: &mut Context<Phoe
         .is_some_and(|f| f.kind == crate::model::ChannelKind::Forum);
     let tk = |i: usize| c(crate::theme::tok(i));
     use crate::theme::generated::idx;
+    let overlay = drop_overlay(app, super::file_drop::Zone::Thread, Some(id));
     Some(
-        div()
+        track_drop(div().id("thread-panel"), super::file_drop::Zone::Thread)
+            .group("thread-drop")
+            .relative()
+            .on_drop(cx.listener(move |a, paths: &gpui::ExternalPaths, window, cx| {
+                drop_ended();
+                a.drop_in_thread(id, paths.paths().to_vec(), window, cx)
+            }))
             .w(width)
             .flex_none()
             .h_full()
@@ -1046,6 +1053,7 @@ pub fn thread_panel(app: &PhoenixApp, width: gpui::Pixels, cx: &mut Context<Phoe
                         )
                     }),
             )
+            .children(overlay)
             .into_any_element(),
     )
 }
@@ -1188,30 +1196,19 @@ pub fn jump_bar(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEle
     )
 }
 
-thread_local! {
-    static DROP_DRAG: std::cell::Cell<Option<(std::time::Instant, std::time::Instant)>> = const { std::cell::Cell::new(None) };
-}
-
 const DROP_ANIM_MS: f32 = 1435.;
 
-pub fn track_drop(el: gpui::Stateful<Div>) -> gpui::Stateful<Div> {
-    el.on_drag_move::<gpui::ExternalPaths>(|ev, window, _| {
-        let now = std::time::Instant::now();
+pub fn track_drop(el: gpui::Stateful<Div>, zone: super::file_drop::Zone) -> gpui::Stateful<Div> {
+    el.on_drag_move::<gpui::ExternalPaths>(move |ev, window, _| {
         let inside = ev.bounds.contains(&ev.event.position);
-        let cur = DROP_DRAG.get();
-        match (inside, cur) {
-            (true, Some((start, last))) if now.duration_since(last).as_secs_f32() < 1. => DROP_DRAG.set(Some((start, now))),
-            (true, _) => {
-                DROP_DRAG.set(Some((now, now)));
-                window.refresh();
-            }
-            (false, _) => DROP_DRAG.set(None),
+        if super::file_drop::drag_moved(zone, inside, window.modifiers().shift) {
+            window.refresh();
         }
     })
 }
 
 pub fn drop_ended() {
-    DROP_DRAG.set(None);
+    super::file_drop::ended();
 }
 
 fn keyframes(stops: &[(f32, f32)], p: f32) -> f32 {
@@ -1266,7 +1263,7 @@ fn upload_icons_at(ms: Option<f32>) -> AnyElement {
         .into_any_element()
 }
 
-fn drop_inner(name: SharedString, ms: Option<f32>) -> Div {
+fn drop_inner(title: SharedString, ms: Option<f32>) -> Div {
     let (to, ty) = ms.map_or((1., 0.), |ms| text_pose(ms, 175., 1000.));
     let (io, iy) = ms.map_or((1., 0.), |ms| text_pose(ms, 185., 1250.));
     div()
@@ -1290,7 +1287,7 @@ fn drop_inner(name: SharedString, ms: Option<f32>) -> Div {
                 .font_weight(FontWeight::BOLD)
                 .text_color(gpui::white())
                 .text_center()
-                .child(crate::t!("chat.upload_to", name = name)),
+                .child(title),
         )
         .child(
             div()
@@ -1307,37 +1304,44 @@ fn drop_inner(name: SharedString, ms: Option<f32>) -> Div {
         )
 }
 
-pub fn drop_overlay(app: &PhoenixApp) -> impl IntoElement {
+pub fn drop_overlay(app: &PhoenixApp, zone: super::file_drop::Zone, channel: Option<crate::model::Id>) -> Option<AnyElement> {
     use crate::theme::generated::idx;
     use gpui::AnimationExt;
-    let name = app.selected_channel.and_then(|c| app.channels.get(&c)).map(|c| c.name.clone()).unwrap_or_default();
+    let title = super::file_drop::title(app, channel?)?;
+    let group = match zone {
+        super::file_drop::Zone::Chat => "chat-drop",
+        super::file_drop::Zone::Thread => "thread-drop",
+    };
     let modal = div().w(z(310.)).h(z(170.)).rounded(z(10.)).bg(super::tk(idx::BRAND_500)).flex();
-    let modal = match DROP_DRAG.get().map(|(start, _)| start) {
+    let modal = match super::file_drop::drag_start(zone) {
         Some(start) if start.elapsed().as_secs_f32() * 1000. < DROP_ANIM_MS => modal
             .with_animation(
-                gpui::ElementId::Name(format!("drop-in-{start:?}").into()),
+                gpui::ElementId::Name(format!("drop-in-{group}-{start:?}").into()),
                 gpui::Animation::new(std::time::Duration::from_millis(DROP_ANIM_MS as u64)),
                 move |d, t| {
                     let ms = t * DROP_ANIM_MS;
                     let k = keyframes(&[(0., 0.99), (0.333334, 1.005), (0.541667, 0.995), (0.708334, 1.), (1., 1.)], ms / 800.);
-                    d.w(z(310. * k)).h(z(170. * k)).child(drop_inner(name.clone(), Some(ms)))
+                    d.w(z(310. * k)).h(z(170. * k)).child(drop_inner(title.clone(), Some(ms)))
                 },
             )
             .into_any_element(),
-        _ => modal.child(drop_inner(name, None)).into_any_element(),
+        _ => modal.child(drop_inner(title, None)).into_any_element(),
     };
-    div()
-        .absolute()
-        .top_0()
-        .left_0()
-        .size_full()
-        .invisible()
-        .group_drag_over::<gpui::ExternalPaths>("chat-drop", |s| s.visible())
-        .bg(super::tk(idx::OPACITY_BLACK_80))
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(modal)
+    Some(
+        div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full()
+            .invisible()
+            .group_drag_over::<gpui::ExternalPaths>(group, |s| s.visible())
+            .bg(super::tk(idx::OPACITY_BLACK_80))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(modal)
+            .into_any_element(),
+    )
 }
 
 #[cfg(test)]

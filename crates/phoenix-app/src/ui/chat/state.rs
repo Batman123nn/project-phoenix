@@ -217,6 +217,35 @@ pub fn is_image_name(name: &str) -> Option<gpui::ImageFormat> {
     })
 }
 
+fn read_paths(paths: Vec<PathBuf>, max: u64) -> Vec<Result<(String, Vec<u8>), String>> {
+    paths
+        .into_iter()
+        .filter(|p| p.is_file())
+        .map(|p| {
+            let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "file".into());
+            let len = std::fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
+            if len > max {
+                return Err(crate::t!("chat.too_large", name = name, max = max >> 20).to_string());
+            }
+            std::fs::read(&p).map(|b| (name.clone(), b)).map_err(|e| format!("{name}: {e}"))
+        })
+        .collect()
+}
+
+fn check_direct(files: &[(String, Vec<u8>)]) -> Result<(), SharedString> {
+    if files.len() > MAX_FILES {
+        return Err(crate::t!("chat.max_files", n = MAX_FILES));
+    }
+    if let Some((name, _)) = files.iter().find(|(_, b)| b.is_empty()) {
+        return Err(crate::t!("chat.empty_file", name = name));
+    }
+    let total: u64 = files.iter().map(|(_, b)| b.len() as u64).sum();
+    if total > phoenix_api::rest::uploads::MAX_TOTAL_SIZE {
+        return Err(crate::t!("chat.total_too_large", max = phoenix_api::rest::uploads::MAX_TOTAL_SIZE >> 20));
+    }
+    Ok(())
+}
+
 pub fn pending_file(name: String, bytes: Vec<u8>) -> PendingFile {
     let image = is_image_name(&name).map(|f| Arc::new(Image::from_bytes(f, bytes.clone())));
     PendingFile { name: name.into(), bytes: Arc::new(bytes), image, spoiler: false, blurred: None, description: String::new(), pre: None }
@@ -941,20 +970,7 @@ impl PhoenixApp {
 
     pub fn add_paths(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
         let max = self.upload_limit();
-        let task = cx.background_spawn(async move {
-            paths
-                .into_iter()
-                .filter(|p| p.is_file())
-                .map(|p| {
-                    let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "file".into());
-                    let len = std::fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
-                    if len > max {
-                        return Err(crate::t!("chat.too_large", name = name, max = max >> 20).to_string());
-                    }
-                    std::fs::read(&p).map(|b| (name.clone(), b)).map_err(|e| format!("{name}: {e}"))
-                })
-                .collect::<Vec<_>>()
-        });
+        let task = cx.background_spawn(async move { read_paths(paths, max) });
         cx.spawn(async move |this, cx| {
             let files = task.await;
             let _ = this.update(cx, |this, cx| {
@@ -965,6 +981,69 @@ impl PhoenixApp {
                         }
                         Err(e) => this.chat.error = Some(e.into()),
                     }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    pub fn drop_files(&mut self, paths: Vec<PathBuf>, direct: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(ch) = self.selected_channel else { return };
+        if !super::file_drop::accepts(self, ch) {
+            return;
+        }
+        if !super::file_drop::all_files(&paths) {
+            self.chat.error = Some(crate::t!("chat.upload_invalid"));
+            cx.notify();
+            return;
+        }
+        if direct {
+            self.upload_now(ch, paths, cx);
+        } else {
+            self.add_paths(paths, cx);
+        }
+        self.composer.update(cx, |s, cx| s.focus(window, cx));
+    }
+
+    pub fn drop_in_thread(&mut self, thread: Id, paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
+        if !super::file_drop::accepts(self, thread) {
+            return;
+        }
+        if !super::file_drop::all_files(&paths) {
+            self.chat.error = Some(crate::t!("chat.upload_invalid"));
+            cx.notify();
+            return;
+        }
+        self.upload_now(thread, paths, cx);
+        if let Some(t) = self.chat.thread.as_ref() {
+            t.input.update(cx, |s, cx| s.focus(window, cx));
+        }
+    }
+
+    fn upload_now(&mut self, ch: Id, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
+        let max = self.backend.max_upload_size(ch);
+        let task = cx.background_spawn(async move { read_paths(paths, max) });
+        cx.spawn(async move |this, cx| {
+            let files = task.await;
+            let _ = this.update(cx, |this, cx| {
+                let mut ok = Vec::new();
+                for f in files {
+                    match f {
+                        Ok(f) => ok.push(f),
+                        Err(e) => this.chat.error = Some(e.into()),
+                    }
+                }
+                match check_direct(&ok) {
+                    Err(e) => this.chat.error = Some(e),
+                    Ok(()) if !ok.is_empty() => {
+                        let files = ok
+                            .into_iter()
+                            .map(|(filename, bytes)| Upload { filename, bytes, spoiler: false, description: None, pre: None, hero: false })
+                            .collect();
+                        this.send_uploads(ch, String::new(), None, files, cx);
+                    }
+                    Ok(()) => {}
                 }
                 cx.notify();
             });
@@ -1091,6 +1170,13 @@ impl PhoenixApp {
                 pre: f.pre,
             })
             .collect();
+        self.send_uploads(ch, text, reply, files, cx);
+        self.message_list.scroll_to_end();
+        cx.notify();
+        true
+    }
+
+    fn send_uploads(&mut self, ch: Id, text: String, reply: Option<(Id, bool)>, files: Vec<Upload>, cx: &mut Context<Self>) {
         let key = self.chat.next_key;
         self.chat.next_key += 1;
         if !files.is_empty() {
@@ -1107,9 +1193,6 @@ impl PhoenixApp {
         if let Some(s) = self.chat.sending.iter_mut().find(|s| s.key == key) {
             s.nonce = Some(nonce);
         }
-        self.message_list.scroll_to_end();
-        cx.notify();
-        true
     }
 }
 
