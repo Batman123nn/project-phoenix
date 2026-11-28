@@ -96,7 +96,7 @@ fn main() -> anyhow::Result<()> {
                 if scene == "spoiler" {
                     cx.spawn(async move |this, cx| {
                         cx.background_executor().timer(Duration::from_millis(200)).await;
-                        let _ = this.update(cx, |a, cx| a.toggle_upload_spoiler(0, cx));
+                        let _ = this.update(cx, |a, cx| a.toggle_upload_spoiler(phoenix_app::ui::chat::state::Tray::Chat, 0, cx));
                     })
                     .detach();
                 }
