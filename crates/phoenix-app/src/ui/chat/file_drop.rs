@@ -106,8 +106,34 @@ pub fn accepts(app: &PhoenixApp, channel: Id) -> bool {
     !app.nav.extras.get(&channel).is_some_and(|x| x.send_blocked || x.attach_blocked)
 }
 
-pub fn title(app: &PhoenixApp, channel: Id) -> Option<SharedString> {
-    if !accepts(app, channel) {
+pub fn hidden_by_layers(app: &PhoenixApp, zone: Zone, cx: &gpui::App) -> bool {
+    app.settings.is_some()
+        || crate::actions::with_modal(|m| m.is_some())
+        || (zone == Zone::Chat && super::slash::command_active(app, cx))
+}
+
+pub fn invalid_type_modal() {
+    use crate::ui::modals::{Form, Modal};
+    crate::actions::open_modal(
+        Modal::Form(Form {
+            title: crate::t!("chat.upload_invalid_title"),
+            subtitle: Some(crate::t!("chat.upload_invalid_help")),
+            fields: Vec::new(),
+            choices: Vec::new(),
+            choice: None,
+            check: None,
+            submit: crate::t!("forum.got_it"),
+            danger: false,
+            on_submit: std::rc::Rc::new(|_, _, _, _| {}),
+            preview: None,
+            width: 440.,
+        }),
+        None,
+    );
+}
+
+pub fn title(app: &PhoenixApp, channel: Id, zone: Zone, cx: &gpui::App) -> Option<SharedString> {
+    if !accepts(app, channel) || hidden_by_layers(app, zone, cx) {
         return None;
     }
     let ch = app.channels.get(&channel).or_else(|| app.nav.find_thread(channel))?;

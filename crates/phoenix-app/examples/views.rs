@@ -525,6 +525,34 @@ fn main() -> anyhow::Result<()> {
             pump(&mut cx, 4);
         }
     }
+    if let Some((x, y, shift)) = std::env::var("PHX_FILE_DRAG").ok().and_then(|v| {
+        let mut it = v.split(',');
+        let x = it.next()?.trim().parse::<f32>().ok()?;
+        let y = it.next()?.trim().parse::<f32>().ok()?;
+        Some((x, y, it.next().is_some_and(|m| m.trim() == "shift")))
+    }) {
+        let position = gpui::point(px(x), px(y));
+        let modifiers = gpui::Modifiers { shift, ..Default::default() };
+        let paths = gpui::ExternalPaths(vec![std::path::PathBuf::from("/tmp/phoenix-drop.png")].into());
+        let events = [
+            gpui::PlatformInput::ModifiersChanged(gpui::ModifiersChangedEvent { modifiers, capslock: Default::default() }),
+            gpui::PlatformInput::FileDrop(gpui::FileDropEvent::Entered { position, paths }),
+            gpui::PlatformInput::FileDrop(gpui::FileDropEvent::Pending { position }),
+        ];
+        for ev in events {
+            cx.update_window(win.into(), |_, window, cx| {
+                window.dispatch_event(ev, cx);
+            })?;
+            pump(&mut cx, 2);
+        }
+        for _ in 0..5 {
+            std::thread::sleep(Duration::from_millis(300));
+            cx.update_window(win.into(), |_, window, cx| {
+                window.dispatch_event(gpui::PlatformInput::FileDrop(gpui::FileDropEvent::Pending { position }), cx);
+            })?;
+            pump(&mut cx, 2);
+        }
+    }
     let frames = if std::env::var_os("PHX_MOCK_DECO").is_some() || std::env::var_os("PHX_WAIT_IMAGES").is_some() { 20 } else { 1 };
     for _ in 0..frames {
         cx.update_window(win.into(), |_, window, _| window.refresh())?;

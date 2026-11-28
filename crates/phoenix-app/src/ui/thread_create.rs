@@ -90,7 +90,7 @@ impl PhoenixApp {
             }));
         }
         starter.update(cx, |s, cx| s.focus(window, cx));
-        self.chat.thread = None;
+        self.drop_thread_panel();
         self.parity.threads_open = false;
         self.chat.create_thread = Some(CreateThread { channel, name, starter, private: false, source: None, _subs: subs });
         cx.notify();

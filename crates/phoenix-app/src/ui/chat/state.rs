@@ -38,7 +38,14 @@ pub struct PinsState {
 pub struct ThreadPanel {
     pub thread: ThreadRef,
     pub input: Entity<InputState>,
+    pub uploads: Vec<PendingFile>,
     _sub: Subscription,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Tray {
+    Chat,
+    Thread,
 }
 
 #[derive(Clone)]
@@ -246,6 +253,17 @@ fn check_direct(files: &[(String, Vec<u8>)]) -> Result<(), SharedString> {
     Ok(())
 }
 
+fn to_upload(f: PendingFile) -> Upload {
+    Upload {
+        hero: false,
+        filename: f.name.to_string(),
+        bytes: Arc::unwrap_or_clone(f.bytes),
+        spoiler: f.spoiler,
+        description: Some(f.description).filter(|d| !d.trim().is_empty()),
+        pre: f.pre,
+    }
+}
+
 pub fn pending_file(name: String, bytes: Vec<u8>) -> PendingFile {
     let image = is_image_name(&name).map(|f| Arc::new(Image::from_bytes(f, bytes.clone())));
     PendingFile { name: name.into(), bytes: Arc::new(bytes), image, spoiler: false, blurred: None, description: String::new(), pre: None }
@@ -297,7 +315,7 @@ impl PhoenixApp {
         if self.chat.unread_marker.is_some_and(|(c, _)| c != channel) {
             self.chat.unread_marker = None;
         }
-        self.chat.thread = None;
+        self.drop_thread_panel();
     }
 
     pub fn chat_on_scroll(&mut self, ev: &ListScrollEvent, cx: &mut Context<Self>) {
@@ -808,7 +826,8 @@ impl PhoenixApp {
             }
         });
         input.update(cx, |s, cx| s.focus(window, cx));
-        self.chat.thread = Some(ThreadPanel { thread, input, _sub: sub });
+        self.drop_thread_panel();
+        self.chat.thread = Some(ThreadPanel { thread, input, uploads: Vec::new(), _sub: sub });
         let loaded = self.messages.get(&id).is_some_and(|e| e.loaded_once);
         if !loaded {
             self.messages.entry(id).or_default().loading = true;
@@ -823,7 +842,7 @@ impl PhoenixApp {
     }
 
     pub fn close_thread(&mut self, cx: &mut Context<Self>) {
-        self.chat.thread = None;
+        self.drop_thread_panel();
         cx.notify();
     }
 
@@ -846,6 +865,13 @@ impl PhoenixApp {
         let Some(t) = self.chat.thread.as_ref() else { return };
         let id = t.thread.id;
         let text = t.input.read(cx).value().trim().to_string();
+        if !t.uploads.is_empty() {
+            t.input.update(cx, |s, cx| s.set_value("", window, cx));
+            let files = self.chat.thread.as_mut().map(|t| std::mem::take(&mut t.uploads)).unwrap_or_default().into_iter().map(to_upload).collect();
+            self.send_uploads(id, text, None, files, cx);
+            cx.notify();
+            return;
+        }
         if text.is_empty() {
             return;
         }
@@ -937,9 +963,45 @@ impl PhoenixApp {
         cx.notify();
     }
 
+    pub fn drop_thread_panel(&mut self) {
+        if let Some(t) = self.chat.thread.take() {
+            for f in t.uploads {
+                if let Some(k) = f.pre {
+                    self.backend.drop_preupload(k);
+                }
+            }
+        }
+    }
+
+    pub fn tray(&self, tray: Tray) -> &[PendingFile] {
+        match tray {
+            Tray::Chat => &self.chat.uploads,
+            Tray::Thread => self.chat.thread.as_ref().map_or(&[], |t| t.uploads.as_slice()),
+        }
+    }
+
+    pub fn tray_mut(&mut self, tray: Tray) -> Option<&mut Vec<PendingFile>> {
+        match tray {
+            Tray::Chat => Some(&mut self.chat.uploads),
+            Tray::Thread => self.chat.thread.as_mut().map(|t| &mut t.uploads),
+        }
+    }
+
+    fn tray_channel(&self, tray: Tray) -> Option<Id> {
+        match tray {
+            Tray::Chat => self.selected_channel,
+            Tray::Thread => self.chat.thread.as_ref().map(|t| t.thread.id),
+        }
+    }
+
     pub fn push_upload(&mut self, name: String, bytes: Vec<u8>) -> bool {
-        let limit = self.upload_limit();
-        if self.chat.uploads.len() >= MAX_FILES {
+        self.push_upload_in(Tray::Chat, name, bytes)
+    }
+
+    pub fn push_upload_in(&mut self, tray: Tray, name: String, bytes: Vec<u8>) -> bool {
+        let Some(ch) = self.tray_channel(tray) else { return false };
+        let limit = self.backend.max_upload_size(ch);
+        if self.tray(tray).len() >= MAX_FILES {
             self.chat.error = Some(crate::t!("chat.max_files", n = MAX_FILES));
             return false;
         }
@@ -951,25 +1013,30 @@ impl PhoenixApp {
             self.chat.error = Some(crate::t!("chat.too_large", name = name, max = limit >> 20));
             return false;
         }
-        let total: u64 = self.chat.uploads.iter().map(|u| u.bytes.len() as u64).sum::<u64>() + bytes.len() as u64;
+        let total: u64 = self.tray(tray).iter().map(|u| u.bytes.len() as u64).sum::<u64>() + bytes.len() as u64;
         if total > phoenix_api::rest::uploads::MAX_TOTAL_SIZE {
             self.chat.error =
                 Some(crate::t!("chat.total_too_large", max = phoenix_api::rest::uploads::MAX_TOTAL_SIZE >> 20));
             return false;
         }
         let mut file = pending_file(name, bytes);
-        if let Some(ch) = self.selected_channel {
-            let key = self.chat.next_key;
-            self.chat.next_key += 1;
-            self.backend.preupload(ch, key, file.name.to_string(), file.bytes.clone());
-            file.pre = Some(key);
+        let key = self.chat.next_key;
+        self.chat.next_key += 1;
+        self.backend.preupload(ch, key, file.name.to_string(), file.bytes.clone());
+        file.pre = Some(key);
+        if let Some(t) = self.tray_mut(tray) {
+            t.push(file);
         }
-        self.chat.uploads.push(file);
         true
     }
 
     pub fn add_paths(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
-        let max = self.upload_limit();
+        self.add_paths_in(Tray::Chat, paths, cx);
+    }
+
+    pub fn add_paths_in(&mut self, tray: Tray, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
+        let Some(ch) = self.tray_channel(tray) else { return };
+        let max = self.backend.max_upload_size(ch);
         let task = cx.background_spawn(async move { read_paths(paths, max) });
         cx.spawn(async move |this, cx| {
             let files = task.await;
@@ -977,7 +1044,9 @@ impl PhoenixApp {
                 for f in files {
                     match f {
                         Ok((name, bytes)) => {
-                            this.push_upload(name, bytes);
+                            if this.tray_channel(tray) == Some(ch) {
+                                this.push_upload_in(tray, name, bytes);
+                            }
                         }
                         Err(e) => this.chat.error = Some(e.into()),
                     }
@@ -990,11 +1059,11 @@ impl PhoenixApp {
 
     pub fn drop_files(&mut self, paths: Vec<PathBuf>, direct: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(ch) = self.selected_channel else { return };
-        if !super::file_drop::accepts(self, ch) {
+        if !super::file_drop::accepts(self, ch) || super::file_drop::hidden_by_layers(self, super::file_drop::Zone::Chat, cx) {
             return;
         }
         if !super::file_drop::all_files(&paths) {
-            self.chat.error = Some(crate::t!("chat.upload_invalid"));
+            super::file_drop::invalid_type_modal();
             cx.notify();
             return;
         }
@@ -1006,16 +1075,20 @@ impl PhoenixApp {
         self.composer.update(cx, |s, cx| s.focus(window, cx));
     }
 
-    pub fn drop_in_thread(&mut self, thread: Id, paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
-        if !super::file_drop::accepts(self, thread) {
+    pub fn drop_in_thread(&mut self, thread: Id, paths: Vec<PathBuf>, direct: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if !super::file_drop::accepts(self, thread) || super::file_drop::hidden_by_layers(self, super::file_drop::Zone::Thread, cx) {
             return;
         }
         if !super::file_drop::all_files(&paths) {
-            self.chat.error = Some(crate::t!("chat.upload_invalid"));
+            super::file_drop::invalid_type_modal();
             cx.notify();
             return;
         }
-        self.upload_now(thread, paths, cx);
+        if direct {
+            self.upload_now(thread, paths, cx);
+        } else {
+            self.add_paths_in(Tray::Thread, paths, cx);
+        }
         if let Some(t) = self.chat.thread.as_ref() {
             t.input.update(cx, |s, cx| s.focus(window, cx));
         }
@@ -1088,9 +1161,9 @@ impl PhoenixApp {
         took
     }
 
-    pub fn remove_upload(&mut self, ix: usize, cx: &mut Context<Self>) {
-        if ix < self.chat.uploads.len() {
-            let f = self.chat.uploads.remove(ix);
+    pub fn remove_upload(&mut self, tray: Tray, ix: usize, cx: &mut Context<Self>) {
+        if let Some(t) = self.tray_mut(tray).filter(|t| ix < t.len()) {
+            let f = t.remove(ix);
             if let Some(k) = f.pre {
                 self.backend.drop_preupload(k);
             }
@@ -1098,8 +1171,8 @@ impl PhoenixApp {
         cx.notify();
     }
 
-    pub fn toggle_upload_spoiler(&mut self, ix: usize, cx: &mut Context<Self>) {
-        if let Some(u) = self.chat.uploads.get_mut(ix) {
+    pub fn toggle_upload_spoiler(&mut self, tray: Tray, ix: usize, cx: &mut Context<Self>) {
+        if let Some(u) = self.tray_mut(tray).and_then(|t| t.get_mut(ix)) {
             u.spoiler = !u.spoiler;
             if u.spoiler && u.blurred.is_none() && u.image.is_some() {
                 let bytes = u.bytes.clone();
@@ -1108,7 +1181,7 @@ impl PhoenixApp {
                 cx.spawn(async move |this, cx| {
                     let img = task.await;
                     let _ = this.update(cx, |this, cx| {
-                        if let Some(u) = this.chat.uploads.get_mut(ix).filter(|u| Arc::ptr_eq(&u.bytes, &key)) {
+                        if let Some(u) = this.tray_mut(tray).and_then(|t| t.get_mut(ix)).filter(|u| Arc::ptr_eq(&u.bytes, &key)) {
                             u.blurred = img;
                         }
                         cx.notify();
@@ -1303,6 +1376,45 @@ mod tests {
         assert_eq!((f[0].filename.as_str(), f[0].spoiler), ("image.png", true), "no SPOILER_ prefix: the client sends is_spoiler");
         assert_eq!((f[1].filename.as_str(), f[1].description.as_deref()), ("notes.txt", Some("my notes")));
         assert_eq!(f[1].bytes, b"hello");
+    }
+
+    #[gpui::test]
+    fn dropping_files_on_the_thread_panel_fills_its_own_tray(cx: &mut gpui::TestAppContext) {
+        use crate::{backend::Backend, mock::MockBackend};
+        let backend = Arc::new(MockBackend::synchronous());
+        let ready = futures::executor::block_on(backend.login(crate::backend::Credentials::Token("x".into()))).unwrap();
+        cx.update(gpui_component::init);
+        let window = cx.add_window(|w, cx| PhoenixApp::new(backend.clone(), w, cx));
+        let dir = std::env::temp_dir().join(format!("phx-thread-drop-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("notes.txt");
+        std::fs::write(&file, b"hello").unwrap();
+        window
+            .update(cx, |app, w, cx| {
+                app.apply_ready(ready, cx);
+                let g = app.guilds[0].id;
+                app.select_guild(Some(g), cx);
+                let ch = app.guild_channels[&g].iter().copied().find(|c| app.channels[c].kind == crate::model::ChannelKind::Text).unwrap();
+                let thread = app.guild_channels[&g].iter().copied().find(|c| *c != ch && app.channels[c].kind != crate::model::ChannelKind::Category).unwrap();
+                app.select_channel(ch, cx);
+                app.open_thread(ThreadRef { id: thread, name: "fil".into(), message_count: 0 }, w, cx);
+                app.drop_in_thread(thread, vec![dir.clone()], false, w, cx);
+                assert!(crate::actions::with_modal(|m| m.is_some()), "a folder opens the upload error modal");
+                crate::actions::close_modal();
+                app.drop_in_thread(thread, vec![file.clone()], false, w, cx);
+            })
+            .unwrap();
+        cx.run_until_parked();
+        window
+            .update(cx, |app, w, cx| {
+                assert_eq!(app.tray(Tray::Thread).len(), 1);
+                assert!(app.chat.uploads.is_empty(), "the chat tray is untouched");
+                app.send_in_thread(w, cx);
+                assert!(app.tray(Tray::Thread).is_empty(), "the thread tray empties on send");
+                assert_eq!(app.chat.sending.len(), 1);
+            })
+            .unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

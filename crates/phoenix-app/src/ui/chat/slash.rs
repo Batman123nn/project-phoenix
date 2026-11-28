@@ -275,6 +275,11 @@ pub fn on_key(app: &mut PhoenixApp, key: &str, window: &mut Window, cx: &mut Con
     true
 }
 
+pub fn command_active(app: &PhoenixApp, cx: &App) -> bool {
+    let t = text(app, cx);
+    t.starts_with('/') && find(app, t.trim(), cx).is_some()
+}
+
 pub fn submit(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> bool {
     let t = text(app, cx);
     let Some((cmd, args)) = find(app, t.trim(), cx) else { return false };

@@ -147,7 +147,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
                                 .children(panels::jump_bar(app, cx)),
                         )
                         .child(composer::render(app, window, cx))
-                        .children(panels::drop_overlay(app, file_drop::Zone::Chat, app.selected_channel))
+                        .children(panels::drop_overlay(app, file_drop::Zone::Chat, app.selected_channel, cx))
                         .children(crate::ui::forum::render(app, cx)),
                 )
                 .when(search_results && !has_split, |d| d.child(div().flex_none().w(search_width)))

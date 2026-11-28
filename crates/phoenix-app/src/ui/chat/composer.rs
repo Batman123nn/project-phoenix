@@ -9,7 +9,7 @@ use gpui::{
 
 use super::{
     icons::{ChatIcon, icon},
-    state::EmojiTarget,
+    state::{EmojiTarget, Tray},
 };
 use crate::{
     app::PhoenixApp,
@@ -79,23 +79,28 @@ fn reply_bar(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<impl Into
 }
 
 pub(super) fn upload_tray_for(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<gpui::AnyElement> {
-    upload_tray(app, cx).map(IntoElement::into_any_element)
+    upload_tray(app, Tray::Chat, cx).map(IntoElement::into_any_element)
 }
 
-fn upload_tray(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<impl IntoElement + use<>> {
-    let hero_ch = super::announce::channel(app);
-    if app.chat.uploads.iter().all(|f| super::announce::is_hero(hero_ch, f)) {
+pub(super) fn thread_upload_tray(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<gpui::AnyElement> {
+    upload_tray(app, Tray::Thread, cx).map(IntoElement::into_any_element)
+}
+
+fn upload_tray(app: &PhoenixApp, which: Tray, cx: &mut Context<PhoenixApp>) -> Option<impl IntoElement + use<>> {
+    let hero_ch = if which == Tray::Chat { super::announce::channel(app) } else { None };
+    let files = app.tray(which);
+    if files.iter().all(|f| super::announce::is_hero(hero_ch, f)) {
         return None;
     }
     let mut tray = div()
-        .id("upload-tray")
+        .id(if which == Tray::Chat { "upload-tray" } else { "thread-upload-tray" })
         .pt(z(20.))
         .px(z(10.))
         .pb(z(10.))
         .flex()
         .gap(z(24.))
         .overflow_x_scroll();
-    for (ix, f) in app.chat.uploads.iter().enumerate().filter(|(_, f)| !super::announce::is_hero(hero_ch, f)) {
+    for (ix, f) in files.iter().enumerate().filter(|(_, f)| !super::announce::is_hero(hero_ch, f)) {
         let shown = if f.spoiler { f.blurred.as_ref().or(f.image.as_ref()) } else { f.image.as_ref() };
         let preview = match shown {
             Some(i) => img(i.clone())
@@ -130,15 +135,15 @@ fn upload_tray(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<impl In
             .shadow(crate::ui::inbox::low_shadow())
             .child(
                 button(("up-spoiler", ix), ChatIcon::Eye, super::tk(if f.spoiler { idx::TEXT_BRAND } else { idx::INTERACTIVE_TEXT_DEFAULT }))
-                    .on_click(cx.listener(move |a, _, _, cx| a.toggle_upload_spoiler(ix, cx))),
+                    .on_click(cx.listener(move |a, _, _, cx| a.toggle_upload_spoiler(which, ix, cx))),
             )
             .child(
                 button(("up-edit", ix), ChatIcon::Edit, super::tk(idx::INTERACTIVE_TEXT_DEFAULT))
-                    .on_click(cx.listener(move |a, _, _, cx| open_upload_edit(a, ix, cx))),
+                    .on_click(cx.listener(move |a, _, _, cx| open_upload_edit(a, which, ix, cx))),
             )
             .child(
                 button(("up-remove", ix), ChatIcon::Trash, super::tk(idx::TEXT_FEEDBACK_CRITICAL))
-                    .on_click(cx.listener(move |a, _, _, cx| a.remove_upload(ix, cx))),
+                    .on_click(cx.listener(move |a, _, _, cx| a.remove_upload(which, ix, cx))),
             );
         tray = tray.child(
             div()
@@ -558,9 +563,9 @@ fn render_text_area(app: &PhoenixApp, window: &mut Window, cx: &mut Context<Phoe
         )
 }
 
-fn open_upload_edit(app: &mut PhoenixApp, ix: usize, cx: &mut Context<PhoenixApp>) {
+fn open_upload_edit(app: &mut PhoenixApp, which: Tray, ix: usize, cx: &mut Context<PhoenixApp>) {
     use crate::ui::modals::{Field, Form, Modal};
-    let Some(f) = app.chat.uploads.get(ix) else { return };
+    let Some(f) = app.tray(which).get(ix) else { return };
     let preview = f.image.clone().and_then(|im| {
         let (w, h) = image::ImageReader::new(std::io::Cursor::new(f.bytes.as_slice())).with_guessed_format().ok()?.into_dimensions().ok()?;
         Some((im, w, h))
@@ -583,7 +588,7 @@ fn open_upload_edit(app: &mut PhoenixApp, ix: usize, cx: &mut Context<PhoenixApp
             on_submit: std::rc::Rc::new(move |a: &mut PhoenixApp, v: Vec<String>, _, cx: &mut Context<PhoenixApp>| {
                 let mut v = v.into_iter();
                 let (name, description, spoiler) = (v.next().unwrap_or_default(), v.next().unwrap_or_default(), v.next().is_some_and(|s| s == "1"));
-                let toggle = if let Some(u) = a.chat.uploads.get_mut(ix) {
+                let toggle = if let Some(u) = a.tray_mut(which).and_then(|t| t.get_mut(ix)) {
                     if !name.trim().is_empty() {
                         u.name = name.trim().to_string().into();
                     }
@@ -593,7 +598,7 @@ fn open_upload_edit(app: &mut PhoenixApp, ix: usize, cx: &mut Context<PhoenixApp
                     false
                 };
                 if toggle {
-                    a.toggle_upload_spoiler(ix, cx);
+                    a.toggle_upload_spoiler(which, ix, cx);
                 }
                 cx.notify();
             }),

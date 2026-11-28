@@ -937,14 +937,15 @@ pub fn thread_panel(app: &PhoenixApp, width: gpui::Pixels, cx: &mut Context<Phoe
         .is_some_and(|f| f.kind == crate::model::ChannelKind::Forum);
     let tk = |i: usize| c(crate::theme::tok(i));
     use crate::theme::generated::idx;
-    let overlay = drop_overlay(app, super::file_drop::Zone::Thread, Some(id));
+    let overlay = drop_overlay(app, super::file_drop::Zone::Thread, Some(id), cx);
     Some(
         track_drop(div().id("thread-panel"), super::file_drop::Zone::Thread)
             .group("thread-drop")
             .relative()
             .on_drop(cx.listener(move |a, paths: &gpui::ExternalPaths, window, cx| {
+                let direct = super::file_drop::shift_held() || window.modifiers().shift;
                 drop_ended();
-                a.drop_in_thread(id, paths.paths().to_vec(), window, cx)
+                a.drop_in_thread(id, paths.paths().to_vec(), direct, window, cx)
             }))
             .w(width)
             .flex_none()
@@ -1026,32 +1027,38 @@ pub fn thread_panel(app: &PhoenixApp, width: gpui::Pixels, cx: &mut Context<Phoe
                     .flex_none()
                     .mx(z(10.))
                     .mb(z(10.))
-                    .min_h(z(58.))
-                    .px(z(16.))
                     .rounded(z(8.))
                     .border_1()
                     .border_color(tk(idx::BORDER_SUBTLE))
                     .bg(tk(idx::CHAT_BACKGROUND_DEFAULT))
-                    .relative()
                     .flex()
-                    .items_center()
-                    .text_size(z(16.))
-                    .line_height(z(22.))
-                    .child(div().flex_1().min_w_0().child(Input::new(&t.input).appearance(false).bordered(false)))
-                    .when(empty, |d| {
-                        d.child(
-                            div()
-                                .absolute()
-                                .left(z(18.))
-                                .right(z(16.))
-                                .top_0()
-                                .bottom_0()
-                                .flex()
-                                .items_center()
-                                .text_color(tk(idx::TEXT_MUTED))
-                                .child(div().flex_1().min_w_0().text_ellipsis().child(crate::t!("chat.placeholder_thread", name = t.thread.name))),
-                        )
-                    }),
+                    .flex_col()
+                    .children(super::composer::thread_upload_tray(app, cx))
+                    .child(
+                        div()
+                            .min_h(z(58.))
+                            .px(z(16.))
+                            .relative()
+                            .flex()
+                            .items_center()
+                            .text_size(z(16.))
+                            .line_height(z(22.))
+                            .child(div().flex_1().min_w_0().child(Input::new(&t.input).appearance(false).bordered(false)))
+                            .when(empty, |d| {
+                                d.child(
+                                    div()
+                                        .absolute()
+                                        .left(z(18.))
+                                        .right(z(16.))
+                                        .top_0()
+                                        .bottom_0()
+                                        .flex()
+                                        .items_center()
+                                        .text_color(tk(idx::TEXT_MUTED))
+                                        .child(div().flex_1().min_w_0().text_ellipsis().child(crate::t!("chat.placeholder_thread", name = t.thread.name))),
+                                )
+                            }),
+                    ),
             )
             .children(overlay)
             .into_any_element(),
@@ -1304,10 +1311,10 @@ fn drop_inner(title: SharedString, ms: Option<f32>) -> Div {
         )
 }
 
-pub fn drop_overlay(app: &PhoenixApp, zone: super::file_drop::Zone, channel: Option<crate::model::Id>) -> Option<AnyElement> {
+pub fn drop_overlay(app: &PhoenixApp, zone: super::file_drop::Zone, channel: Option<crate::model::Id>, cx: &gpui::App) -> Option<AnyElement> {
     use crate::theme::generated::idx;
     use gpui::AnimationExt;
-    let title = super::file_drop::title(app, channel?)?;
+    let title = super::file_drop::title(app, channel?, zone, cx)?;
     let group = match zone {
         super::file_drop::Zone::Chat => "chat-drop",
         super::file_drop::Zone::Thread => "thread-drop",
