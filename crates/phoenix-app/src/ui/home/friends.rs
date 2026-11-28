@@ -4,6 +4,7 @@ use gpui::{
     AnyElement, Context, Focusable, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Styled, Window, div,
     prelude::*, px,
 };
+use gpui_component::Sizable as _;
 use gpui_component::input::{Input, InputEvent, InputState};
 use std::collections::HashMap;
 
@@ -866,6 +867,7 @@ fn add_friend(app: &PhoenixApp, window: &Window, cx: &mut Context<PhoenixApp>) -
     let lead = |t: SharedString| {
         div().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_DEFAULT))).child(t)
     };
+    let field_weight = if crate::theme::is_light() { FontWeight::MEDIUM } else { FontWeight::NORMAL };
     let form_box = div()
         .mt(z(16.))
         .px(z(12.))
@@ -891,7 +893,7 @@ fn add_friend(app: &PhoenixApp, window: &Window, cx: &mut Context<PhoenixApp>) -
                         .items_center()
                         .text_size(z(16.))
                         .line_height(z(20.))
-                        .font_weight(FontWeight::MEDIUM)
+                        .font_weight(field_weight)
                         .text_color(c(tok(idx::TEXT_DEFAULT)))
                         .when_some(input, |d, i| d.child(Input::new(&i).appearance(false).bordered(false).pl(z(0.)).text_size(z(16.)).line_height(z(20.)))),
                 )
@@ -907,12 +909,20 @@ fn add_friend(app: &PhoenixApp, window: &Window, cx: &mut Context<PhoenixApp>) -
                 .child(
                     div()
                         .h(z(41.))
+                        .mx(z(-4.))
                         .text_size(z(16.))
                         .line_height(z(20.))
-                        .font_weight(FontWeight::MEDIUM)
+                        .font_weight(field_weight)
                         .text_color(c(tok(idx::TEXT_SUBTLE)))
                         .when_some(note, |d, n| {
-                            d.child(gpui_component::input::Textarea::new(&n).appearance(false).bordered(false).p(z(0.)).text_size(z(16.)).line_height(z(20.)))
+                            d.child(
+                                gpui_component::input::Textarea::new(&n)
+                                    .appearance(false)
+                                    .bordered(false)
+                                    .xsmall()
+                                    .text_size(z(16.))
+                                    .line_height(z(20.)),
+                            )
                         }),
                 )
                 .child(
