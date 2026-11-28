@@ -364,7 +364,7 @@ pub fn submit(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<Phoeni
         nonce,
         command_msg::Pending { channel: ch, app_name: cmd.app_name.clone(), phase: command_msg::Phase::Sending, interaction: None },
     );
-    let ph = command_msg::placeholder(app, ch, nonce, bot, &cmd.name, cmd.kind, (cmd.kind == 2).then_some(target));
+    let ph = command_msg::placeholder(app, ch, nonce, bot, &cmd.name, cmd.kind, None);
     app.append_message(ph, cx);
     let fut = app.backend.parity(ParityRequest::RunCommand { guild, channel: ch, command: cmd.raw.clone(), options, nonce });
     app.composer.update(cx, |s, cx| s.set_value("", window, cx));
