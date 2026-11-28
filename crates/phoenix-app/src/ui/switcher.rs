@@ -295,7 +295,7 @@ fn guild_name(app: &PhoenixApp, g: Option<Id>) -> Option<SharedString> {
     app.guilds.iter().find(|x| x.id == g).map(|x| x.name.clone())
 }
 
-fn rail_rank(app: &PhoenixApp, ch: &crate::model::Channel) -> (i64, usize) {
+fn rail_rank(app: &PhoenixApp, ch: &crate::model::Channel) -> (usize, i64) {
     let g = ch.guild.and_then(|g| app.guilds.iter().position(|x| x.id == g)).unwrap_or(usize::MAX);
     let parent = ch.parent.and_then(|p| app.channels.get(&p)).map(|p| p.position);
     let pos = match parent {
@@ -303,7 +303,7 @@ fn rail_rank(app: &PhoenixApp, ch: &crate::model::Channel) -> (i64, usize) {
         None => i64::from(ch.position),
         Some(pp) => (i64::from(pp) + 1) * 1000 + i64::from(ch.position) + if is_voice(ch.kind) { 500 } else { 0 },
     };
-    (pos, g)
+    (g, pos)
 }
 
 fn text_like(k: ChannelKind) -> bool {
