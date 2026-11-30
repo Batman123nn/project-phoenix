@@ -6,6 +6,7 @@ use phoenix_api::gateway::GatewayEvent;
 use serde_json::Value;
 
 use super::{ForumPost, ParityReply, ParityRequest, store};
+use crate::ui::modals::server_settings::ExprOp;
 use crate::{
     app::PhoenixApp as App,
     model::{Id, Message},
@@ -21,6 +22,7 @@ pub enum ParityEvent {
     PollVote { channel: Id, message: Id, user: Id, answer: u32, add: bool },
     PollVotes { channel: Id, message: Id, votes: Vec<(u32, Vec<Id>)> },
     Ban { guild: Id, user: Value, add: bool },
+    Expr { guild: Id, key: &'static str, op: crate::ui::modals::server_settings::ExprOp },
     ForumUnreads { forum: Id },
     Call { channel: Id, message: Option<Id>, ringing: Vec<Id>, voice: Option<Vec<Id>>, region: Option<CallRegion> },
     RecentMentionDelete(Id),
@@ -116,9 +118,16 @@ pub fn from_gateway(ev: &GatewayEvent) -> Option<ParityEvent> {
             });
         }
         GatewayEvent::ForumUnreads(f) if !f.permission_denied => return Some(ParityEvent::ForumUnreads { forum: Id(f.channel_id.0) }),
+        GatewayEvent::GuildEmojisUpdate(e) => {
+            let list = e.emojis.iter().filter_map(|x| serde_json::to_value(x).ok()).collect();
+            return Some(ParityEvent::Expr { guild: Id(e.guild_id.0), key: "emojis", op: ExprOp::Replace(list) });
+        }
+        GatewayEvent::SoundboardSoundUpsert(x) => return Some(ParityEvent::Expr { guild: Id(x.guild_id?.0), key: "sounds", op: ExprOp::Upsert(serde_json::to_value(&**x).ok()?) }),
+        GatewayEvent::SoundboardSoundDelete(d) => return Some(ParityEvent::Expr { guild: Id(d.guild_id.0), key: "sounds", op: ExprOp::Remove(d.sound_id.0) }),
         _ => return None,
     };
     match name.as_str() {
+        "GUILD_STICKERS_UPDATE" => Some(ParityEvent::Expr { guild: sf(data.get("guild_id"))?, key: "stickers", op: ExprOp::Replace(data.get("stickers")?.as_array()?.clone()) }),
         "GUILD_BAN_ADD" | "GUILD_BAN_REMOVE" => Some(ParityEvent::Ban {
             guild: sf(data.get("guild_id"))?,
             user: data.get("user").filter(|u| u.is_object())?.clone(),
@@ -426,6 +435,11 @@ pub fn on_event(app: &mut App, ev: ParityEvent, cx: &mut Context<App>) {
                 app.refresh_message(channel, message);
             }
         }
+        ParityEvent::Expr { guild, key, op } => {
+            if crate::ui::modals::server_settings::live_expr(guild, key, op) {
+                cx.notify();
+            }
+        }
         ParityEvent::Ban { guild, user, add } => {
             if crate::ui::modals::server_settings::live_ban(guild, user, add) {
                 cx.notify();
@@ -584,6 +598,13 @@ mod tests {
         assert_eq!((channel, message, votes), (Id(1), Id(2), vec![(3, vec![Id(4), Id(5)])]));
         let ban = GatewayEvent::Unknown { name: "GUILD_BAN_REMOVE".into(), data: json!({"guild_id":"9","user":{"id":"7","username":"a"}}) };
         assert!(matches!(from_gateway(&ban), Some(ParityEvent::Ban { guild: Id(9), add: false, .. })));
+        let st = GatewayEvent::Unknown { name: "GUILD_STICKERS_UPDATE".into(), data: json!({"guild_id":"9","stickers":[{"id":"3"}]}) };
+        assert!(matches!(from_gateway(&st), Some(ParityEvent::Expr { guild: Id(9), key: "stickers", op: ExprOp::Replace(l) }) if l.len() == 1));
+        let em = phoenix_api::gateway::parse_dispatch("GUILD_EMOJIS_UPDATE", r#"{"guild_id":"9","emojis":[{"id":"4","name":"x"}]}"#);
+        let Some(ParityEvent::Expr { key: "emojis", op: ExprOp::Replace(l), .. }) = from_gateway(&em) else { panic!("emojis") };
+        assert_eq!((l[0]["id"].as_str(), l[0]["name"].as_str()), (Some("4"), Some("x")));
+        let del = phoenix_api::gateway::parse_dispatch("GUILD_SOUNDBOARD_SOUND_DELETE", r#"{"guild_id":"9","sound_id":"42"}"#);
+        assert!(matches!(from_gateway(&del), Some(ParityEvent::Expr { key: "sounds", op: ExprOp::Remove(42), .. })));
     }
 
     #[test]

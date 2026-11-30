@@ -114,12 +114,15 @@ fn emoji_table(title: SharedString, list: &[&Value], slots: usize, s: &State, cx
                         })))
                         .child(kit::icon_btn(("ss-emoji-del", eid as usize), "close-small", 32., 16., true).on_click(cx.listener(move |a, _, _, cx| {
                             let Some(g) = super::with_state(|s| s.guild) else { return };
-                            a.admin(AdminCall::DeleteEmoji { guild: crate::actions::admin::sf(g), emoji: Snowflake(eid) }, cx, |a, r, cx| {
-                                if let Err(e) = r {
-                                    a.parity_toast(e, cx);
+                            a.admin(AdminCall::DeleteEmoji { guild: crate::actions::admin::sf(g), emoji: Snowflake(eid) }, cx, move |a, r, cx| {
+                                match r {
+                                    Ok(_) => {
+                                        super::live_expr(g, "emojis", super::ExprOp::Remove(eid));
+                                        super::with_state(|s| s.emoji_names.remove(&eid));
+                                        cx.notify();
+                                    }
+                                    Err(e) => a.parity_toast(e, cx),
                                 }
-                                super::with_state(|s| s.emoji_names.clear());
-                                super::reload(a, "emojis", cx);
                             });
                         }))),
                 ),
@@ -242,7 +245,13 @@ fn sticker_card(i: usize, st: &Value, cx: &mut Cx) -> AnyElement {
                 .child(action(0, "pen", idx::TEXT_SUBTLE))
                 .child(action(1, "close-small", idx::TEXT_FEEDBACK_CRITICAL).mt(z(8.)).on_click(cx.listener(move |a, _, _, cx| {
                     if let Some(g) = super::with_state(|s| s.guild) {
-                        a.admin_toast(phoenix_api::rest::guild_manage::AdminCall::DeleteSticker { guild: crate::actions::admin::sf(g), sticker: phoenix_api::models::Snowflake(sid) }, None, cx);
+                        a.admin(phoenix_api::rest::guild_manage::AdminCall::DeleteSticker { guild: crate::actions::admin::sf(g), sticker: phoenix_api::models::Snowflake(sid) }, cx, move |a, r, cx| match r {
+                            Ok(_) => {
+                                super::live_expr(g, "stickers", super::ExprOp::Remove(sid));
+                                cx.notify();
+                            }
+                            Err(e) => a.parity_toast(e, cx),
+                        });
                     }
                 }))),
         )
@@ -460,11 +469,14 @@ pub fn soundboard(_app: &PhoenixApp, s: &State, cx: &mut Cx) -> AnyElement {
                 .child({
                     let sid = kit::n(snd, "sound_id");
                     div().flex_1().flex().justify_end().gap(z(8.)).child(kit::icon_btn(("ss-sound-play", i), "play", 32., 16., false)).child(kit::icon_btn(("ss-sound-del", i), "close-small", 32., 16., true).on_click(cx.listener(move |a, _, _, cx| {
-                        a.admin(AdminCall::DeleteSound { guild: crate::actions::admin::sf(guild), sound: Snowflake(sid) }, cx, |a, r, cx| {
-                            if let Err(e) = r {
-                                a.parity_toast(e, cx);
+                        a.admin(AdminCall::DeleteSound { guild: crate::actions::admin::sf(guild), sound: Snowflake(sid) }, cx, move |a, r, cx| {
+                            match r {
+                                Ok(_) => {
+                                    super::live_expr(guild, "sounds", super::ExprOp::Remove(sid));
+                                    cx.notify();
+                                }
+                                Err(e) => a.parity_toast(e, cx),
                             }
-                            super::reload(a, "sounds", cx);
                         });
                     })))
                 }),

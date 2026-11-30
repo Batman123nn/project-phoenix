@@ -337,6 +337,67 @@ pub fn live_ban(guild: Id, user: Value, add: bool) -> bool {
     with_state(|s| s.guild == guild && apply_ban(&mut s.data, user, add)).unwrap_or(false)
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub enum ExprOp {
+    Replace(Vec<Value>),
+    Upsert(Value),
+    Remove(u64),
+}
+
+fn expr_id(key: &str) -> &'static str {
+    if key == "sounds" { "sound_id" } else { "id" }
+}
+
+fn fill_missing(into: &mut Value, from: &Value) {
+    let (Some(dst), Some(src)) = (into.as_object_mut(), from.as_object()) else { return };
+    for (k, v) in src {
+        if dst.get(k).is_none_or(Value::is_null) {
+            dst.insert(k.clone(), v.clone());
+        }
+    }
+}
+
+pub fn apply_expr(data: &mut HashMap<&'static str, Value>, key: &str, op: ExprOp) -> bool {
+    let idk = expr_id(key);
+    let Some(slot) = data.get_mut(key) else { return false };
+    let Some(list) = (if key == "sounds" { slot.get_mut("items") } else { Some(slot) }).and_then(Value::as_array_mut) else { return false };
+    match op {
+        ExprOp::Replace(new) => {
+            let merged = new
+                .into_iter()
+                .map(|mut v| {
+                    if let Some(old) = list.iter().find(|o| kit::n(o, idk) == kit::n(&v, idk)) {
+                        fill_missing(&mut v, old);
+                    }
+                    v
+                })
+                .collect();
+            *list = merged;
+            true
+        }
+        ExprOp::Upsert(mut v) => {
+            let id = kit::n(&v, idk);
+            match list.iter_mut().find(|o| kit::n(o, idk) == id) {
+                Some(old) => {
+                    fill_missing(&mut v, old);
+                    *old = v;
+                }
+                None => list.push(v),
+            }
+            true
+        }
+        ExprOp::Remove(id) => {
+            let before = list.len();
+            list.retain(|o| kit::n(o, idk) != id);
+            list.len() != before
+        }
+    }
+}
+
+pub fn live_expr(guild: Id, key: &str, op: ExprOp) -> bool {
+    with_state(|s| s.guild == guild && apply_expr(&mut s.data, key, op)).unwrap_or(false)
+}
+
 pub fn apply_ban(data: &mut HashMap<&'static str, Value>, user: Value, add: bool) -> bool {
     let Some(Value::Array(list)) = data.get_mut("bans") else { return false };
     let id = kit::n(&user, "id");
@@ -625,9 +686,15 @@ pub fn pick_upload(key: &'static str, exts: &'static [&'static str], cx: &mut Co
         "emoji" => {
             let guild = with_state(|s| s.guild);
             if let (Some(g), Some(image)) = (guild, crate::ui::file_pick::data_uri(&path)) {
-                a.admin_toast(AdminCall::CreateEmoji { guild: sf(g), name: emoji_name_from_file(&path), image }, None, cx);
-                with_state(|s| s.data.remove("emojis"));
-                load(a, cx);
+                a.admin(AdminCall::CreateEmoji { guild: sf(g), name: emoji_name_from_file(&path), image }, cx, move |a, r, cx| match r {
+                    Ok(v) if v.is_object() => {
+                        if live_expr(g, "emojis", ExprOp::Upsert(v)) {
+                            cx.notify();
+                        }
+                    }
+                    Ok(_) => reload(a, "emojis", cx),
+                    Err(e) => a.parity_toast(e, cx),
+                });
             }
         }
         _ => {
@@ -993,5 +1060,22 @@ mod tests {
     fn nothing_to_write_when_clean() {
         let s = State::new(Id(1), 0);
         assert!(s.edits.flags.is_none() && s.role_order.is_none() && s.role.is_none());
+    }
+
+    #[test]
+    fn expression_lists_follow_responses_and_gateway() {
+        let mut data: HashMap<&'static str, Value> = HashMap::new();
+        data.insert("emojis", serde_json::json!([{"id":"1","name":"a","user":{"id":"9"}}]));
+        assert!(apply_expr(&mut data, "emojis", ExprOp::Upsert(serde_json::json!({"id":"2","name":"b"}))));
+        assert_eq!(data["emojis"].as_array().unwrap().len(), 2);
+        assert!(apply_expr(&mut data, "emojis", ExprOp::Replace(vec![serde_json::json!({"id":"1","name":"c","user":null})])));
+        assert_eq!(data["emojis"], serde_json::json!([{"id":"1","name":"c","user":{"id":"9"}}]));
+        assert!(apply_expr(&mut data, "emojis", ExprOp::Remove(1)));
+        assert!(!apply_expr(&mut data, "emojis", ExprOp::Remove(1)));
+        data.insert("sounds", serde_json::json!({"items":[{"sound_id":"5"}]}));
+        assert!(apply_expr(&mut data, "sounds", ExprOp::Upsert(serde_json::json!({"sound_id":"6","name":"x"}))));
+        assert!(apply_expr(&mut data, "sounds", ExprOp::Remove(5)));
+        assert_eq!(data["sounds"]["items"], serde_json::json!([{"sound_id":"6","name":"x"}]));
+        assert!(!apply_expr(&mut data, "stickers", ExprOp::Remove(1)));
     }
 }
