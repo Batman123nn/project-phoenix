@@ -100,3 +100,42 @@ scripts/bench/run.sh               # build, headless bench, short real window, o
 scripts/bench/run.sh --no-window   # headless only
 scripts/bench/discord_official.sh 30
 ```
+
+## Frame times, 2026-11-30 (bench binary 0f4c46e0a)
+
+`frames 2000` in the bench profile (MockBackend, headless 1280×800, 2000 messages), one pass
+under `phoenix-nice`. The machine was loaded during the run: an integrator `rustc` was
+compiling and the load average went from 7.2 to 10.9 on 8 threads, so treat these as upper
+bounds. Times are per frame in ms. `measure` scenes draw back to back. `live` scenes pace
+at 16 ms like a window does.
+
+| Scene | p50 | p95 | max | frames over 16 ms |
+|---|---|---|---|---|
+| Rail hover (`hover_rail_guild`, live) | 0.01 | 17.1 | 92.6 | 12/240 |
+| Member list wheel (`scroll_members`) | 15.3 | 35.9 | 69.9 | 67/150 |
+| Member list notches (live) | 0.34 | 9.6 | 15.9 | 0/160 |
+| Emoji picker open (`open_expression_picker`, live) | 0.01 | 1.4 | 1939 | 5/240 |
+| Emoji picker scroll, cold | 27.2 | 234.9 | 339.3 | 136/150 |
+| Emoji picker scroll, back | 19.6 | 28.4 | 42.1 | 110/150 |
+| Emoji picker hover | 11.7 | 17.9 | 22.8 | 18/150 |
+| Server switch (`switch_guild`) | 48.0 | 170.6 | 292.5 | 40/40 |
+| Home ↔ server switch | 41.3 | 130.6 | 130.6 | 20/20 |
+| Chat wheel (`scroll_chat_wheel`) | 29.7 | 48.4 | 1144.6 | 291/300 |
+| Chat notches (live) | 13.8 | 38.6 | 152.9 | 104/240 |
+| Chat page up/down (live) | 12.2 | 23.8 | 40.6 | 28/120 |
+| Chat fast scroll | 11.9 | 35.4 | 56.3 | 44/200 |
+| Message hover | 17.6 | 57.9 | 117.6 | 109/200 |
+| Idle | 12.0 | 24.8 | 61.9 | 13/60 |
+
+RSS went from 700 MiB after loading to 778 MiB at the end. Compared with the 2026-11-29
+baseline in `docs/OPTIMIZATION.md` (dev profile), the chat wheel goes from p50 78 / p95 243 ms
+to 29.7 / 48.4 ms, notches from 25 / 90 ms to 13.8 / 38.6 ms, page from 17 / 24 ms to
+12.2 / 23.8 ms, and rail hover from p95 18.8 ms to 17.1 ms (max 57 → 93 ms, under load).
+
+None of the scenes holds a 120 Hz budget (8.3 ms) at p50 except the paced hover and notch scenes,
+where most frames draw nothing. Server switch and cold emoji picker scroll are the worst.
+
+Not measured yet: p99 and the count of frames over 8.3 ms, because `frames` only prints
+p50, p95, max and frames over 16 ms. The roles editor (open roles, drag reorder, switch role,
+permissions search) has no scene in `frames`, so the benchmark that the "Roles and permissions
+editor" item in `docs/TODO_1TO1.md` asks for still needs new scenes and a fresh bench binary.
