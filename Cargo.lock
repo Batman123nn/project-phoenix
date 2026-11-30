@@ -6493,6 +6493,7 @@ dependencies = [
  "keyring",
  "libc",
  "memchr",
+ "notify",
  "notify-rust",
  "parking_lot 0.13.0",
  "phoenix-api",
