@@ -192,6 +192,10 @@ impl GuardedWrite {
         write(Method::PATCH, format!("/users/@me/wishlists/{wishlist}"), Some(json!({ "visibility": u8::from(public) })))
     }
 
+    pub fn profile_read_state_ack(user: u64) -> Self {
+        write(Method::PUT, format!("/users/@me/profile-read-states/{user}"), Some(json!({ "sections": ["wishlist"] })))
+    }
+
     pub fn wishlist_add_sku(sku: &str) -> Self {
         write(Method::POST, "/users/@me/wishlist/items", Some(json!({ "sku_id": sku })))
     }
@@ -476,6 +480,8 @@ mod tests {
         let rm = GuardedWrite::remove_phone("pw");
         assert_eq!((rm.method, rm.body), (Method::DELETE, Some(json!({ "password": "pw", "change_phone_reason": "user_settings_update" }))));
         assert_eq!(GuardedWrite::wishlist_visibility("9", false).body, Some(json!({ "visibility": 0 })));
+        let ack = GuardedWrite::profile_read_state_ack(5);
+        assert_eq!((ack.method, ack.path.as_str(), ack.body), (Method::PUT, "/users/@me/profile-read-states/5", Some(json!({ "sections": ["wishlist"] }))));
         let rm = GuardedWrite::wishlist_remove_sku("9", "42");
         assert_eq!((rm.method, rm.path.as_str(), rm.body), (Method::DELETE, "/users/@me/wishlists/9/items/42", None));
         assert_eq!(GuardedWrite::crosspost(3, 4).path, "/channels/3/messages/4/crosspost");

@@ -73,6 +73,13 @@ pub(crate) fn shape_of(v: &Value) -> String {
 }
 
 impl DiscordBackend {
+    pub(super) fn wishlist_acked_impl(&self, user: Id) -> BoxFuture<Option<i64>> {
+        self.with_session(move |_, s| async move {
+            let prof = s.rest.request_json(Method::GET, &format!("/users/{}/profile", user.0), None).await.map_err(api_err)?;
+            Ok(crate::ui::profile_wishlist::acked_at(&prof))
+        })
+    }
+
     pub(super) fn wishlist_impl(&self, user: Id) -> BoxFuture<Vec<crate::ui::profile_wishlist::WishItem>> {
         self.with_session(move |_, s| async move {
             let prof = s.rest.request_json(Method::GET, &format!("/users/{}/profile", user.0), None).await.map_err(api_err)?;

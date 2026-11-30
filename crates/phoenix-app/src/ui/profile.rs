@@ -1359,6 +1359,12 @@ fn popout_card_inner(
         }
     }
     let board = crate::ui::profile_board::get(app, uid, cx);
+    if uid != app.me.id
+        && let Some(row) = crate::ui::profile_board::new_wishlist_row(board.new_wishlist_items())
+    {
+        let e_wish = e.clone();
+        body = body.child(row.on_click(move |_, _, cx| e_wish.update(cx, |a, cx| a.open_profile_modal_at(uid, TAB_WISHLIST, cx))));
+    }
     if board.widgets.is_empty()
         && let Some(crumb) = crate::ui::profile_games::breadcrumb(&board.games, theme.is_some())
     {
@@ -1856,6 +1862,7 @@ fn modal_card_inner(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size
     let has_board = !board.is_empty();
     let sel = MODAL_TAB.with(|c| c.get());
     let has_wishlist = me || !board.wishlist.is_empty();
+    let new_wish = if me { 0 } else { board.new_wishlist_items() };
     let sel = match sel {
         TAB_BOARD if !has_board => 0,
         TAB_WISHLIST if !has_wishlist => 0,
@@ -1885,6 +1892,7 @@ fn modal_card_inner(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size
                 window.refresh();
             })
             .child(t)
+            .when(n == TAB_WISHLIST && new_wish > 0, |d| d.flex().items_center().child(crate::ui::profile_board::new_content_dot().ml(z(4.))))
             .child(
                 div()
                     .absolute()
@@ -1927,6 +1935,7 @@ fn modal_card_inner(app: &PhoenixApp, uid: Id, guild: Option<Id>, vp: gpui::Size
             panel = panel.children(crate::ui::profile_board::ordered(&board, |w| crate::ui::settings::profile_widgets::render(w, &wcol), |w| crate::ui::profile_board::card(w, &gcol)));
         }
         TAB_WISHLIST => {
+            crate::ui::profile_board::ack_wishlist(app, uid, cx);
             panel = panel.child(wishlist_panel(app, uid, &board.wishlist, cx));
         }
         TAB_FRIENDS => {

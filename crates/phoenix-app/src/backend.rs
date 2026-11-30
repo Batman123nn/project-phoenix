@@ -490,6 +490,9 @@ pub trait Backend: Send + Sync + 'static {
     fn game_widgets(&self, _user: Id) -> BoxFuture<Vec<crate::ui::profile_games::GameWidget>> {
         Box::pin(async { Ok(Vec::new()) })
     }
+    fn wishlist_acked(&self, _user: Id) -> BoxFuture<Option<i64>> {
+        Box::pin(async { Ok(None) })
+    }
     fn games(&self, _ids: Vec<u64>) -> BoxFuture<Vec<crate::ui::profile_games::Game>> {
         Box::pin(async { Ok(Vec::new()) })
     }

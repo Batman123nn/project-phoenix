@@ -18,16 +18,21 @@ pub struct Board {
     pub games: Vec<GameWidget>,
     pub recent: Vec<RecentGame>,
     pub wishlist: Vec<crate::ui::profile_wishlist::WishItem>,
+    pub wishlist_acked: Option<i64>,
 }
 
 impl Board {
     pub fn is_empty(&self) -> bool {
         self.widgets.is_empty() && self.games.iter().all(|g| g.games.is_empty())
     }
+
+    pub fn new_wishlist_items(&self) -> usize {
+        crate::ui::profile_wishlist::new_count(&self.wishlist, self.wishlist_acked)
+    }
 }
 
 #[derive(Default)]
-struct Store(HashMap<Id, Board>);
+struct Store(HashMap<Id, Board>, std::collections::HashSet<Id>);
 impl Global for Store {}
 
 pub fn get(app: &PhoenixApp, user: Id, cx: &mut Context<PhoenixApp>) -> Board {
@@ -43,7 +48,59 @@ pub fn get(app: &PhoenixApp, user: Id, cx: &mut Context<PhoenixApp>) -> Board {
     fill(cx, user, app.backend.game_widgets(user), |b, v: Vec<GameWidget>| b.games = v);
     fill(cx, user, app.backend.recent_activity(user), |b, v| b.recent = v);
     fill(cx, user, app.backend.wishlist(user), |b, v| b.wishlist = v);
+    if user != app.me.id {
+        fill(cx, user, app.backend.wishlist_acked(user), |b, v| b.wishlist_acked = v);
+    }
     Board::default()
+}
+
+pub fn ack_wishlist(app: &PhoenixApp, user: Id, cx: &mut Context<PhoenixApp>) {
+    let s = cx.default_global::<Store>();
+    if user == app.me.id || s.0.get(&user).is_none_or(|b| b.new_wishlist_items() == 0) || !s.1.insert(user) {
+        return;
+    }
+    let fut = app.backend.guarded_write(crate::actions::guard::GuardedWrite::profile_read_state_ack(user.0));
+    cx.spawn(async move |this, cx| {
+        if fut.await.is_err() {
+            return;
+        }
+        let _ = this.update(cx, |_, cx| {
+            if let Some(b) = cx.default_global::<Store>().0.get_mut(&user) {
+                b.wishlist_acked = Some(chrono::Utc::now().timestamp_millis());
+            }
+            cx.notify();
+        });
+    })
+    .detach();
+}
+
+pub fn new_content_dot() -> Div {
+    use crate::theme::generated::idx;
+    div().flex_none().size(z(8.)).rounded_full().bg(crate::ui::chat::tk(idx::BADGE_PRIMARY_BACKGROUND))
+}
+
+pub fn new_wishlist_row(count: usize) -> Option<gpui::Stateful<Div>> {
+    use crate::theme::generated::idx;
+    use crate::ui::chat::tk;
+    if count == 0 {
+        return None;
+    }
+    let label = if count == 1 { crate::t!("board.new_wishlist_items_one", n = count) } else { crate::t!("board.new_wishlist_items_other", n = count) };
+    Some(
+        div().id("new-wishlist-items").flex_none().cursor_pointer().group("new-wishlist-items").child(
+            div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap(z(8.))
+                .p(z(8.))
+                .rounded(z(8.))
+                .bg(tk(idx::USER_PROFILE_OVERLAY_BACKGROUND))
+                .group_hover("new-wishlist-items", |s| s.bg(tk(idx::USER_PROFILE_OVERLAY_BACKGROUND_HOVER)))
+                .child(new_content_dot())
+                .child(div().text_size(z(12.)).line_height(z(16.)).font_weight(FontWeight::MEDIUM).text_color(tk(idx::TEXT_DEFAULT)).child(label)),
+        ),
+    )
 }
 
 pub fn ordered<T>(board: &Board, app: impl Fn(&AppWidget) -> T, games: impl Fn(&GameWidget) -> Option<T>) -> Vec<T> {
@@ -170,5 +227,15 @@ mod tests {
         let board = Board { widgets: vec![app(0)], games: vec![games(1)], ..Default::default() };
         assert_eq!(ordered(&board, |_| "app", |_| Some("games")), ["app", "games"]);
         assert_eq!(ordered(&board, |_| "app", |_| None::<&str>), ["app"]);
+    }
+
+    #[test]
+    fn new_wishlist_line_counts_items_after_the_ack() {
+        use crate::ui::profile_wishlist::WishItem;
+        let it = |t| WishItem { added_at: Some(t), ..Default::default() };
+        let board = Board { wishlist: vec![it(5), it(15), it(20)], wishlist_acked: Some(10), ..Default::default() };
+        assert_eq!(board.new_wishlist_items(), 2);
+        assert!(new_wishlist_row(0).is_none());
+        assert_eq!(Board { wishlist_acked: None, ..board }.new_wishlist_items(), 0);
     }
 }

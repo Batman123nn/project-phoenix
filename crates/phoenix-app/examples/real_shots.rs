@@ -491,6 +491,9 @@ impl Backend for ReadOnly {
     fn game_widgets(&self, u: Id) -> BoxFuture<Vec<phoenix_app::ui::profile_games::GameWidget>> {
         self.0.game_widgets(u)
     }
+    fn wishlist_acked(&self, u: Id) -> BoxFuture<Option<i64>> {
+        self.0.wishlist_acked(u)
+    }
     fn recent_activity(&self, u: Id) -> BoxFuture<Vec<phoenix_app::ui::settings::profile_activity::RecentGame>> {
         self.0.recent_activity(u)
     }

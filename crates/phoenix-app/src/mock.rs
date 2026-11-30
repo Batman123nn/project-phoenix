@@ -718,15 +718,52 @@ impl Backend for MockBackend {
         let games = ids.into_iter().filter(|i| *i == 50).map(|id| crate::ui::profile_games::Game { id, name: "Ferris Quest".into(), cover: None, icon: Some(NAMES[5].avatar_url().into()) }).collect();
         Box::pin(async move { Ok(games) })
     }
-    fn game_widgets(&self, _user: Id) -> BoxFuture<Vec<crate::ui::profile_games::GameWidget>> {
+    fn game_widgets(&self, user: Id) -> BoxFuture<Vec<crate::ui::profile_games::GameWidget>> {
         use crate::ui::profile_games::{Game, GameWidget, Kind};
         let g = |id: u64, n: &str| Game { id, name: n.to_owned().into(), cover: None, icon: None };
-        Box::pin(async move {
-            Ok(vec![
+        let icon = |id: u64, n: &str, who: usize| Game { icon: Some(NAMES[who].avatar_url().into()), ..g(id, n) };
+        let widgets = if user == Id(2) {
+            vec![
+                GameWidget { kind: Kind::Favorite, games: vec![icon(1, "Ferris Quest", 3)], order: 0 },
+                GameWidget { kind: Kind::Current, games: vec![icon(2, "Crab Kart", 5), icon(3, "Borrow Checker", 6)], order: 1 },
+                GameWidget { kind: Kind::WantToPlay, games: vec![icon(5, "Lifetime Legends", 7), g(6, "Cargo Cult")], order: 2 },
+                GameWidget {
+                    kind: Kind::Played,
+                    games: vec![icon(4, "Rustlings", 4), icon(7, "Unsafe Island", 2), g(8, "Trait Bound"), g(9, "Macro Maze"), g(10, "Async Odyssey"), g(11, "Pin Project")],
+                    order: 3,
+                },
+            ]
+        } else {
+            vec![
                 GameWidget { kind: Kind::Favorite, games: vec![g(1, "Ferris Quest")], order: 1 },
                 GameWidget { kind: Kind::Played, games: vec![g(2, "Crab Kart"), g(3, "Borrow Checker"), g(4, "Rustlings")], order: 2 },
-            ])
-        })
+            ]
+        };
+        Box::pin(async move { Ok(widgets) })
+    }
+    fn wishlist(&self, user: Id) -> BoxFuture<Vec<crate::ui::profile_wishlist::WishItem>> {
+        use crate::ui::profile_wishlist::{WishItem, parse_ms};
+        let it = |sku: &str, name: &str, at: &str| WishItem {
+            name: name.to_owned().into(),
+            image: sku.parse::<usize>().ok().map(|i| NAMES[i % NAMES.len()].avatar_url().into()),
+            sku: sku.to_owned().into(),
+            wishlist: "7".into(),
+            added_at: parse_ms(at),
+        };
+        let items = if user == Id(2) {
+            vec![
+                it("3", "Fall Leaves", "2026-10-02T12:00:00+00:00"),
+                it("5", "Ramen", "2026-11-25T12:00:00+00:00"),
+                it("6", "Koi Pond", "2026-11-27T12:00:00+00:00"),
+            ]
+        } else {
+            Vec::new()
+        };
+        Box::pin(async move { Ok(items) })
+    }
+    fn wishlist_acked(&self, user: Id) -> BoxFuture<Option<i64>> {
+        let at = (user == Id(2)).then(|| crate::ui::profile_wishlist::parse_ms("2026-11-01T00:00:00+00:00")).flatten();
+        Box::pin(async move { Ok(at) })
     }
     fn nitro_tier(&self) -> Option<u8> {
         if std::env::var_os("PHX_NO_PREMIUM").is_some() {

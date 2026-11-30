@@ -215,6 +215,7 @@ A box is checked only after the full path below. No shortcuts.
 - [ ] 🟡 Profile widgets, game collection and others (67%). Files: `ui/profile_board.rs`, `phoenix-api`. Parity: [docs/parity/popouts.md](parity/popouts.md)
   - [x] Shown on other people's profiles: popout, full profile Board tab, DM side panel (`profile_board::get`, demo)
   - [x] Editing in the profile editor (53bd7c024)
+  - [x] New wishlist items line in the popout, Wishlist tab dot and read-state ack (demo: Wumpus has every game widget type and 2 new wishlist items)
   - [ ] Compared on a real account that has widgets
 - [x] 🟢 Badges (100%). Files: `presence.rs`. Parity: [docs/parity/popouts.md](parity/popouts.md)
   - [x] Account age badge: catalog badge 18 mapped like module 731309, tier name under the badge name (test `account_age_badge_shows_its_tier_under_the_badge_name`)
