@@ -1480,6 +1480,10 @@ fn main() -> anyhow::Result<()> {
     if let Some(on) = std::env::var("PHX_ANNOUNCE_COMPOSER").ok().map(|v| v != "0") {
         phoenix_app::ui::chat::announce::force(on);
     }
+    let menu_at = |x: f32, y: f32| {
+        let at = |k: &str, d: f32| std::env::var(k).ok().and_then(|v| v.parse::<f32>().ok()).unwrap_or(d);
+        gpui::point(px(at("PHX_MENU_X", x)), px(at("PHX_MENU_Y", y)))
+    };
     if let Ok(what) = std::env::var("PHX_OPEN") {
         use phoenix_app::ui::settings::Page as P;
         let (kind, arg) = what.split_once(':').unwrap_or((what.as_str(), ""));
@@ -1710,7 +1714,7 @@ fn main() -> anyhow::Result<()> {
                         })
                         .nth(n));
                     if let Some(id) = id {
-                        phoenix_app::ui::nav_menus::open(phoenix_app::ui::nav_menus::Target::Channel(id), gpui::point(px(300.), px(300.)), window);
+                        phoenix_app::ui::nav_menus::open(phoenix_app::ui::nav_menus::Target::Channel(id), menu_at(300., 300.), window);
                         if let Ok(ix) = sub.parse::<usize>() {
                             phoenix_app::ui::context_menu::debug_open_submenu(ix);
                         }
@@ -1718,7 +1722,7 @@ fn main() -> anyhow::Result<()> {
                 }
                 "guildmenu" => {
                     if let Some(g) = app.selected_guild {
-                        phoenix_app::ui::nav_menus::open(phoenix_app::ui::nav_menus::Target::Guild(g), gpui::point(px(80.), px(200.)), window);
+                        phoenix_app::ui::nav_menus::open(phoenix_app::ui::nav_menus::Target::Guild(g), menu_at(80., 200.), window);
                     }
                 }
                 "guilddrop" => app.nav.guild_menu = true,
@@ -1737,7 +1741,7 @@ fn main() -> anyhow::Result<()> {
                     let direct = arg.parse::<u64>().ok().filter(|v| *v > 1 << 32).map(phoenix_app::model::Id);
                     let u = direct.or_else(|| app.selected_guild.and_then(|g| app.members.get(&g)?.get(arg.parse().unwrap_or(0)).map(|m| m.user)));
                     if let Some(u) = u {
-                        phoenix_app::ui::user_menu::open(u, app.selected_guild, gpui::point(px(900.), px(250.)), window);
+                        phoenix_app::ui::user_menu::open(u, app.selected_guild, menu_at(900., 250.), window);
                     }
                 }
                 "switcher" => {

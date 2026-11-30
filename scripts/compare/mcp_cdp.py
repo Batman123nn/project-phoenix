@@ -182,8 +182,9 @@ return false;
 
 OVERLAY_JS = r"""(() => {
 const vis = e => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0; };
-const q = ['[role=menu]', '[class*=layerContainer_] [role=dialog]', '[class*=layerContainer_] [class*=layer_] > *', '[class*=userProfileOuter_]', '[class*=layer_][class*=baseLayer_] ~ [class*=layer_]', '[class*=standardSidebarView_]', '[class*=emojiPicker_]', '[class*=positionContainer_]'];
-for (const s of q) { const e = [...document.querySelectorAll(s)].filter(vis).pop(); if (e) { const b = e.getBoundingClientRect(); const st = getComputedStyle(e); return { sel: s, bounds: [b.x, b.y, b.width, b.height], radius: st.borderRadius, bg: st.backgroundColor, items: [...e.querySelectorAll('[role=menuitem], [role=tab], [role=menuitemcheckbox], [role=menuitemradio]')].filter(vis).slice(0, 40).map(i => { const r = i.getBoundingClientRect(); const f = getComputedStyle(i); return { text: (i.innerText || '').split('\n')[0].slice(0, 40), bounds: [r.x, r.y, r.width, r.height], font: f.fontSize + ' ' + f.fontWeight + '/' + f.lineHeight }; }) }; } }
+const q = ['[role=menu]', '[class*=modal__][class*=container_]', '[class*=layerContainer_] [role=dialog]', '[class*=layerContainer_] [class*=layer_] > *', '[class*=userProfileOuter_]', '[class*=layer_][class*=baseLayer_] ~ [class*=layer_]', '[class*=standardSidebarView_]', '[class*=emojiPicker_]', '[class*=positionContainer_]'];
+const frame = e => { let x = 0, y = 0, n = e; while (n) { x += n.offsetLeft || 0; y += n.offsetTop || 0; n = n.offsetParent; } return { x, y, width: e.offsetWidth, height: e.offsetHeight }; };
+for (const s of q) { const e = [...document.querySelectorAll(s)].filter(vis).pop(); if (e) { const b = getComputedStyle(e).transform !== 'none' && e.offsetWidth ? frame(e) : e.getBoundingClientRect(); const st = getComputedStyle(e); return { sel: s, bounds: [b.x, b.y, b.width, b.height], radius: st.borderRadius, bg: st.backgroundColor, items: [...e.querySelectorAll('[role=menuitem], [role=tab], [role=menuitemcheckbox], [role=menuitemradio]')].filter(vis).slice(0, 40).map(i => { const r = i.getBoundingClientRect(); const f = getComputedStyle(i); return { text: (i.innerText || '').split('\n')[0].slice(0, 40), bounds: [r.x, r.y, r.width, r.height], font: f.fontSize + ' ' + f.fontWeight + '/' + f.lineHeight }; }) }; } }
 return null; })()"""
 
 OPENED_JS = r"""!!document.querySelector('[role=menu], [class*=layerContainer_] [role=dialog], [class*=userProfileOuter_], [class*=standardSidebarView_], [class*=emojiPicker_], [id=recents-popout]')"""
@@ -197,12 +198,13 @@ def discord_open(kind, arg):
         if not r:
             raise RuntimeError("opener %s:%s not found in the client" % (k, a))
         target = r.get("id") if isinstance(r, dict) else None
+        pt = cdp_eval("(()=>{const b=document.querySelector('[data-phxcmpopen=\"1\"]').getBoundingClientRect();return [b.x+b.width/2,b.y+b.height/2]})()")
         cdp("hover", '[data-phxcmpopen="1"]')
         time.sleep(0.3)
         cdp("rightclick" if k in ("usermenu", "chanmenu", "guildmenu") else "click", '[data-phxcmpopen="1"]')
         time.sleep(2.5)
     cdp("eval", "(()=>{document.querySelectorAll('[data-phxcmpopen]').forEach(e=>delete e.dataset.phxcmpopen);return true})()")
-    return target
+    return target, pt
 
 
 def discord_close():
@@ -237,10 +239,11 @@ def capture_discord(route, out, opened=None):
                     raise RuntimeError("refused: an overlay is already open in the client (the user may be using it)")
                 cdp("shot", str(out / "discord_base.png"))
                 try:
-                    target = discord_open(*opened)
+                    target, pt = discord_open(*opened)
                     m = cdp_eval(MEASURE_JS)
                     m["overlay"] = cdp_eval(OVERLAY_JS)
                     m["open_target"] = target
+                    m["open_point"] = pt
                     cdp("shot", str(out / "discord.png"))
                 finally:
                     if not discord_close():
@@ -381,9 +384,10 @@ def capture_real(m, out, phx_open=None, name="phoenix"):
         env["PHX_SIDEBAR_W"] = str(m["sidebarW"])
     env.pop("PHX_OPEN", None)
     env.pop("PHX_PROFILE", None)
-    if phx_open:
-        k, _, v = phx_open.partition("=")
-        env[k if v else "PHX_OPEN"] = v or phx_open
+    for part in (phx_open or "").split(";"):
+        if part:
+            k, _, v = part.partition("=")
+            env[k if v and k.startswith("PHX_") else "PHX_OPEN"] = v if v and k.startswith("PHX_") else part
     cmd = [str(BIN / "real_shots"), str(out / (name + ".png"))]
     nice = subprocess.run(["sh", "-c", "command -v phoenix-nice"], capture_output=True, text=True).stdout.strip()
     if nice:
@@ -679,7 +683,10 @@ def main():
             (out / "phoenix_base.png").write_bytes((a.base / "phoenix_base.png").read_bytes())
         else:
             capture_real(m, out, None, "phoenix_base")
-        ph = capture_real(m, out, a.phoenix_open or default)
+        spec = a.phoenix_open or default
+        if k in ("usermenu", "chanmenu", "guildmenu") and m.get("open_point"):
+            spec += ";PHX_MENU_X=%g;PHX_MENU_Y=%g" % tuple(m["open_point"])
+        ph = capture_real(m, out, spec)
         rep = overlay_report(m, out, m["dpr"], a.open)
         log("overlay: discord %s phoenix %s delta %s inside diff %s %%" % (rep["discord_changed"], rep["phoenix_changed"], rep.get("delta"), rep.get("inside_diff_pct")))
         print(out)
