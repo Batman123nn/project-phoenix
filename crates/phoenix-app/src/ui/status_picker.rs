@@ -225,33 +225,21 @@ fn accounts_submenu(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> gpui::Sta
                 .font_weight(FontWeight::NORMAL)
                 .child(name),
         )
+        .when(crate::demo_account::active(), |d| d.child(crate::demo_account::badge()))
         .child(svg().path(crate::icons::path("circle-check")).size(z(20.)).flex_none().text_color(c(tok(idx::BRAND_500))))
         .on_click(cx.listener(|a, _, w, cx| {
             set_accounts_sub(false, w);
             a.people.close_overlays();
             cx.notify();
         }));
-    let others: Vec<_> = crate::saved_accounts::load().into_iter().filter(|a| a.id != app.me.id.0).collect();
-    let others = others.into_iter().map(|acct| {
-        let id = acct.id;
-        let user = crate::model::User {
-            id: crate::model::Id(acct.id),
-            name: acct.username.clone().into(),
-            display_name: acct.display_name().to_owned().into(),
-            avatar: acct.avatar_ref(),
-            bot: false,
-            verified_bot: false,
-            tag: None,
-            tag_guild: None,
-            nameplate: None,
-            name_style: None,
-            decoration: None,
-            flags: 0,
-        };
+    let others = crate::demo_account::targets(app.me.id.0).into_iter().map(|user| {
+        let id = user.id.0;
+        let demo = id == crate::demo_account::ID;
         row(("acct-sub-other", id))
             .gap(z(8.))
             .child(crate::ui::avatar(Some(&user), 24.))
             .child(div().flex_grow(1.).max_w(z(132.)).min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().font_weight(FontWeight::NORMAL).child(user.display_name.clone()))
+            .when(demo, |d| d.child(crate::demo_account::badge()))
             .on_click(cx.listener(move |a, _, w, cx| {
                 set_accounts_sub(false, w);
                 a.people.close_overlays();

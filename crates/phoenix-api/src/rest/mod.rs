@@ -389,6 +389,9 @@ impl RestClient {
             Body::Multipart { payload, .. } => Some(payload),
             Body::None | Body::Form(_) => None,
         };
+        if let Some(err) = crate::offline::refusal(&method, path) {
+            return Err(err);
+        }
         if let Some(err) = crate::trap::refusal(&method, path, sent) {
             tracing::warn!(%method, path, "trap channel: write refused");
             return Err(err);

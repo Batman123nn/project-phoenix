@@ -28,13 +28,13 @@ pub fn permitted(on: bool, agent: bool) -> bool {
 }
 
 pub fn set_writes_enabled(on: bool) -> bool {
-    let on = permitted(on, agent_session());
+    let on = permitted(on, agent_session()) && !crate::offline::active();
     WRITES_ENABLED.store(on, Ordering::SeqCst);
     on
 }
 
 pub fn writes_enabled() -> bool {
-    permitted(WRITES_ENABLED.load(Ordering::SeqCst), agent_session())
+    permitted(WRITES_ENABLED.load(Ordering::SeqCst), agent_session()) && !crate::offline::active()
 }
 
 pub fn read_only(method: &Method) -> bool {

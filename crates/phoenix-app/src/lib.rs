@@ -26,6 +26,7 @@ pub mod markdown;
 pub mod member_index;
 pub mod media;
 pub mod memory;
+pub mod demo_account;
 pub mod demo_media;
 pub mod mock;
 pub mod mock_showcase;

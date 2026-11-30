@@ -143,6 +143,9 @@ fn fetch(url: &str) -> Option<Vec<u8>> {
     {
         return Some(bytes.clone());
     }
+    if phoenix_api::offline::active() {
+        return None;
+    }
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().ok()?;
     let bytes = rt.block_on(async {
         let client = reqwest::Client::builder().timeout(Duration::from_secs(15)).build().ok()?;

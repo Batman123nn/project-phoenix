@@ -100,6 +100,9 @@ pub fn decode(bytes: &[u8]) -> Option<Pcm> {
 }
 
 fn download(id: Id) -> Option<Vec<u8>> {
+    if phoenix_api::offline::active() {
+        return None;
+    }
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().ok()?;
     rt.block_on(async {
         let client = reqwest::Client::builder().timeout(Duration::from_secs(20)).build().ok()?;

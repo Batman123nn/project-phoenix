@@ -121,3 +121,11 @@ With the variable absent, the code is inert: `main` never starts the server or i
 ## Automated example
 
 `scripts/automation/demo_test.sh [out dir]` starts a private offscreen host on the demo, opens `#general`, hovers the last message, opens its context menu, checks `menus.message` in `state`, and saves three screenshots (`1-channel.png`, `2-hover.png`, `3-context-menu.png`).
+
+## Phoenix Demo account
+
+The shared instance starts on the Phoenix Demo account: `automation_host` (and `PHOENIX_MOCK=1`) turn on offline mode before the first frame. In offline mode every REST call, upload, gateway connection and asset download is refused, and protected writes stay off whatever the settings say. The title bar shows a Demo badge.
+
+`phoenix-mcp call switch_account '{"account":"demo"}'` only accepts `demo`. On the shared instance it is a no-op that confirms the account (`state` also reports `"account": "demo"`). On a Phoenix started on the real account it is always refused: only the user switches their own Phoenix, from the account menu (Switch Accounts, then Phoenix Demo).
+
+When the user switches by hand, voice is left, the gateway is suspended with close code 4000 (the session stays resumable), the media client is swapped for the local demo one and the mock data is loaded. A notice bar with "Back to my account" stays visible the whole time. Going back resumes from the on-disk snapshot when the session is still valid, and identifies otherwise. Events from the previous backend are dropped by a generation check on the event sink, and navigation prefs are not written while the demo is active.

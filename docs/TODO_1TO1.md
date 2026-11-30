@@ -220,6 +220,7 @@ A box is checked only after the full path below. No shortcuts.
   - [x] Account age badge: catalog badge 18 mapped like module 731309, tier name under the badge name (test `account_age_badge_shows_its_tier_under_the_badge_name`)
 - [x] 🟡 Account menu and status (100%). Files: `ui/user_menu.rs`, `ui/status_picker.rs`. Parity: [docs/parity/popouts.md](parity/popouts.md)
   - [x] Switch account: switch submenu and Manage Accounts modal over the keyring accounts (`ui/modals/accounts.rs`, demo only, no other account signed in); the account limit value is not in the cached chunks
+  - [x] Phoenix Demo account (Phoenix only, not in the client): extra entry with a Demo badge in the switch submenu and Manage Accounts; hot switch in the same instance (the real gateway is suspended with close 4000 so it can resume, voice is left first, the token stays in the keyring), no network while it is active (REST, uploads, gateway and asset downloads refused, protected writes forced off), notice bar and title bar badge while it is active, navigation prefs not written; MCP `switch_account` accepts only the demo (`demo_account.rs`, tests `the_switcher_offers_the_demo_entry_and_only_the_parked_account_from_demo`, `a_stale_backend_cannot_feed_events_after_a_switch`, `offline_mode_refuses_every_method_including_reads`, `switch_account_is_limited_to_the_demo_account_and_never_touches_the_user_instance`)
 
 ### Menus (100%)
 

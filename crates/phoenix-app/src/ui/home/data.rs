@@ -395,6 +395,9 @@ pub struct ScrollPosition {
 
 impl NavPrefs {
     pub fn path() -> Option<std::path::PathBuf> {
+        if crate::demo_account::active() {
+            return None;
+        }
         crate::paths::config_file("navigation.txt")
     }
 

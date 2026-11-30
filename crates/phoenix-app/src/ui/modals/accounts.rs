@@ -55,7 +55,11 @@ fn account_card(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> gpui::Div {
                             .line_height(z(20.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(c(tok(idx::TEXT_STRONG)))
-                            .child(name),
+                            .flex()
+                            .items_center()
+                            .gap(z(8.))
+                            .child(name)
+                            .when(crate::demo_account::active(), |d| d.child(crate::demo_account::badge())),
                     )
                     .child(
                         div()
@@ -70,22 +74,9 @@ fn account_card(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> gpui::Div {
     )
 }
 
-fn saved_card(acct: &crate::saved_accounts::SavedAccount, cx: &mut Context<PhoenixApp>) -> gpui::Div {
-    let id = acct.id;
-    let user = crate::model::User {
-        id: crate::model::Id(acct.id),
-        name: acct.username.clone().into(),
-        display_name: acct.display_name().to_owned().into(),
-        avatar: acct.avatar_ref(),
-        bot: false,
-        verified_bot: false,
-        tag: None,
-        tag_guild: None,
-        nameplate: None,
-        name_style: None,
-        decoration: None,
-        flags: 0,
-    };
+fn saved_card(user: crate::model::User, cx: &mut Context<PhoenixApp>) -> gpui::Div {
+    let id = user.id.0;
+    let demo = id == crate::demo_account::ID;
     let switch = button(("acct-switch-to", id), crate::t!("accounts.switch"), BtnKind::Secondary).on_click(cx.listener(move |a, _, _, cx| {
         crate::actions::close_modal();
         a.switch_account(id, cx);
@@ -99,7 +90,7 @@ fn saved_card(acct: &crate::saved_accounts::SavedAccount, cx: &mut Context<Phoen
             .child(
                 div()
                     .ml(z(8.))
-                    .max_w(gpui::relative(0.6))
+                    .max_w(gpui::relative(if demo { 0.3 } else { 0.6 }))
                     .min_w_0()
                     .overflow_hidden()
                     .text_ellipsis()
@@ -110,24 +101,39 @@ fn saved_card(acct: &crate::saved_accounts::SavedAccount, cx: &mut Context<Phoen
                     .text_color(c(tok(idx::TEXT_STRONG)))
                     .child(user.display_name.clone()),
             )
+            .when(demo, |d| {
+                d.child(div().ml(z(8.)).child(crate::demo_account::badge())).child(
+                    div().ml(z(8.)).min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().text_size(z(12.)).text_color(c(tok(idx::TEXT_MUTED))).child(crate::t!("accounts.demo_hint")),
+                )
+            })
             .child(div().ml_auto().flex().items_center().child(switch)),
     )
 }
 
 pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let saved: Vec<_> = crate::saved_accounts::load().into_iter().filter(|a| a.id != app.me.id.0).collect();
+    let demo = crate::demo_account::active();
     let mut list = div().flex().flex_col().rounded(z(8.)).bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))).child(account_card(app, cx));
-    for acct in &saved {
-        list = list.child(saved_card(acct, cx));
+    for user in crate::demo_account::targets(app.me.id.0) {
+        list = list.child(saved_card(user, cx));
     }
     let add = button("acct-add", crate::t!("status.add_account"), BtnKind::Secondary)
         .flex_1()
         .on_click(cx.listener(|a, _, _, cx| a.add_account(cx)));
-    let footer = div().w_full().flex().child(add);
+    let footer = div().w_full().flex().when(!demo, |d| d.child(add));
     let mut body = div().relative().pb(z(16.)).child(list);
     if let Some(pos) = MENU.with(|m| m.get()) {
         let e = cx.entity();
-        let items = vec![MenuItem::danger(crate::t!("accounts.log_out"), None, move |_, _, cx: &mut App| {
+        let back = e.clone();
+        let items = if demo && crate::demo_account::parked_id().is_some() {
+            vec![MenuItem::action(crate::t!("accounts.demo_back"), None, move |_, _, cx: &mut App| {
+                MENU.with(|m| m.set(None));
+                back.update(cx, |a, cx| {
+                    crate::actions::close_modal();
+                    a.leave_demo(cx);
+                });
+            })]
+        } else {
+            vec![MenuItem::danger(crate::t!("accounts.log_out"), None, move |_, _, cx: &mut App| {
             MENU.with(|m| m.set(None));
             e.update(cx, |a, cx| {
                 let id = a.me.id.0;
@@ -139,7 +145,8 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
                 crate::actions::close_modal();
                 a.logout(cx);
             });
-        })];
+        })]
+        };
         let dismiss: crate::ui::context_menu::Dismiss = std::rc::Rc::new(|w, _| {
             MENU.with(|m| m.set(None));
             w.refresh();

@@ -66,6 +66,7 @@ fn main() {
         let splash = phoenix_app::splash::open(cx);
         phoenix_app::perf::mark("splash_opened");
         let backend: Arc<dyn Backend> = if mock {
+            phoenix_app::demo_account::start_offline();
             cx.set_http_client(phoenix_app::demo_media::client());
             Arc::new(MockBackend::new())
         } else {

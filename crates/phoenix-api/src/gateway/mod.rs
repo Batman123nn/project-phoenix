@@ -280,6 +280,7 @@ pub enum GatewayCommand {
     Activity { foregrounded: bool, rtc_connected: bool },
     ExpeditedHeartbeat { timeout: Duration, reconnect: bool },
     Shutdown,
+    Suspend,
 }
 
 #[derive(Debug, Clone)]
@@ -389,6 +390,10 @@ impl GatewayHandle {
     pub fn shutdown(&self) {
         let _ = self.tx.send(GatewayCommand::Shutdown);
     }
+
+    pub fn suspend(&self) {
+        let _ = self.tx.send(GatewayCommand::Suspend);
+    }
 }
 
 pub struct Gateway;
@@ -496,6 +501,9 @@ async fn run(
     let mut r = Runner::new(config, cmd_rx, ev_tx);
     loop {
         r.healthy = false;
+        if crate::offline::active() {
+            return;
+        }
         let base = r.session.resume_url.clone().filter(|_| r.session.resumable()).unwrap_or_else(|| r.config.url.clone());
         let url = r.config.connect_url(&base, r.zlib_only);
         tracing::info!(%url, resume = r.session.resumable(), "gateway connecting");
@@ -568,7 +576,7 @@ impl Runner {
                     }
                 }
                 cmd = self.cmd_rx.recv() => match cmd {
-                    None | Some(GatewayCommand::Shutdown) => return false,
+                    None | Some(GatewayCommand::Shutdown | GatewayCommand::Suspend) => return false,
                     Some(GatewayCommand::Activity { foregrounded, rtc_connected }) => {
                         self.qos.update(QosPayload::new(foregrounded, rtc_connected));
                     }
@@ -669,7 +677,7 @@ impl Runner {
                 (op::GUILD_SUBSCRIPTIONS_BULK, json!({ "subscriptions": m }))
             }
             GatewayCommand::Raw { op, d } => (*op, d.clone()),
-            GatewayCommand::Activity { .. } | GatewayCommand::ExpeditedHeartbeat { .. } | GatewayCommand::Shutdown => {
+            GatewayCommand::Activity { .. } | GatewayCommand::ExpeditedHeartbeat { .. } | GatewayCommand::Shutdown | GatewayCommand::Suspend => {
                 return None;
             }
         };
@@ -805,6 +813,10 @@ impl Runner {
                     None | Some(GatewayCommand::Shutdown) => {
                         Self::close(&mut ws, 1000, "shutdown").await;
                         self.session.clear();
+                        return Outcome::Shutdown;
+                    }
+                    Some(GatewayCommand::Suspend) => {
+                        Self::close(&mut ws, 4000, "suspend").await;
                         return Outcome::Shutdown;
                     }
                     Some(GatewayCommand::Activity { foregrounded, rtc_connected }) => {

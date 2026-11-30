@@ -403,6 +403,12 @@ pub trait Backend: Send + Sync + 'static {
     fn logout(&self) -> BoxFuture<()> {
         Box::pin(async { Ok(()) })
     }
+    fn suspend(&self) -> BoxFuture<()> {
+        Box::pin(async { Ok(()) })
+    }
+    fn resume(&self) -> Option<BoxFuture<ReadyData>> {
+        self.restore_session()
+    }
     fn switch_account(&self, _id: u64) -> BoxFuture<ReadyData> {
         Box::pin(async { Err(BackendError(crate::t!("backend.offline").to_string())) })
     }

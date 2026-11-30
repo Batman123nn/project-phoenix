@@ -176,6 +176,7 @@ mod imp {
                 "id": { "type": "string" }, "text": { "type": "string" }, "state": { "type": "object" },
                 "timeout_ms": { "type": "integer" }
             }), &[]),
+            tool("switch_account", "Switch the shared instance to the Phoenix Demo account (local demo data, no network). Only \"demo\" is accepted: agents never switch to or sign out the user's real account", json!({ "account": { "type": "string", "enum": ["demo"] } }), &[]),
             tool("logs", "Last lines of the Phoenix log, redacted", json!({ "lines": { "type": "integer" } }), &[]),
             tool("release", "Release this session's hold on the shared instance so other agents can use it", json!({}), &[]),
             tool("restart", "Restart the shared offscreen instance (the service brings it back on the current binary)", json!({}), &[])

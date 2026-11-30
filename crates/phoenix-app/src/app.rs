@@ -344,7 +344,7 @@ impl PhoenixApp {
         let sink: EventSink = Arc::new(move |ev| {
             let _ = tx.unbounded_send((crate::perf::stamp(), ev));
         });
-        backend.set_event_sink(sink);
+        backend.set_event_sink(crate::demo_account::gated(sink));
         cx.spawn(async move |this, cx| {
             while let Some(ev) = rx.next().await {
                 let mut batch = vec![ev];
@@ -609,7 +609,7 @@ impl PhoenixApp {
         .detach();
     }
 
-    fn clear_session(&mut self) {
+    pub(crate) fn clear_session(&mut self) {
         self.clips.stop();
         self.users.clear();
         self.guilds.clear();
@@ -664,6 +664,16 @@ impl PhoenixApp {
 
     pub fn switch_account(&mut self, id: u64, cx: &mut Context<Self>) {
         if id == self.me.id.0 {
+            return;
+        }
+        if id == crate::demo_account::ID {
+            self.enter_demo(cx);
+            return;
+        }
+        if crate::demo_account::active() {
+            if crate::demo_account::parked_id() == Some(id) {
+                self.leave_demo(cx);
+            }
             return;
         }
         crate::ui::game_overlay::close(cx);
@@ -1955,7 +1965,8 @@ impl Render for PhoenixApp {
                 let rail = regions.rail();
                 let sidebar = regions.sidebar();
                 let pane = regions.pane();
-                let notice = ui::join_flow::lurker_banner(self, cx)
+                let notice = crate::demo_account::notice(self, cx)
+                    .or_else(|| ui::join_flow::lurker_banner(self, cx))
                     .or_else(|| ui::voice_elsewhere::notice(self, cx))
                     .or_else(|| ui::no_input::notice(self, cx))
                     .or_else(|| crate::streamer::notice(self, cx))

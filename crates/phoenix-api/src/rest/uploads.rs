@@ -289,6 +289,9 @@ impl RestClient {
             if let Some(h) = header {
                 req = req.header(reqwest::header::CONTENT_RANGE, h);
             }
+            if let Some(e) = crate::offline::refusal(&reqwest::Method::PUT, "/attachments/upload") {
+                return Err(e);
+            }
             let resp = req.send().await?;
             let status = resp.status();
             let last = range.as_ref().is_none_or(|(_, e, _)| e + 1 == bytes.len());

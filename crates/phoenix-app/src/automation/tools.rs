@@ -278,6 +278,7 @@ pub fn plan(cx: &Ctx, tool: &str, a: &Value, app: &mut App) -> Result<Outcome, S
         }
         "navigate" => Outcome::Done(navigate(cx, arg_str(a, "route").ok_or("give route")?, app)?),
         "state" => Outcome::Done(state(cx, app)?),
+        "switch_account" => Outcome::Done(switch_account(cx, arg_str(a, "account").unwrap_or("demo"), app)?),
         "logs" => Outcome::Done(logs(a.get("lines").and_then(Value::as_u64).unwrap_or(100).min(2000) as usize)),
         _ => return Err(format!("unknown tool {tool}")),
     })
@@ -344,6 +345,27 @@ fn rss_mb() -> Option<f64> {
     Some(pages * 4096. / 1_048_576.)
 }
 
+pub fn switch_account_allowed(offline: bool, demo_active: bool, target: &str) -> Result<bool, String> {
+    if target != "demo" {
+        return Err("refused: agents may only use the Phoenix Demo account".into());
+    }
+    if demo_active {
+        return Ok(false);
+    }
+    if !offline {
+        return Err("refused: agents never switch the user's own Phoenix, only the user can pick Phoenix Demo in the account menu".into());
+    }
+    Ok(true)
+}
+
+fn switch_account(cx: &Ctx, target: &str, app: &mut App) -> Result<Value, String> {
+    let changed = switch_account_allowed(cx.offline, crate::demo_account::active(), target)?;
+    if changed {
+        cx.app.update(app, |a, cx| a.enter_demo(cx));
+    }
+    Ok(json!({ "account": "demo", "changed": changed }))
+}
+
 fn state(cx: &Ctx, app: &mut App) -> Result<Value, String> {
     let entity = cx.app.clone();
     let (composer, focused) = app
@@ -366,6 +388,7 @@ fn state(cx: &Ctx, app: &mut App) -> Result<Value, String> {
     Ok(json!({
         "route": route,
         "screen": if a.screen == crate::app::Screen::Main { "main" } else { "login" },
+        "account": if crate::demo_account::active() { "demo" } else { "real" },
         "guild": guild.map(|g| json!({ "id": g.id.0.to_string(), "name": g.name.to_string() })),
         "channel": channel.map(|c| json!({ "id": c.id.0.to_string(), "name": c.name.to_string() })),
         "messages": a.selected_channel.and_then(|c| a.messages.get(&c)).map_or(0, |e| e.msgs.len()),
@@ -397,6 +420,15 @@ fn logs(n: usize) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn switch_account_is_limited_to_the_demo_account_and_never_touches_the_user_instance() {
+        assert_eq!(switch_account_allowed(true, true, "demo"), Ok(false));
+        assert_eq!(switch_account_allowed(true, false, "demo"), Ok(true));
+        assert!(switch_account_allowed(false, false, "demo").is_err());
+        assert!(switch_account_allowed(true, true, "real").is_err());
+        assert!(switch_account_allowed(false, true, "123").is_err());
+    }
 
     #[test]
     fn only_a_plain_enter_counts_as_a_send() {

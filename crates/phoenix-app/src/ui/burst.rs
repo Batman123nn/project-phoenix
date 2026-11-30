@@ -312,6 +312,9 @@ pub fn extract_effect(js: &str) -> Option<String> {
 }
 
 pub(crate) fn http_get(url: &str) -> Option<Vec<u8>> {
+    if phoenix_api::offline::active() {
+        return None;
+    }
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()

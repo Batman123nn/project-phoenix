@@ -1032,6 +1032,21 @@ impl Backend for DiscordBackend {
         })
     }
 
+    fn suspend(&self) -> BoxFuture<()> {
+        self.spawn(move |inner| async move {
+            inner.pre_rest.lock().take();
+            if let Some(s) = inner.session.lock().take() {
+                s.gateway.suspend();
+            }
+            Ok(())
+        })
+    }
+
+    fn resume(&self) -> Option<BoxFuture<ReadyData>> {
+        snapshot::preload();
+        self.restore_session()
+    }
+
     fn forget_account(&self, id: u64) -> BoxFuture<()> {
         self.spawn(move |inner| async move {
             let _ = tokio::task::spawn_blocking(move || crate::saved_accounts::forget(id)).await;
