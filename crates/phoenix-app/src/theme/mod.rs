@@ -8,6 +8,7 @@ use crate::ui::settings::AppTheme;
 pub mod client_mix;
 pub mod client_theme;
 pub mod generated;
+pub mod hot;
 
 use generated::idx;
 
@@ -191,13 +192,13 @@ pub fn density() -> Density {
 
 pub mod space {
     use super::density;
-    pub fn xxs() -> f32 { density().scale()[0] }
-    pub fn xs() -> f32 { density().scale()[1] }
-    pub fn sm() -> f32 { density().scale()[2] }
-    pub fn md() -> f32 { density().scale()[3] }
-    pub fn lg() -> f32 { density().scale()[4] }
-    pub fn xl() -> f32 { density().scale()[5] }
-    pub fn xxl() -> f32 { density().scale()[6] }
+    pub fn xxs() -> f32 { super::hot::size("space.xxs", density().scale()[0]) }
+    pub fn xs() -> f32 { super::hot::size("space.xs", density().scale()[1]) }
+    pub fn sm() -> f32 { super::hot::size("space.sm", density().scale()[2]) }
+    pub fn md() -> f32 { super::hot::size("space.md", density().scale()[3]) }
+    pub fn lg() -> f32 { super::hot::size("space.lg", density().scale()[4]) }
+    pub fn xl() -> f32 { super::hot::size("space.xl", density().scale()[5]) }
+    pub fn xxl() -> f32 { super::hot::size("space.xxl", density().scale()[6]) }
     pub fn channels_name_lh() -> f32 { [20., 24., 28.][density() as usize] }
     pub fn spine_left() -> f32 { [20., 24., 28.][density() as usize] }
     pub fn category_before() -> f32 { if density() == super::Density::Compact { 8. } else { 16. } }
@@ -223,6 +224,9 @@ fn theme_index(t: AppTheme) -> u8 {
 
 pub fn resolve(hex: u32) -> u32 {
     if is_token(hex) {
+        if let Some(v) = hot::color((hex & 0xFFFF) as usize) {
+            return v;
+        }
         if let Some(v) = crate::ui::profile_theme::lookup((hex & 0xFFFF) as usize) {
             return v;
         }
@@ -363,7 +367,7 @@ pub mod m {
     use super::generated::global as g;
     pub const SERVER_BAR_W: f32 = 80.;
     pub fn server_bar_w() -> f32 {
-        GUILD_ICON_BOX + 2. * super::space::md()
+        super::hot::size("server-bar-w", GUILD_ICON_BOX + 2. * super::space::md())
     }
     const GUILD_ICON_BOX: f32 = 40.;
     pub fn sidebar_extra_w() -> f32 {
@@ -372,11 +376,11 @@ pub mod m {
     pub const GUILD_ICON: f32 = g::GUILDBAR_AVATAR_SIZE;
     pub const SIDEBAR_W: f32 = g::CUSTOM_GUILD_SIDEBAR_WIDTH;
     pub fn member_list_w() -> f32 {
-        match super::density() {
+        super::hot::size("member-list-w", match super::density() {
             super::Density::Compact => 256.,
             super::Density::Default => g::CUSTOM_MEMBER_LIST_WIDTH,
             super::Density::Cozy => 268.,
-        }
+        })
     }
     pub const HEADER_H: f32 = g::CUSTOM_CHANNEL_HEADER_HEIGHT;
     pub const TITLE_BAR_H: f32 = g::CUSTOM_APP_TOP_BAR_HEIGHT;
