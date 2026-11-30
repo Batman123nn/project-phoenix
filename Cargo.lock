@@ -6533,7 +6533,9 @@ dependencies = [
 name = "phoenix-backend"
 version = "0.1.0-beta.3"
 dependencies = [
+ "chrono",
  "gpui-pre",
+ "parking_lot 0.13.0",
  "phoenix-api",
  "phoenix-base",
  "phoenix-i18n",
