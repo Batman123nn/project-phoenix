@@ -647,7 +647,7 @@ fn reset(a: &mut PhoenixApp, w: &mut Window, cx: &mut Context<PhoenixApp>) {
     cx.notify();
 }
 
-fn save(a: &mut PhoenixApp, _w: &mut Window, cx: &mut Context<PhoenixApp>) {
+pub fn save(a: &mut PhoenixApp, _w: &mut Window, cx: &mut Context<PhoenixApp>) {
     if with_state(|s| visible(a, s.guild, s.key())) != Some(true) {
         return;
     }

@@ -373,6 +373,14 @@ fn main() -> anyhow::Result<()> {
                             phoenix_app::ui::server_pages::tag::set_badge(g, 3);
                         }
                     }
+                    m if m.starts_with("gs-role-") => {
+                        let g = phoenix_app::model::Id(100);
+                        let me = app.me.id;
+                        if let Some(guild) = app.guilds.iter_mut().find(|x| x.id == g) {
+                            guild.owner = Some(me);
+                        }
+                        app.open_server_settings(g, phoenix_app::ui::modals::server_settings::section_index("menu.gs.roles"), cx);
+                    }
                     m if m.starts_with("pills-") => pills_scene(app, &m["pills-".len()..], cx),
                     "members" => {
                         let g = app.guilds.first().map(|g| g.id);
@@ -756,6 +764,34 @@ fn main() -> anyhow::Result<()> {
         std::thread::sleep(Duration::from_millis(delay));
         cx.update_window(win.into(), |_, window, _| window.refresh())?;
         pump(&mut cx, 1);
+    }
+    if scene.starts_with("gs-role-") {
+        use phoenix_app::ui::modals::server_settings as ss;
+        let v = view.borrow().clone().expect("view");
+        pump(&mut cx, 10);
+        cx.update_window(win.into(), |_, _, cx| {
+            v.update(cx, |app, cx| {
+                let role = ss::with_state(|s| ss::roles::sorted_roles(s).iter().map(|r| ss::kit::n(r, "id")).find(|id| *id != s.guild.0)).flatten();
+                if let Some(id) = role {
+                    ss::roles::open_role(id, app, cx);
+                    ss::with_state(|s| {
+                        if let Some(e) = s.role.as_mut() {
+                            e.hoist = !e.hoist;
+                        }
+                    });
+                }
+                cx.notify();
+            });
+        })?;
+        pump(&mut cx, 10);
+        if scene == "gs-role-saved" {
+            cx.update_window(win.into(), |_, window, cx| {
+                v.update(cx, |app, cx| ss::save(app, window, cx));
+            })?;
+            pump(&mut cx, 20);
+        }
+        cx.update_window(win.into(), |_, window, _| window.refresh())?;
+        pump(&mut cx, 4);
     }
     if scene.starts_with("pills-") {
         let frames: usize = std::env::var("PHX_PILL_FRAMES").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
