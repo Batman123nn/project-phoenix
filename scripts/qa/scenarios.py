@@ -1,0 +1,339 @@
+import os
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from qa import (GUILD, PREFIX, TEXT, VOICE, Run, StepFailed, clear_composer, find, focus_composer, get, last_row,
+                mcp, menu_items, menu_pick, open_menu, own_row, region_png, send, state, text_of, tree, wait_gone, wait_text)
+
+RUN = time.strftime("%H%M%S")
+TAG = f"{PREFIX} QA {RUN}"
+ROUTE = f"/channels/{GUILD}/{TEXT}"
+
+L_REPLY = ["Reply", "Répondre"]
+L_EDIT = ["Edit Message", "Modifier le message"]
+L_REACT = ["Add Reaction", "Ajouter une réaction"]
+L_PIN = ["Pin Message", "Épingler le message"]
+L_UNPIN = ["Unpin Message", "Désépingler le message"]
+L_THREAD = ["Create Thread", "Créer un fil"]
+L_DELETE = ["Delete Message", "Supprimer le message"]
+L_POLL = ["Create Poll", "Créer un sondage"]
+
+
+def zoom():
+    return mcp("ui_tree", {"filter": "window"}).get("zoom", 1.0)
+
+
+def open_channel():
+    mcp("navigate", {"route": ROUTE})
+    mcp("wait_for", {"state": {"channel.id": TEXT}, "timeout_ms": 15000})
+    s = state()
+    if get(s, "channel.id") != TEXT:
+        raise StepFailed(f"route is {s.get('route')}")
+    return f"#{get(s, 'channel.name')}, {s.get('messages')} messages"
+
+
+def send_text():
+    send(f"{TAG} text")
+    wait_text(f"{TAG} text")
+    if state().get("composer_text"):
+        raise StepFailed("composer not cleared after send")
+
+
+def typing_indicator():
+    focus_composer()
+    mcp("type_text", {"text": f"{TAG} typing"})
+    time.sleep(2)
+    t = state().get("composer_text") or ""
+    clear_composer()
+    if "typing" not in t:
+        raise StepFailed(f"composer_text is {t!r}")
+    return "typed without sending; own typing is not shown locally, check logs for POST /typing"
+
+
+def mention():
+    focus_composer()
+    mcp("type_text", {"text": f"{TAG} mention @"})
+    time.sleep(1)
+    before = len(tree())
+    mcp("type_text", {"text": "p"})
+    time.sleep(1)
+    after = tree()
+    popup = [e for e in after if "autocomplete" in e["id"] or e["role"] in ("listbox", "option")]
+    mcp("key", {"keys": "tab"})
+    time.sleep(0.5)
+    t = state().get("composer_text") or ""
+    clear_composer()
+    send(f"{TAG} mention test")
+    wait_text(f"{TAG} mention")
+    if "<@" not in t:
+        raise StepFailed(f"tab after '@p' inserted no mention ({before}->{len(after)} elements); composer {t!r}")
+    if not popup:
+        return f"mention inserted ({t!r}) but the autocomplete popup is not in ui_tree"
+    return f"autocomplete shown, composer after tab {t!r}"
+
+
+def emoji():
+    focus_composer()
+    mcp("type_text", {"text": f"{TAG} emoji :smil"})
+    time.sleep(1)
+    popup = [e for e in tree() if "autocomplete" in e["id"] or e["role"] in ("listbox", "option")]
+    clear_composer()
+    send(f"{TAG} emoji 😀 :thumbsup:")
+    wait_text(f"{TAG} emoji")
+    row = own_row(f"{TAG} emoji")
+    if ":thumbsup:" in (row.get("text") or ""):
+        return "sent; content still holds :thumbsup: shortcode (check render in screenshot)"
+    if not popup:
+        raise StepFailed("emoji sent, but no autocomplete element for ':smil'")
+    return "sent"
+
+
+def reply():
+    open_menu(own_row(f"{TAG} text"))
+    menu_pick(L_REPLY)
+    time.sleep(0.5)
+    send(f"{TAG} reply")
+    wait_text(f"{TAG} reply")
+
+
+def edit():
+    open_menu(own_row(f"{TAG} reply"))
+    menu_pick(L_EDIT)
+    time.sleep(0.5)
+    mcp("key", {"keys": ["ctrl-a", "backspace"]})
+    mcp("type_text", {"text": f"{TAG} edited"})
+    mcp("key", {"keys": "enter"})
+    wait_text(f"{TAG} edited")
+
+
+def react():
+    row = own_row(f"{TAG} text")
+    open_menu(row)
+    menu_pick(L_REACT, open_sub=True)
+    time.sleep(0.5)
+    sub = [e for e in menu_items() if "sub" not in e["id"]]
+    before = {e["id"] for e in tree("message-reactions-")}
+    if not sub:
+        raise StepFailed("Add Reaction submenu has no items")
+    mcp("click", {"id": sub[0]["id"]})
+    time.sleep(2)
+    after = [e for e in tree("message-reactions-") if e["id"] not in before]
+    if not after:
+        raise StepFailed("no new message-reactions element after picking a reaction")
+    return f"reaction row {after[0]['id']}"
+
+
+def unreact():
+    rows = tree("message-reactions-")
+    if not rows:
+        raise StepFailed("no reaction row to click")
+    r = max(rows, key=lambda e: e["bounds"][1])
+    z = zoom()
+    mcp("click", {"id": r["id"], "corner": "l", "dx": 20 * z})
+    time.sleep(2)
+    if any(e["id"] == r["id"] for e in tree("message-reactions-")):
+        raise StepFailed(f"{r['id']} still shown after clicking our reaction")
+
+
+def confirm_modal():
+    mcp("wait_for", {"state": {"modal": True}, "timeout_ms": 4000})
+    mcp("key", {"keys": "enter"})
+    time.sleep(1.5)
+    if state().get("modal"):
+        mcp("key", {"keys": "escape"})
+        raise StepFailed("confirmation modal still open after Enter")
+
+
+def pin():
+    open_menu(own_row(f"{TAG} text"))
+    menu_pick(L_PIN)
+    confirm_modal()
+    open_menu(own_row(f"{TAG} text"))
+    labels = [e.get("text") for e in menu_items()]
+    mcp("key", {"keys": "escape"})
+    if not any((l or "").lower() in [x.lower() for x in L_UNPIN] for l in labels):
+        raise StepFailed(f"menu does not offer Unpin after pinning: {labels}")
+
+
+def unpin():
+    open_menu(own_row(f"{TAG} text"))
+    menu_pick(L_UNPIN)
+    confirm_modal()
+
+
+def upload():
+    raise StepFailed("no automation tool can attach a file (no file dialog or paste/drop tool)")
+
+
+def slash_list():
+    focus_composer()
+    mcp("type_text", {"text": "/"})
+    time.sleep(1.5)
+    els = tree()
+    popup = [e for e in els if "autocomplete" in e["id"] or "command" in e["id"] or e["role"] in ("listbox", "option")]
+    shot_note = state().get("composer_text")
+    mcp("key", {"keys": "escape"})
+    clear_composer()
+    if not popup:
+        raise StepFailed(f"no command list element in ui_tree after '/' (composer {shot_note!r})")
+    return f"{len(popup)} entries"
+
+
+def thread():
+    open_menu(own_row(f"{TAG} text"))
+    menu_pick(L_THREAD)
+    time.sleep(1)
+    mcp("type_text", {"text": f"{TAG} thread"})
+    mcp("key", {"keys": "enter"})
+    time.sleep(3)
+    hits = [e for e in tree() if f"qa {RUN} thread" in text_of(e)]
+    s = state()
+    if not hits:
+        raise StepFailed(f"thread name not on screen; route {s.get('route')}")
+    return f"route {s.get('route')}"
+
+
+def poll():
+    mcp("navigate", {"route": ROUTE})
+    time.sleep(1)
+    z = zoom()
+    mcp("click", {"id": "composer", "corner": "l", "dx": 28 * z})
+    time.sleep(1)
+    labels = [e.get("text") for e in menu_items()]
+    if not labels:
+        raise StepFailed("composer + button opened no menu")
+    menu_pick(L_POLL)
+    mcp("wait_for", {"state": {"modal": True}, "timeout_ms": 4000})
+    mcp("type_text", {"text": f"{TAG} poll?"})
+    mcp("key", {"keys": "tab"})
+    mcp("type_text", {"text": "yes"})
+    mcp("key", {"keys": "tab"})
+    mcp("type_text", {"text": "no"})
+    region = "modal-card"
+    mcp("screenshot", {"id": region, "path": os.path.join(OUT, "poll-modal.png")})
+    mcp("key", {"keys": "ctrl-enter"})
+    time.sleep(3)
+    if state().get("modal"):
+        mcp("key", {"keys": "escape"})
+        raise StepFailed("poll modal still open after ctrl-enter (no way to post found)")
+    wait_text(f"{TAG} poll")
+
+
+PANEL_X = {"mute": 0.576, "deafen": 0.745}
+
+
+def panel_crop(path, b):
+    from PIL import Image
+    im = Image.open(path)
+    w = mcp("ui_tree", {"filter": "window"})["elements"][0]["bounds"][2]
+    k = im.width / w
+    return im.crop(tuple(int(v * k) for v in (b[0], b[1], b[0] + b[2], b[1] + b[3]))).tobytes()
+
+
+def toggle(slot, name):
+    b = find(lambda e: e["id"] == "user-panel")[0]["bounds"]
+    pa, pb = os.path.join(OUT, f"{name}-before.png"), os.path.join(OUT, f"{name}-after.png")
+    mcp("screenshot", {"path": pa})
+    mcp("click", {"x": b[0] + b[2] * PANEL_X[slot], "y": b[1] + b[3] / 2})
+    time.sleep(1)
+    mcp("screenshot", {"path": pb})
+    if panel_crop(pa, b) == panel_crop(pb, b):
+        raise StepFailed(f"user panel unchanged after {name} click")
+
+
+def mute():
+    toggle("mute", "mute")
+
+
+def deafen():
+    toggle("deafen", "deafen")
+
+
+def voice_rows():
+    return [e for e in tree() if e["role"] in ("voice_user", "voice") or "voice" in e["id"]]
+
+
+def join_voice():
+    row = find(lambda e: e["id"] == f"channels___{VOICE}")
+    if not row:
+        mcp("scroll", {"id": "sidebar", "delta_y": -400})
+        row = find(lambda e: e["id"] == f"channels___{VOICE}")
+    if not row:
+        raise StepFailed("test voice channel row not on screen")
+    before = len(voice_rows())
+    mcp("click", {"id": row[0]["id"]})
+    time.sleep(5)
+    after = len(voice_rows())
+    if after <= before:
+        raise StepFailed(f"no voice user row added under the channel ({before}->{after})")
+
+
+def leave_voice():
+    z = zoom()
+    before = len(voice_rows())
+    mcp("click", {"id": "user-panel", "corner": "tr", "dx": -24 * z, "dy": -30 * z})
+    time.sleep(3)
+    if len(voice_rows()) >= before:
+        raise StepFailed("still in voice after clicking the disconnect button position")
+
+
+def cleanup():
+    mcp("navigate", {"route": ROUTE})
+    time.sleep(2)
+    deleted = 0
+    for _ in range(12):
+        rows = [e for e in tree("chat#") if e["role"] == "message" and f"qa {RUN}".lower() in text_of(e)]
+        if not rows:
+            break
+        r = max(rows, key=lambda e: e["bounds"][1])
+        open_menu(r)
+        try:
+            menu_pick(L_DELETE)
+            confirm_modal()
+            deleted += 1
+        except StepFailed:
+            mcp("key", {"keys": "escape"}, check=False)
+            break
+        time.sleep(3)
+    left = [e.get("text") for e in tree("chat#") if f"qa {RUN}".lower() in text_of(e)]
+    if left:
+        raise StepFailed(f"deleted {deleted}, still on screen: {left[:3]}")
+    return f"deleted {deleted}"
+
+
+OUT = sys.argv[1] if len(sys.argv) > 1 else time.strftime("/mnt/windata/project-phoenix/qa/%Y%m%d-%H%M")
+
+STEPS = [
+    ("open-channel", open_channel),
+    ("send-text", send_text),
+    ("typing", typing_indicator),
+    ("mention", mention),
+    ("emoji", emoji),
+    ("reply", reply),
+    ("edit", edit),
+    ("react", react),
+    ("unreact", unreact),
+    ("pin", pin),
+    ("unpin", unpin),
+    ("upload-image", upload),
+    ("slash-list", slash_list),
+    ("thread-create", thread),
+    ("poll-create", poll),
+    ("delete-own", cleanup),
+    ("mute", mute),
+    ("deafen", deafen),
+    ("join-voice", join_voice),
+    ("leave-voice", leave_voice),
+    ("undeafen", deafen),
+    ("unmute", mute),
+]
+
+if __name__ == "__main__":
+    only = set(os.environ.get("PHX_QA_ONLY", "").split(",")) - {""}
+    run = Run(OUT)
+    for name, fn in STEPS:
+        if not only or name in only:
+            run.step(name, fn)
+    print("report:", run.report())
+    sys.exit(0 if all(r[2] for r in run.results) else 1)
