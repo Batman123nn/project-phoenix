@@ -627,16 +627,12 @@ fn reveal_probe() -> impl IntoElement {
                 return;
             }
             NAV_REVEAL.with(|r| r.set(false));
-            let pad = z(12.);
             let mut off = h.offset();
-            if b.top() < vp.top() + pad {
-                off.y += vp.top() + pad - b.top();
-            } else if b.bottom() > vp.bottom() - pad {
-                off.y -= b.bottom() - (vp.bottom() - pad);
-            } else {
+            off.y += vp.center().y - b.center().y;
+            off.y = off.y.min(gpui::px(0.)).max(-h.max_offset().y);
+            if off == h.offset() {
                 return;
             }
-            off.y = off.y.min(gpui::px(0.)).max(-h.max_offset().y);
             h.set_offset(off);
             w.refresh();
         },
@@ -682,7 +678,14 @@ fn nav(app: &PhoenixApp, cx: &mut Cx) -> Div {
         .when(cur == Page::Profiles, |d| d.bg(c(tok(idx::BACKGROUND_MOD_NORMAL))))
         .when(cur != Page::Profiles, |d| d.hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_MUTED)))))
         .on_click(select_page(Page::Profiles, cx))
-        .child(avatar(Some(&app.me), 48.))
+        .child(
+            div()
+                .relative()
+                .size(gpui::px(48.))
+                .flex_none()
+                .child(avatar(Some(&app.me), 48.))
+                .when_some(crate::ui::avatar_deco::source(Some(&app.me), None), |d, src| d.child(crate::ui::avatar_deco::layer(src, 48.))),
+        )
         .child(
             div()
                 .flex_1()

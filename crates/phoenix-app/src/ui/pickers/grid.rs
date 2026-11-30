@@ -15,6 +15,9 @@ pub const COLS: usize = 9;
 const CELL: f32 = 48.;
 const EMOJI_PX: f32 = 40.;
 const FREQUENT: usize = 42;
+const NEWLY_GREEN: u32 = 0x2d7d46;
+const NEWLY_BADGE_H: f32 = 16.;
+const NEWLY_SECTION_PB: f32 = 20.;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum PickItem {
@@ -352,9 +355,56 @@ fn render_row(ix: usize, cx: &mut App) -> AnyElement {
                     .child(div().when(locked, |d| d.opacity(0.3)).child(item_element_hover(&item, tone, EMOJI_PX)))
                     .when(locked, |d| d.child(lock_badge()))
             };
-            let mut row = div().flex().pl(px(8.)).when(last_of_section, |d| d.pb(px(12.)));
-            for i in start..end {
+            let unseen = op.grid.newly_unseen.clone();
+            let hl = unseen.start.max(start)..unseen.end.min(end);
+            let badge_row = !hl.is_empty();
+            let mut row = div().flex().items_start().pl(px(8.)).when(last_of_section, |d| d.pb(px(if badge_row { NEWLY_SECTION_PB } else { 12. })));
+            let before = if badge_row { start..hl.start } else { start..end };
+            for i in before {
                 row = row.child(cell(i));
+            }
+            if badge_row {
+                let align_right = hl.start > start;
+                let one = hl.len() == 1;
+                let mut boxed = div().flex().border_1().border_color(gpui::rgb(NEWLY_GREEN));
+                boxed = if one {
+                    boxed.rounded_t(px(4.))
+                } else if align_right {
+                    boxed.rounded_t(px(4.)).rounded_bl(px(4.))
+                } else {
+                    boxed.rounded_t(px(4.)).rounded_br(px(4.))
+                };
+                for i in hl.clone() {
+                    boxed = boxed.child(cell(i));
+                }
+                let badge = div()
+                    .absolute()
+                    .bottom(px(-NEWLY_BADGE_H))
+                    .when(align_right, |d| d.right_0())
+                    .when(!align_right, |d| d.left_0())
+                    .w(px(CELL + 2.))
+                    .h(px(NEWLY_BADGE_H))
+                    .rounded_b(px(4.))
+                    .bg(gpui::rgb(NEWLY_GREEN))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(gpui::svg().path(crate::icons::path("picker/sparkle")).size(px(12.)).mr(px(2.)).flex_none().text_color(gpui::white()))
+                    .child(
+                        div()
+                            .text_size(px(12.))
+                            .line_height(px(16.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(tk(idx::TEXT_OVERLAY_LIGHT))
+                            .whitespace_nowrap()
+                            .child(crate::t!("picker.newly_badge").to_uppercase()),
+                    );
+                row = row.child(div().relative().flex().flex_col().child(boxed).child(badge));
+            }
+            if badge_row {
+                for i in hl.end..end {
+                    row = row.child(cell(i));
+                }
             }
             row.into_any_element()
         }

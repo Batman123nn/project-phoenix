@@ -400,3 +400,8 @@ Sources: settings module 783832 (`ut`, `ue`, `c3`, `c8`) and the Enable Communit
 - Join Discord's Admin Server (`c4`, `iF1Asi`): shown when the guild has COMMUNITY, at least 1000 members, `GET /guilds/{id}/admin-server-eligibility` says `eligible_for_admin_server` and the user is not in guild 942897714956472401; it also keeps the banner up when it was dismissed or both discovery and onboarding are on. Click = `POST /guilds/{id}/join-admin-server` (refused by the guard; the client then closes the settings and opens the returned guild). ✅ `community::admin_offer` (test).
 - Demo data: the mock server answers now use the real channel ids of demo server 100 (1001 to 1015), so the rules, updates and safety selects and the onboarding pickers are filled. `views out.png dark gs-onboarding-N` (wizard step N), `gs-onboarding-on` (review with onboarding enabled).
 - Demo: `views out.png dark gs-community`, `gs-community-intro`, `gs-community-dirty`, `gs-community-wizard-N`; moderation: `mod-kick`, `mod-ban`, `mod-ban-other`, `mod-timeout`, `mod-untimeout`.
+
+## Sidebar (2026-11-30)
+- ✅ Header avatar draws the avatar decoration (same 1.2 ratio layer as elsewhere).
+- ✅ On page change the sidebar scrolls so the selected page is centered in the list viewport (client sweep: Apparence centered at 1280×700), clamped to the scroll range.
+- ✅ Voice & Video device select value is clipped with no ellipsis (client sweep 2026-11-30).

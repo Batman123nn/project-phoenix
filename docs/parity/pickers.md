@@ -181,3 +181,7 @@ Client JS: `web.b63d846b329d6470.js` module 5990 (eligible tokens), 902008 (guil
 | Star click | `showPulse` 500 ms: `ripple_cT9zhv` .45s (scale .4→1.4→1.6, opacity 1→0, 2px yellow ring) + `bounce_cT9zhv` .4s linear (.6 / 1.2 / 1) | animation | only when the GIF becomes a favorite | gif_favorite.rs | ✅ |
 | Tooltip | intl `nIH0v8` / `5/NS74` | text | "Ajouter aux favoris" / "Retirer des favoris" | gif.favorite / gif.unfavorite | ✅ |
 | Star in picker | CSS `.favButton_H8nOze` | position | top/right 4px, shown on tile hover (slide -10px → 0 not reproduced) | gif.rs `in_picker` | ✅ (slide ❌) |
+
+## Newly added emoji highlight (2026-11-30)
+- ✅ Unseen newly added emojis in « Émojis populaires » are wrapped in `.newlyAddedHighlight_6OcK5D` (border 1px #2d7d46, radius 4px 4px 0 when aligned right, 4px 4px 0 0 for one item) with `.newlyAddedBadge_6OcK5D` under it (bg #2d7d46, radius 0 0 4px 4px, height `--custom-emoji-picker-constants-newly-added-emoji-badge-height` 16px, width emoji 40 + 2×4 + 2 = 50px, star 12px with 2px gap, body-xs/semibold `y2b7CA`). Section margin-bottom 20px (`.topEmojiSectionContainer_6OcK5D`). Source: client CSS cache + web.b63d846b329d6470.js.
+- ✅ Order: `TOP_EMOJIS_FETCH_SUCCESS` sorts by `emoji_rank` and keeps it with `topEmojisTTL` = 1 day; Phoenix does the same, so order differences between both clients come from fetch time only.

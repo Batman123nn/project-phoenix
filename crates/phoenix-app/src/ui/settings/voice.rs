@@ -353,7 +353,6 @@ fn select_box(id: &'static str, label: SharedString, entries: Vec<(SharedString,
                         .mr(z(14.3))
                         .overflow_hidden()
                         .whitespace_nowrap()
-                        .text_ellipsis()
                         .text_size(z(16.))
                         .line_height(z(20.))
                         .font_weight(FontWeight::MEDIUM)

@@ -203,10 +203,10 @@ A box is checked only after the full path below. No shortcuts.
   - [x] Open a post from a link: `/channels/g/parent/threads/post[/message]` opens the post (it opened the parent forum)
   - [x] Thread toolbar: forum post sidebar and full view toolbars (dumps), copy link « Copié » for 2 s, jump to top only once stuck
 - [ ] 🟡 Media channels, type 16 (50%): a real one exists (HypeProtect, `📸〢médias`, found by GET on 2026-11-30) and renders as the client's media gallery (`isMediaPost` 16:9, aspect kept); not compared live because opening it in the official client sends a read ack. Files: `ui/forum.rs`. Parity: [docs/parity/chat.md](parity/chat.md)
-- [ ] 🟢 Emoji, GIF and sticker pickers (1 of 3). Files: `ui/pickers/gif.rs`. Parity: [docs/parity/pickers.md](parity/pickers.md)
+- [x] 🟢 Emoji, GIF and sticker pickers (3 of 3). Files: `ui/pickers/gif.rs`. Parity: [docs/parity/pickers.md](parity/pickers.md)
   - [x] "Trending" GIF tile on real data: shows the first trending GIF since 24dd2a3 (checked on the real account 2026-11-30, wt/leftovers)
-  - [ ] 🟢 « NOUVEAU » tag on a newly added server emoji: green outline around the tile and green « NOUVEAU » pill under it in « Émojis populaires » (gap sweep 2026-11-30). Files: `ui/pickers/emoji.rs`
-  - [ ] 🟢 Order of « Émojis populaires sur <serveur> »: Phoenix swaps the 2nd to 5th emoji compared with the client on the same account (gap sweep 2026-11-30). Files: `ui/pickers/emoji.rs`
+  - [x] 🟢 « NOUVEAU » tag on a newly added server emoji: green outline around the tile and green « NOUVEAU » pill under it in « Émojis populaires » (gap sweep 2026-11-30; done in wt/gaps30: bordered group + pill drawn in `ui/pickers/grid.rs`). Files: `ui/pickers/emoji.rs`
+  - [x] 🟢 Order of « Émojis populaires sur <serveur> »: Phoenix swaps the 2nd to 5th emoji compared with the client on the same account (gap sweep 2026-11-30; no rule gap: both sort `/top-emojis` by `emoji_rank` and cache it 24 h, the client showed a list fetched earlier, Phoenix matches today's GET). Files: `ui/pickers/emoji.rs`
 
 ### Profiles (95%)
 
@@ -255,11 +255,11 @@ A box is checked only after the full path below. No shortcuts.
 
 ### Settings (78%)
 
-- [ ] 🟡 User settings: pages and visuals (gap sweep 2026-11-30, 1 of 4). Files: `ui/settings`. Parity: [docs/parity/settings.md](parity/settings.md)
+- [x] 🟡 User settings: pages and visuals (gap sweep 2026-11-30, 4 of 4). Files: `ui/settings`. Parity: [docs/parity/settings.md](parity/settings.md)
   - [x] Pages and visuals
-  - [ ] 🟡 Sidebar sub-sections: the selected page lists its sections under it (Apparence: Thème, Icône de l'appli, Messages, Boîte de discussion, Rechercher, Mode streamer; Voix & Vidéo: Voix, Caméra, Streaming, Sons, Soundboard, Avancé) with the active one marked by a left bar, and the sidebar scrolls so the selected page sits near the top (Phoenix leaves it at the bottom, rows scroll under the search field). Files: `ui/settings/mod.rs`
-  - [ ] 🟢 Voice & Video device selects: the client clips the label at the edge without an ellipsis, and the output select shows « Paramètres audio système par défaut: … » where Phoenix shows the device name. Files: `ui/settings/voice.rs`
-  - [ ] 🟢 Sidebar header avatar: the client draws the avatar decoration around the avatar, Phoenix shows the bare avatar. Files: `ui/settings/mod.rs`
+  - [x] 🟡 Sidebar sub-sections: the selected page lists its sections under it (Apparence: Thème, Icône de l'appli, Messages, Boîte de discussion, Rechercher, Mode streamer; Voix & Vidéo: Voix, Caméra, Streaming, Sons, Soundboard, Avancé) with the active one marked by a left bar, and the sidebar scrolls so the selected page sits near the top (Phoenix leaves it at the bottom, rows scroll under the search field; wt/gaps30: sub-sections were already there, the sidebar now centers the selected page like the client). Files: `ui/settings/mod.rs`
+  - [x] 🟢 Voice & Video device selects: the client clips the label at the edge without an ellipsis, and the output select shows « Paramètres audio système par défaut: … » where Phoenix shows the device name (wt/gaps30: ellipsis removed; the device name was a real Phoenix choice saved in voice.json, the label logic already matches). Files: `ui/settings/voice.rs`
+  - [x] 🟢 Sidebar header avatar: the client draws the avatar decoration around the avatar, Phoenix shows the bare avatar (wt/gaps30: decoration layer added). Files: `ui/settings/mod.rs`
 - [x] Profile editor and collections
 - [x] 🟡 User settings that really apply (wt/startup-email): every option applies or is enforced by Discord (audit 2026-11-30), 13 are never synced. Files: `ui/settings`, `ui/settings/synced_map.rs`. Parity: [docs/parity/settings-wiring.md](parity/settings-wiring.md)
   - [x] Streamer mode
