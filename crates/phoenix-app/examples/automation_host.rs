@@ -71,7 +71,7 @@ mod imp {
         let name = std::env::var("PHX_AUTOMATION_NAME").unwrap_or_else(|_| format!("demo-{}", std::process::id()));
         phoenix_app::demo_account::start_offline();
         let text = gpui_platform::current_platform(true).text_system();
-        let mut cx = HeadlessAppContext::with_platform(text, Arc::new(Assets), || gpui_platform::current_headless_renderer());
+        let mut cx = HeadlessAppContext::with_platform(text, Arc::new(Assets), gpui_platform::current_headless_renderer);
         let fonts: Vec<std::borrow::Cow<'static, [u8]>> = FONTS.iter().filter_map(|p| std::fs::read(p).ok().map(Into::into)).collect();
         cx.update(|cx| {
             let _ = cx.text_system().add_fonts(fonts);
