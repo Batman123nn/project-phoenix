@@ -662,7 +662,7 @@ pub(super) fn select_page(p: Page, cx: &mut Cx) -> impl Fn(&gpui::ClickEvent, &m
     })
 }
 
-fn nav(app: &PhoenixApp, cx: &mut Cx) -> Div {
+fn nav(app: &PhoenixApp, inner: Option<f32>, cx: &mut Cx) -> Div {
     let cur = app.settings.as_ref().map(|s| s.page).unwrap_or_default();
     if NAV_PAGE.with(|p| p.replace(Some(cur))) != Some(cur) {
         NAV_REVEAL.with(|r| r.set(true));
@@ -831,6 +831,7 @@ fn nav(app: &PhoenixApp, cx: &mut Cx) -> Div {
         .pt(z(16.))
         .pl(z(12.))
         .bg(c(tok(idx::BACKGROUND_BASE_LOWER)))
+        .when_some(inner, |d, r| d.rounded_l(z(r)))
         .border_r_1()
         .border_color(c(tok(idx::BORDER_MUTED)))
         .flex()
@@ -861,6 +862,7 @@ fn nav(app: &PhoenixApp, cx: &mut Cx) -> Div {
                             .left_0()
                             .right(z(12.))
                             .h(z(40.))
+                            .when_some(inner, |d, r| d.rounded_tl(z(r)))
                             .bg(gpui::linear_gradient(
                                 180.,
                                 gpui::linear_color_stop(c(tok(idx::BACKGROUND_BASE_LOWER)), 0.),
@@ -1166,6 +1168,12 @@ fn changelog_modal(cx: &mut Cx) -> AnyElement {
     crate::ui::modal::frame("settings-changelog", close, card)
 }
 
+const CARD_RADIUS: f32 = 12.;
+
+pub fn inner_radius(inset: Option<f32>) -> Option<f32> {
+    inset.map(|_| CARD_RADIUS - 1.)
+}
+
 pub fn modal_inset(css_w: f32) -> Option<f32> {
     if css_w <= 1080. {
         None
@@ -1234,16 +1242,17 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Cx) -> Option<AnyE
                 .child(page(app, cx)),
         );
     let inset = modal_inset(f32::from(window.viewport_size().width) / crate::theme::zoom());
+    let inner = inner_radius(inset);
     let card = crate::ui::a11y::named(div().id("user-settings-card"), gpui::Role::Dialog, || crate::t!("a11y.user_settings"))
         .size_full()
         .max_w(z(1400.))
-        .when(inset.is_some(), |d| d.rounded(z(12.)).border_1().border_color(c(tok(idx::BORDER_SUBTLE))))
+        .when(inset.is_some(), |d| d.rounded(z(CARD_RADIUS)).border_1().border_color(c(tok(idx::BORDER_SUBTLE))).shadow(crate::ui::inbox::shadow_high()))
         .when(inset.is_none(), |d| d.pt(z(crate::theme::m::TITLE_BAR_H)))
         .bg(c(tok(idx::BACKGROUND_BASE_LOWER)))
         .overflow_hidden()
         .occlude()
         .flex()
-        .child(nav(app, cx))
+        .child(nav(app, inner, cx))
         .child(
             div()
                 .flex_1()
@@ -1251,6 +1260,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Cx) -> Option<AnyE
                 .h_full()
                 .flex()
                 .flex_col()
+                .when_some(inner, |d, r| d.rounded_r(z(r)))
                 .bg(c(tok(idx::BACKGROUND_BASE_LOW)))
                 .child(content_header(page_label, s.nested, cx))
                 .child(crate::ui::chat::scrollbar::host(crate::ui::chat::scrollbar::Bar::Auto).flex_1().min_h_0().child(body).children(crate::ui::chat::scrollbar::auto_scrollbar_div(&s.scroll))),
@@ -1285,7 +1295,7 @@ pub fn render(app: &PhoenixApp, window: &mut Window, cx: &mut Cx) -> Option<AnyE
 
 #[cfg(test)]
 mod tests {
-    use super::modal_inset;
+    use super::{inner_radius, modal_inset};
 
     #[test]
     fn settings_modal_follows_the_client_container_queries() {
@@ -1294,5 +1304,11 @@ mod tests {
         assert_eq!(modal_inset(1081.), Some(40.));
         assert_eq!(modal_inset(1600.), Some(40.));
         assert_eq!(modal_inset(1920.), Some(40. + crate::theme::m::TITLE_BAR_H));
+    }
+
+    #[test]
+    fn settings_regions_round_inside_the_card_border_only_when_inset() {
+        assert_eq!(inner_radius(modal_inset(1280.)), Some(11.));
+        assert_eq!(inner_radius(modal_inset(1000.)), None);
     }
 }
