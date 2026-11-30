@@ -1734,7 +1734,8 @@ fn main() -> anyhow::Result<()> {
                 }
                 "shiftbar" => app.chat.shift_held = true,
                 "usermenu" => {
-                    let u = app.selected_guild.and_then(|g| app.members.get(&g)?.get(arg.parse().unwrap_or(0)).map(|m| m.user));
+                    let direct = arg.parse::<u64>().ok().filter(|v| *v > 1 << 32).map(phoenix_app::model::Id);
+                    let u = direct.or_else(|| app.selected_guild.and_then(|g| app.members.get(&g)?.get(arg.parse().unwrap_or(0)).map(|m| m.user)));
                     if let Some(u) = u {
                         phoenix_app::ui::user_menu::open(u, app.selected_guild, gpui::point(px(900.), px(250.)), window);
                     }
@@ -2182,7 +2183,8 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
                 "profilemenu" => {
-                    let u = app.selected_guild.and_then(|g| app.members.get(&g)?.get(arg.parse().unwrap_or(0)).map(|m| m.user));
+                    let direct = arg.parse::<u64>().ok().filter(|v| *v > 1 << 32).map(phoenix_app::model::Id);
+                    let u = direct.or_else(|| app.selected_guild.and_then(|g| app.members.get(&g)?.get(arg.parse().unwrap_or(0)).map(|m| m.user)));
                     if let Some(user) = u {
                         let target = phoenix_app::ui::extra_menus::Target::ProfileOverflow { user, guild: app.selected_guild };
                         phoenix_app::ui::extra_menus::open(target, gpui::point(px(900.), px(250.)), window);

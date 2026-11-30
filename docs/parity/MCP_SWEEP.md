@@ -1,10 +1,23 @@
 # MCP + CDP sweep (scripts/compare/mcp_cdp.py --real)
 
+Run on 30/11 against the official client at 1280x700, dpr 1.5, theme-dark midnight, on a read server channel. Overlays use `--open` (see docs/AUTOMATION.md): the client opens it by click / right-click, Phoenix opens the same one through `real_shots` `PHX_OPEN` / `PHX_PROFILE`, and each side is boxed by the largest region that changed against a shot taken before opening.
+
 | view | max delta before | after | status |
 | --- | --- | --- | --- |
-| server channel (current route, 1280x700 dpr 1.5) | layout 0.7 px on guilds/sidebar/chat/members boxes | — | ✅ layout matches |
-| sidebar rows | dw 9 px | — | artefact: Discord measures the `li` without the scroller gutter, Phoenix the full row; pixels line up |
-| chat box | dw -17, dh -16 | — | artefact: messagesWrapper includes the scrollbar and the composer gap, Phoenix's chat element does not |
-| member list rows | dy up to 196 | — | not comparable: live activity and online counts changed between the two captures (20 vs 18 activities) |
-| quest progress card over the user panel | shown in Phoenix only | — | ❓ the client may have dismissed it; to check against the quest dismiss state |
-| settings pages, popouts, context menus, pickers, inbox, search | not measured | — | ❌ mcp_cdp.py only measures guilds, sidebar, chat and members; needs selectors per view and real_shots routes for overlays |
+| server channel layout (guilds, sidebar, chat, members) | 0.7 px | — | ✅ |
+| sidebar rows | dw 9 | — | artefact: Discord measures the `li` without the scroller gutter |
+| chat box | dw -17, dh -16 | — | artefact: messagesWrapper includes the scrollbar and composer gap |
+| member list rows | dy up to 196 | — | not comparable: live activities changed between captures |
+| emoji picker | 1.3 px | — | ✅ (last frecency tile differs: data) |
+| GIF picker | 1.3 px | — | ✅ |
+| sticker picker | 1.3 px | — | ✅ |
+| user settings shell | 3 px by DOM rect (client frozen at its scale 0.9 open animation in CDP shots) | — | ✅ 40,40,1200x620 on both sides (offsetWidth/Height) |
+| channel context menu | dh 2.7 | dh ~0 expected | ❌ → fixed: separators and the menu inset are 1 device px in the client (0.667 CSS px at dpr 1.5, `separator_M3qk4j`, menu border 0.666667px), Phoenix used 1 CSS px (6 separators + inset = 2.67 px) |
+| guild context menu | same as channel menu | — | same fix |
+| member context menu | content differs | — | needs `usermenu:<user id>` (added to real_shots in this lot) for a same-user rerun |
+| own profile popout (avatar in the user panel) | 0.7 px | — | ✅ |
+| member profile popout | width 304 = 304 | — | ❌ open: display name style font/colour not applied, wishlist "new item" card missing; server tag wraps in the client only because its math-italic pronouns render 2 px wider (font fallback) |
+| inbox | ≤1 px | — | ✅ geometry; ❌ a mention in an embed shows "@Utilisateur inconnu" where the client shows the user |
+| other settings pages, Friends tabs, search popout, other channels | not run | — | to do with `--open settings:<label>` and `--phoenix-open settings:<Page>` |
+
+Tool notes: the client keeps open animations frozen in CDP shots when its window is not focused (modal stays at `scale(0.9)`, opacity 0), so measure modal frames with offset sizes, not screenshots. Phoenix places popouts and menus at fixed points in `real_shots`, so dx/dy of overlays are not meaningful; compare sizes and inner offsets.
