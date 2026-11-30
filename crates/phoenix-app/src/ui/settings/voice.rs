@@ -321,7 +321,7 @@ fn select_box(id: &'static str, label: SharedString, entries: Vec<(SharedString,
                 .text_color(c(tok(idx::TEXT_STRONG)))
                 .when(selected, |d| d.bg(c(tok(idx::INTERACTIVE_BACKGROUND_SELECTED))))
                 .hover(|s| s.bg(c(tok(idx::INTERACTIVE_BACKGROUND_HOVER))))
-                .child(div().flex_1().min_w_0().text_ellipsis().child(text))
+                .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().child(text))
                 .on_click(cx.listener(move |_, _, _, cx| {
                     OPEN_SELECT.with(|o| o.set(None));
                     let f = f.clone();
@@ -353,6 +353,7 @@ fn select_box(id: &'static str, label: SharedString, entries: Vec<(SharedString,
                         .mr(z(14.3))
                         .overflow_hidden()
                         .whitespace_nowrap()
+                        .text_ellipsis()
                         .text_size(z(16.))
                         .line_height(z(20.))
                         .font_weight(FontWeight::MEDIUM)

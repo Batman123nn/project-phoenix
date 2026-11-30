@@ -37,6 +37,7 @@ Scores = `% pixels |Δ|>24` on the content panel (dump png vs `dialog_shots sett
 | Compte | #2684–#2729 | no "Display Name" row (only Username/E-mail/Phone) | 4.2% → 4.1% | ✅ |
 | sidebar profile tab | #2489/#2490 | "Modifier les profils" + 12px pencil, 4px gap | — | ✅ |
 | sidebar search | #2498 `input_0PLWhS` | text starts right after the 30px icon box (no input padding), 16px | — | ✅ |
+| voice device selects | `value_uFkqU2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}` | visual | long device names end with « … » in the closed select and in the options | `voice.rs` `select_box` | ✅ |
 | sidebar scroll fade | `fixedContent_cR4ic2:after` (40px, `--background-base-lower` to transparent, `top:100%`, `inset-inline:0 16px`, z 1) shown with `withShadow_cR4ic2` once the nav scrolls; dump `vanilla-profile-picker-decoration.json` #3119 fixed 118px, #3142 scroller from its bottom | visual | Phoenix draws the same gradient over the top of `settings-nav` when its offset is below 0 | `view.rs` `nav` | ✅ (⚠ the .2s opacity transition is not animated) |
 | sidebar sub-nav | #2510/#2518–#2527 | first row 40px under the item label; Compte adds "Centre familial"; rows wrap instead of overflowing | side 10.0% → 9.8% | ✅ |
 | switch rows | #2688 `baseSettingWrapper_4Z`, #2700 `description_VhFsFg` | padding 10 0, description max-width 572 | notifications 8.0% → 7.1%, data 12.4% → 12.6% (font wrap) | ✅ |
