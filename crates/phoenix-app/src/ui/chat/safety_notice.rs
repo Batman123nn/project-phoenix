@@ -99,7 +99,7 @@ fn content(icon: Option<AnyElement>, header: SharedString, age: SharedString, bo
 }
 
 fn warning_icon() -> AnyElement {
-    gpui::svg().path(crate::icons::path("warning")).size(z(14.)).text_color(tk(idx::ICON_FEEDBACK_CRITICAL)).into_any_element()
+    gpui::svg().path(crate::icons::path("standing/warning")).size(z(14.)).text_color(tk(idx::ICON_FEEDBACK_CRITICAL)).into_any_element()
 }
 
 fn icon(kind: Option<&str>) -> Option<AnyElement> {

@@ -416,7 +416,7 @@ fn system_dm_notice(app: &PhoenixApp) -> Option<gpui::AnyElement> {
             .mb(z(crate::theme::space::xs()))
             .child(
                 div()
-                    .h(z(32.))
+                    .h(z(56.))
                     .mb(z(8.))
                     .py(z(12.))
                     .flex()
@@ -472,7 +472,7 @@ fn blocked_dm_notice(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<g
             .mb(z(crate::theme::space::xs()))
             .child(
                 div()
-                    .h(z(32.))
+                    .h(z(56.))
                     .mb(z(8.))
                     .py(z(12.))
                     .flex()
