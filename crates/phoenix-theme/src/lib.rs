@@ -157,6 +157,9 @@ pub fn user_color_saturation() -> f32 {
 }
 
 pub fn base_low_rgb() -> u32 {
+    if let Some(v) = profile_theme::lookup(idx::BACKGROUND_BASE_LOW) {
+        return v >> 8;
+    }
     let tables = if high_contrast() { &generated::THEMES_HC } else { &generated::THEMES };
     tables[THEME.load(Ordering::Relaxed) as usize][idx::BACKGROUND_BASE_LOW] >> 8
 }
