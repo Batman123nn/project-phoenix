@@ -30,6 +30,23 @@ The instance serves one agent at a time. The first tool call of a session takes 
 
 Views of the real account still come from `real_shots`, one at a time: the shared instance never opens a second gateway connection on the real account.
 
+### Real-account QA instance
+
+For QA as a real user (sending, reacting, editing, uploading, joining voice), the same host logs in on the user's account from the keyring:
+
+```sh
+PHX_AUTOMATION=1 PHX_QA_REAL=1 phoenix-nice ~/discord-phoenix/int-bin/automation_host &
+PHX_AUTOMATION_NAME=qa phoenix-mcp call state
+```
+
+- Started on demand only, never as a service. It listens as `qa` and refuses to start while another `qa` host answers, so there is one real-account instance at most (one extra gateway connection while it runs).
+- Closed after: `phoenix-mcp call restart` exits it, and it exits by itself after `PHX_QA_IDLE` seconds without a call (default 600). `scripts/qa/run.sh` starts and closes it around a run.
+- Same tools as the demo host. It is an automation session, so the REST guard refuses and logs (`agent session: write refused`) every write outside the test text channel `1576039645127385188` (and threads created in it) and the test voice channel `1574900893613039696`; `#général` posting is withdrawn, acks are not sent, the protected-writes switch stays off. The gateway refuses a voice state update for any other channel (`automation session: voice join refused`). `type_text` refuses Enter outside those two channels, and trap channels never open.
+- The token never leaves the keyring: the host only loads it, never writes or prints it.
+- Rules for QA runs: messages start with `[Test Phoenix]`, at least 30 s between two sends, only your own messages are edited or deleted, no settings change, no other channel, never `#honeypot`. Mute before joining the test voice channel.
+
+Scenarios live in `scripts/qa/` (see `scripts/qa/README.md`). Each step asserts on `ui_tree` or `state`, saves a screenshot, and the run writes `report.md` with pass or fail per step under `/mnt/windata/project-phoenix/qa/<date>/` (private: never commit or post it).
+
 ## Setup in Claude Code
 
 ```sh

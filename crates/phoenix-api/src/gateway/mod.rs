@@ -297,6 +297,10 @@ pub struct GatewayHandle {
     tx: mpsc::UnboundedSender<GatewayCommand>,
 }
 
+pub fn voice_allowed(automation: bool, channel: Option<ChannelId>) -> bool {
+    !automation || channel.is_none_or(|c| c.0 == crate::rest::agent_scope::VOICE)
+}
+
 impl GatewayHandle {
     pub fn send(&self, cmd: GatewayCommand) -> crate::Result<()> {
         self.tx.send(cmd).map_err(|_| crate::Error::Closed)
@@ -320,6 +324,10 @@ impl GatewayHandle {
         self_deaf: bool,
         self_video: bool,
     ) -> crate::Result<()> {
+        if !voice_allowed(crate::rest::guard::automation_session(), channel) {
+            tracing::warn!(channel = ?channel, "automation session: voice join refused");
+            return Err(crate::rest::guard::blocked(&reqwest::Method::POST, "gateway voice state (outside the test voice channel)"));
+        }
         self.send(GatewayCommand::UpdateVoiceState(UpdateVoiceState {
             guild_id: guild,
             channel_id: channel,
@@ -1026,6 +1034,15 @@ async fn timeout_at<F: std::future::Future>(deadline: Instant, f: F) -> Option<F
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn automation_sessions_only_join_the_test_voice_channel() {
+        let voice = Some(crate::models::Snowflake(crate::rest::agent_scope::VOICE));
+        assert!(voice_allowed(true, voice));
+        assert!(voice_allowed(true, None));
+        assert!(!voice_allowed(true, Some(crate::models::Snowflake(1403447573389381652))));
+        assert!(voice_allowed(false, Some(crate::models::Snowflake(1403447573389381652))));
+    }
 
     #[test]
     fn default_capabilities_are_the_client_ones() {

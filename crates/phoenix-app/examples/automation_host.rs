@@ -6,6 +6,11 @@ mod imp {
     use gpui::{AnyWindowHandle, AppContext, Entity, HeadlessAppContext, px, size};
     use gpui_component::Root;
     use phoenix_app::automation::{tools, transport};
+    use phoenix_app::backend::Backend;
+    use phoenix_app::discord_backend::{
+        DiscordBackend,
+        store::{KeyringStore, Secret, TokenStore},
+    };
     use phoenix_app::{app::PhoenixApp, assets::Assets, mock::MockBackend};
     use serde_json::{Value, json};
 
@@ -17,6 +22,31 @@ mod imp {
         "/usr/share/fonts/truetype/noto/NotoSans-Italic.ttf",
         "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
     ];
+
+    const QA_ENV: &str = "PHX_QA_REAL";
+    const QA_NAME: &str = "qa";
+
+    struct LoadOnlyStore;
+
+    impl TokenStore for LoadOnlyStore {
+        fn load(&self) -> Result<Option<Secret>, String> {
+            KeyringStore.load()
+        }
+        fn save(&self, _: &Secret) -> Result<(), String> {
+            Ok(())
+        }
+        fn clear(&self) -> Result<(), String> {
+            Ok(())
+        }
+    }
+
+    fn qa_mode() -> bool {
+        std::env::var_os(QA_ENV).is_some_and(|v| v == "1")
+    }
+
+    fn idle_limit() -> Duration {
+        Duration::from_secs(std::env::var("PHX_QA_IDLE").ok().and_then(|v| v.parse().ok()).unwrap_or(600))
+    }
 
     fn settle(cx: &mut HeadlessAppContext, budget: Duration) {
         let t0 = std::time::Instant::now();
@@ -68,21 +98,37 @@ mod imp {
 
     pub fn main() -> anyhow::Result<()> {
         anyhow::ensure!(phoenix_app::automation::enabled(), "set {}=1 to start the automation host", phoenix_app::automation::AUTOMATION_ENV);
-        let name = std::env::var("PHX_AUTOMATION_NAME").unwrap_or_else(|_| format!("demo-{}", std::process::id()));
-        phoenix_app::demo_account::start_offline();
+        let qa = qa_mode();
+        let name = if qa { QA_NAME.to_owned() } else { std::env::var("PHX_AUTOMATION_NAME").unwrap_or_else(|_| format!("demo-{}", std::process::id())) };
+        if qa {
+            let live = transport::dir().is_some_and(|d| std::os::unix::net::UnixStream::connect(d.join(format!("{QA_NAME}.sock"))).is_ok());
+            anyhow::ensure!(!live, "a qa host is already running, only one real-account instance is allowed");
+        } else {
+            phoenix_app::demo_account::start_offline();
+        }
         let text = gpui_platform::current_platform(true).text_system();
         let mut cx = HeadlessAppContext::with_platform(text, Arc::new(Assets), gpui_platform::current_headless_renderer);
         let fonts: Vec<std::borrow::Cow<'static, [u8]>> = FONTS.iter().filter_map(|p| std::fs::read(p).ok().map(Into::into)).collect();
+        let backend: Arc<dyn Backend> = if qa {
+            let real = DiscordBackend::with_store(Arc::new(LoadOnlyStore));
+            let http = real.http_client();
+            cx.update(|cx| cx.set_http_client(Arc::new(phoenix_app::media::cache::CachingHttpClient::new(http))));
+            Arc::new(real)
+        } else {
+            Arc::new(MockBackend::new())
+        };
         cx.update(|cx| {
             let _ = cx.text_system().add_fonts(fonts);
             phoenix_app::init(cx);
-            phoenix_app::demo_media::install(cx);
+            if !qa {
+                phoenix_app::demo_media::install(cx);
+            }
         });
         let view: Rc<RefCell<Option<Entity<PhoenixApp>>>> = Rc::default();
         let slot = view.clone();
         let win: AnyWindowHandle = cx
             .open_window(size(px(dim("PHX_W", 1280.)), px(dim("PHX_H", 800.))), |window, cx| {
-                let v = cx.new(|cx| PhoenixApp::new(Arc::new(MockBackend::new()), window, cx));
+                let v = cx.new(|cx| PhoenixApp::new(backend, window, cx));
                 *slot.borrow_mut() = Some(v.clone());
                 cx.new(|cx| Root::new(v, window, cx))
             })?
@@ -92,23 +138,44 @@ mod imp {
             cx.update_window(win, |_, window, _| window.set_scale_factor(scale))?;
         }
         pump(&mut cx, win, 2);
-        cx.update_window(win, |_, window, cx| {
-            app.update(cx, |a, cx| {
-                a.login_with_token = true;
-                a.login_token.update(cx, |s, cx| s.set_value("mock-token", window, cx));
-                a.submit_login(window, cx);
-            });
-        })?;
-        pump(&mut cx, win, 30);
+        if qa {
+            let mut ready = false;
+            for _ in 0..90 {
+                pump(&mut cx, win, 5);
+                ready = cx.update(|cx| {
+                    let a = app.read(cx);
+                    !a.channels.is_empty() && !a.logging_in
+                });
+                if ready {
+                    break;
+                }
+            }
+            anyhow::ensure!(ready, "no READY on the real account (token missing from the keyring?)");
+        } else {
+            cx.update_window(win, |_, window, cx| {
+                app.update(cx, |a, cx| {
+                    a.login_with_token = true;
+                    a.login_token.update(cx, |s, cx| s.set_value("mock-token", window, cx));
+                    a.submit_login(window, cx);
+                });
+            })?;
+            pump(&mut cx, win, 30);
+        }
         let server = transport::start(&name)?;
         println!("automation host ready on {}", server.socket.display());
-        let ctx = tools::Ctx { win, app, offline: true };
+        let ctx = tools::Ctx { win, app, offline: !qa };
+        let mut last = std::time::Instant::now();
         loop {
             let Some(req) = server.try_next() else {
+                if qa && last.elapsed() > idle_limit() {
+                    println!("qa host idle, exiting");
+                    return Ok(());
+                }
                 std::thread::sleep(Duration::from_millis(15));
                 cx.run_until_parked();
                 continue;
             };
+            last = std::time::Instant::now();
             if req.tool == "restart" {
                 req.reply(Ok(json!({ "restarting": true })));
                 std::thread::sleep(Duration::from_millis(100));
