@@ -853,6 +853,21 @@ fn nav(app: &PhoenixApp, cx: &mut Cx) -> Div {
                         .pr(z(12.))
                         .child(list),
                 )
+                .when(crate::ui::chat::scrollbar::handle("settings-nav").offset().y < gpui::px(0.), |d| {
+                    d.child(
+                        div()
+                            .absolute()
+                            .top_0()
+                            .left_0()
+                            .right(z(12.))
+                            .h(z(40.))
+                            .bg(gpui::linear_gradient(
+                                180.,
+                                gpui::linear_color_stop(c(tok(idx::BACKGROUND_BASE_LOWER)), 0.),
+                                gpui::linear_color_stop(c(tok(idx::BACKGROUND_BASE_LOWER)).opacity(0.), 1.),
+                            )),
+                    )
+                })
                 .children(crate::ui::chat::scrollbar::bar_for("settings-nav", crate::ui::chat::scrollbar::Bar::ThinFade)),
         )
 }
