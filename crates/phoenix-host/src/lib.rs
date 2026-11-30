@@ -14,7 +14,7 @@ pub enum Nav {
 }
 
 pub trait AppHost: Sized + 'static {
-    type Backend: ?Sized + Send + Sync + 'static;
+    type Backend: ?Sized + phoenix_backend::backend::Backend + Send + Sync + 'static;
     type Prefs: 'static;
     type Settings: 'static;
 

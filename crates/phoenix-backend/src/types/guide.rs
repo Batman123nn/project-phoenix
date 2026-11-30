@@ -53,3 +53,23 @@ pub struct ProfileGame {
     pub high: bool,
     pub score: u64,
 }
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GuideEntry {
+    pub channel: Id,
+    pub title: String,
+    pub description: String,
+    pub emoji: GuideEmoji,
+    pub icon: Option<String>,
+    pub action_type: u8,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GuildGuide {
+    pub enabled: bool,
+    pub welcome_authors: Vec<Id>,
+    pub welcome_message: String,
+    pub actions: Vec<GuideEntry>,
+    pub resources: Vec<GuideEntry>,
+    pub profile: Option<GuildProfile>,
+}

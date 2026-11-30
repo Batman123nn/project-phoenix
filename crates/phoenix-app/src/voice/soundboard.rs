@@ -2,24 +2,13 @@ use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
-use gpui::{Context, SharedString};
+use gpui::Context;
 use parking_lot::Mutex;
 use phoenix_voice::audio::effects::{self, Handle, Pcm};
 
 use crate::app::PhoenixApp;
 use crate::model::{Id, SoundboardSound};
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct Effect {
-    pub channel: Id,
-    pub user: Id,
-    pub sound: Option<Id>,
-    pub sound_volume: f32,
-    pub emoji_id: Option<Id>,
-    pub emoji_name: Option<SharedString>,
-    pub emoji_animated: bool,
-    pub animation: Option<(u8, u32)>,
-}
+pub use phoenix_backend::types::soundboard::{Effect};
 
 pub fn sound_url(id: Id) -> String {
     format!("https://cdn.discordapp.com/soundboard-sounds/{}", id.0)

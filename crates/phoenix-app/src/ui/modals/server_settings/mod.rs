@@ -25,6 +25,7 @@ use crate::{
     app::PhoenixApp,
     model::Id,
 };
+pub use phoenix_backend::types::server_settings::{ExprOp};
 
 pub const SECTIONS: [&str; 22] = [
     "menu.gs.profile",
@@ -335,13 +336,6 @@ impl State {
 
 pub fn live_ban(guild: Id, user: Value, add: bool) -> bool {
     with_state(|s| s.guild == guild && apply_ban(&mut s.data, user, add)).unwrap_or(false)
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum ExprOp {
-    Replace(Vec<Value>),
-    Upsert(Value),
-    Remove(u64),
 }
 
 fn expr_id(key: &str) -> &'static str {

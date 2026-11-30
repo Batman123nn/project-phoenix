@@ -2,16 +2,7 @@ use serde_json::Value;
 
 use crate::model::Id;
 pub use phoenix_backend::types::guide::{GuideEmoji, GuideTrait, GuildProfile, ProfileGame};
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct GuideEntry {
-    pub channel: Id,
-    pub title: String,
-    pub description: String,
-    pub emoji: GuideEmoji,
-    pub icon: Option<String>,
-    pub action_type: u8,
-}
+pub use phoenix_backend::types::guide::{GuideEntry, GuildGuide};
 
 pub fn apply_games(games: &mut Vec<ProfileGame>, fetched: &Value) {
     let found: std::collections::HashMap<u64, &Value> = fetched
@@ -32,16 +23,6 @@ pub fn apply_games(games: &mut Vec<ProfileGame>, fetched: &Value) {
         true
     });
     games.sort_by_key(|g| std::cmp::Reverse(g.score));
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct GuildGuide {
-    pub enabled: bool,
-    pub welcome_authors: Vec<Id>,
-    pub welcome_message: String,
-    pub actions: Vec<GuideEntry>,
-    pub resources: Vec<GuideEntry>,
-    pub profile: Option<GuildProfile>,
 }
 
 fn sid(v: &Value, k: &str) -> Option<Id> {

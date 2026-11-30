@@ -6542,6 +6542,7 @@ dependencies = [
  "phoenix-model",
  "phoenix-text",
  "phoenix-theme",
+ "phoenix-voice",
  "serde_json",
 ]
 
@@ -6569,6 +6570,7 @@ name = "phoenix-host"
 version = "0.1.0-beta.3"
 dependencies = [
  "gpui-pre",
+ "phoenix-backend",
  "phoenix-model",
 ]
 

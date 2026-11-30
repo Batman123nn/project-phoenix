@@ -1,16 +1,10 @@
+pub use phoenix_backend::types::stream::{SourceKind};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Preset {
     #[default]
     Video,
     Documents,
     Custom,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SourceKind {
-    Screen,
-    Window,
-    Any,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

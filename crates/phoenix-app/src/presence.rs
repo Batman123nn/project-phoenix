@@ -6,74 +6,10 @@ use phoenix_api::gateway::MemberListItem;
 use serde_json::Value;
 
 use crate::model::{Id, Member, Presence};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ActivityKind {
-    Playing,
-    Streaming,
-    Listening,
-    Watching,
-    Custom,
-    Competing,
-}
+pub use phoenix_backend::types::presence::{Activity, ActivityKind, Badge, BadgeCatalog, Connection, ListEntry, Profile};
 
 pub const XBOX_APPLICATION_ID: &str = "438122941302046720";
 pub const EMBEDDED_FLAG: u64 = 1 << 8;
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Activity {
-    pub kind: ActivityKind,
-    pub name: SharedString,
-    pub details: Option<SharedString>,
-    pub state: Option<SharedString>,
-    pub emoji: Option<SharedString>,
-    pub url: Option<SharedString>,
-    pub display_type: Option<u8>,
-    pub image: Option<SharedString>,
-    pub start: Option<i64>,
-    pub application_id: Option<SharedString>,
-    pub party: Option<SharedString>,
-    pub platform: Option<SharedString>,
-    pub flags: u64,
-}
-
-impl Activity {
-    pub fn is_xbox(&self) -> bool {
-        self.application_id.as_deref() == Some(XBOX_APPLICATION_ID) || self.platform.as_deref() == Some("xbox")
-    }
-
-    pub fn is_embedded(&self) -> bool {
-        self.flags & EMBEDDED_FLAG != 0
-    }
-
-    pub fn is_spotify(&self) -> bool {
-        self.kind == ActivityKind::Listening && self.name.as_ref() == "Spotify"
-    }
-
-    pub fn headline(&self) -> SharedString {
-        let n = &self.name;
-        match self.kind {
-            ActivityKind::Custom => {
-                let mut s = String::new();
-                if let Some(e) = &self.emoji {
-                    s.push_str(e);
-                    if self.state.is_some() {
-                        s.push(' ');
-                    }
-                }
-                if let Some(t) = &self.state {
-                    s.push_str(t);
-                }
-                s.into()
-            }
-            ActivityKind::Playing => crate::t!("activity.playing_n", n = n),
-            ActivityKind::Streaming => crate::t!("activity.streaming_n", n = self.details.as_ref().unwrap_or(n)),
-            ActivityKind::Listening => crate::t!("activity.listening_n", n = n),
-            ActivityKind::Watching => crate::t!("activity.watching_n", n = n),
-            ActivityKind::Competing => crate::t!("activity.competing_n", n = n),
-        }
-    }
-}
 
 fn s(v: &Value, k: &str) -> Option<SharedString> {
     v.get(k).and_then(Value::as_str).filter(|x| !x.trim().is_empty()).map(|x| SharedString::from(x.to_owned()))
@@ -163,13 +99,6 @@ pub fn status_label(p: Presence) -> SharedString {
     }
 }
 
-#[derive(Clone, Debug)]
-pub enum ListEntry {
-    Group { id: SharedString, count: u32 },
-    Member(Member, Option<SharedString>),
-    Loading,
-}
-
 pub fn list_rows<'a>(items: impl Iterator<Item = &'a Option<MemberListItem>>) -> (Vec<ListEntry>, Vec<(Id, Vec<Activity>)>) {
     let (mut rows, mut acts) = (Vec::new(), Vec::new());
     for it in items {
@@ -216,53 +145,6 @@ pub fn ranges_for(first_visible: usize) -> Vec<[u32; 2]> {
         }
     }
     v
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct Profile {
-    pub user: Id,
-    pub banner: Option<SharedString>,
-    pub accent: Option<u32>,
-    pub decoration: Option<SharedString>,
-    pub pronouns: SharedString,
-    pub bio: SharedString,
-    pub roles: Vec<Id>,
-    pub nick: Option<SharedString>,
-    pub created: i64,
-    pub joined: Option<i64>,
-    pub note: SharedString,
-    pub mutual_guilds: usize,
-    pub mutual_friends_count: usize,
-    pub mutual_friends: Vec<crate::model::User>,
-    pub mutual_guild_ids: Vec<Id>,
-    pub badges: Vec<Badge>,
-    pub premium_since: Option<i64>,
-    pub theme: Option<(u32, u32)>,
-    pub effect_sku: Option<u64>,
-    pub frame_sku: Option<u64>,
-    pub look_skus: Vec<u64>,
-    pub discriminator: Option<SharedString>,
-    pub connections: Vec<Connection>,
-    pub private: bool,
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Badge {
-    pub id: SharedString,
-    pub description: SharedString,
-    pub icon: SharedString,
-    pub link: Option<SharedString>,
-    pub tip: Option<BadgeCatalog>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct BadgeCatalog {
-    pub eyebrow: Option<SharedString>,
-    pub title: SharedString,
-    pub body: Option<SharedString>,
-    pub static_icon: Option<SharedString>,
-    pub animated_icon: Option<SharedString>,
-    pub nitro: bool,
 }
 
 pub fn catalog_badge_id(legacy: &str) -> Option<u64> {
@@ -362,14 +244,6 @@ pub fn apply_badge_catalog(badges: &mut [Badge], catalog: &Value, legacy_usernam
             nitro,
         });
     }
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Connection {
-    pub kind: SharedString,
-    pub name: SharedString,
-    pub url: Option<SharedString>,
-    pub since: Option<i64>,
 }
 
 pub fn connection_url(kind: &str, id: &str, name: &str) -> Option<String> {
