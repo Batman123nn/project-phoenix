@@ -6498,6 +6498,7 @@ dependencies = [
  "parking_lot 0.13.0",
  "phoenix-api",
  "phoenix-base",
+ "phoenix-host",
  "phoenix-i18n",
  "phoenix-media",
  "phoenix-model",
@@ -6544,6 +6545,14 @@ dependencies = [
  "wayland-protocols",
  "windows-sys 0.61.2",
  "zbus 5.19.0",
+]
+
+[[package]]
+name = "phoenix-host"
+version = "0.1.0-beta.3"
+dependencies = [
+ "gpui-pre",
+ "phoenix-model",
 ]
 
 [[package]]

@@ -205,6 +205,30 @@ Ship step 0 now as an ordinary small branch, then step 1:
    `CARGO_PROFILE_DEV_DEBUG=0` / `CARGO_PROFILE_TEST_DEBUG=0` in phoenix-integrate.
    Expected: about −2 to −3 min per batch, before any real split.
 
+## 6. AppHost contract (step 6)
+
+UI crates (`phoenix-settings-ui`, `phoenix-chat-ui`, `phoenix-voice-ui`, modals) never name
+`PhoenixApp`. They depend on `crates/phoenix-host` and write their views as functions generic
+over `H: AppHost`, taking `&H` / `&mut H` and `&mut Context<H>`. `cx.listener`, `cx.notify`,
+`cx.spawn` and `Entity<H>::update` work unchanged on `Context<H>`. phoenix-app implements the
+trait in `crates/phoenix-app/src/host.rs`, the only place that maps it onto `PhoenixApp` fields.
+
+| Need | Through | Notes |
+|---|---|---|
+| Backend actions | `host.backend()` → `&Arc<H::Backend>` | `H::Backend = dyn Backend` today. A UI crate can call backend methods once the `Backend` trait moves to a lower crate (`phoenix-backend-api`, next step); until then it bounds `H::Backend` on the trait it needs |
+| Store reads | `me`, `user`, `guilds`, `guild`, `channel`, `presence_of`, `selected_guild`, `selected_channel` | read-only; add a method here rather than exposing a field |
+| Navigation | `navigate(Nav, cx)` | `Home`, `Guild`, `Channel`, `DirectMessage`, `Profile`, `ProfileSettings`; new targets are new `Nav` variants |
+| Feedback | `toast(msg, cx)` | same toast as `parity_toast` |
+| Page state | `prefs`/`prefs_mut`, `settings`/`settings_mut` (associated types) | the types move into the UI crate together with the page, phoenix-app keeps only the field |
+| Theme, effective prefs | `phoenix_theme`, `phoenix_base::prefs` directly | globals, no trait needed |
+| i18n | `phoenix_i18n::t!` directly | no trait needed |
+
+Rules: the trait only grows (add a default method when possible), one method per need, no
+`&mut PhoenixApp` escape hatch. A UI crate that needs another UI module (`ui::controls`,
+`ui::modal`, `ui::tooltip`, `ui::unsaved`) waits until that module is in `phoenix-ui-kit` or in
+its own crate. Extraction of `ui/settings` is blocked on that: it reaches 30+ other `ui::*`
+modules, `voice`, `keybinds`, `updater` and `actions::guard`, plus `Backend` (28 calls).
+
 ## Results
 
 Integrator step times (`Finished` lines of `~/.local/share/phoenix-queue/logs/batch-*.log`, same machine, `phoenix-nice`, 4 jobs).

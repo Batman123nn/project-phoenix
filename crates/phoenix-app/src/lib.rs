@@ -13,6 +13,7 @@ pub use phoenix_base::discord_cache;
 pub mod discord_backend;
 pub use phoenix_model::grouping;
 pub use phoenix_model::guild_live;
+pub mod host;
 pub mod history_ui;
 pub mod history_detached;
 pub mod hwaccel;
