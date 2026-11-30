@@ -2307,8 +2307,14 @@ fn members(app: &PhoenixApp, s: &State, e: &Editor, cx: &mut Cx) -> AnyElement {
             }
             cx.notify();
         }))))
+        .when(members_hidden(s, e), |d| d.child(div().mt(z(16.)).child(crate::ui::modals::settings_form::info_notice(crate::t!("gs.role.members_not_all_shown")))))
         .child(div().mt(z(24.)).flex().flex_col().children(rows))
         .into_any_element()
+}
+
+fn members_hidden(s: &State, e: &Editor) -> bool {
+    let total = s.get("counts").and_then(|v| v.get(e.id.to_string())).and_then(Value::as_u64).unwrap_or(0);
+    total > e.members.as_ref().map_or(0, Vec::len) as u64
 }
 
 pub const MAX_ADD_MEMBERS: usize = 30;
