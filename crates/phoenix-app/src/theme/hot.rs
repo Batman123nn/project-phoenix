@@ -154,7 +154,7 @@ mod tests {
         assert_eq!(v.colors[&idx::BACKGROUND_BRAND], 0x112233FF);
         assert_eq!(v.colors[&idx::TEXT_DEFAULT], 0x11223344);
         assert_eq!(v.sizes["space.md"], 18.);
-        assert!(parse(r#"{"colors": {"--nope": "#000000"}}"#).is_err());
+        assert!(parse(r##"{"colors": {"--nope": "#000000"}}"##).is_err());
         assert!(parse(r#"{"colors": {"--background-brand": "red"}}"#).is_err());
         assert_eq!(parse("{}").unwrap(), Values::default());
     }
