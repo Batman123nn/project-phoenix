@@ -115,7 +115,7 @@ pub fn tree(cx: &Ctx, app: &mut App) -> Result<Vec<Element>, String> {
             let who = a.users.get(&m.author).map(|u| u.display_name.to_string()).unwrap_or_default();
             extra.push(Element { id: format!("chat#{}", ix + 1), role: "message", text: Some(format!("{who}: {}", clip(&m.content, 200))), bounds: b });
         }
-        extra.push(Element { id: id.clone(), role: tag_role(&id), text: None, bounds: b });
+        extra.push(Element { id: id.clone(), role: tag_role(&id), text: super::text_of(&id), bounds: b });
     }
     extra.reverse();
     out.extend(extra);
