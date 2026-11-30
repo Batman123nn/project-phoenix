@@ -383,6 +383,7 @@ const FLIP_PAD: f32 = 48.;
 
 thread_local! {
     static VIEW_H: std::cell::Cell<f32> = const { std::cell::Cell::new(700.) };
+    static HAIRLINE: std::cell::Cell<f32> = const { std::cell::Cell::new(1.) };
     static PLACED: std::cell::RefCell<std::collections::HashMap<&'static str, Placed>> = std::cell::RefCell::new(std::collections::HashMap::new());
     static FLIP_REFRESHES: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
 }
@@ -450,7 +451,7 @@ pub fn debug_panels() -> ([f32; 4], [f32; 4], f32) {
 
 fn row_h(item: &MenuItem) -> f32 {
     match item {
-        MenuItem::Separator => 17.,
+        MenuItem::Separator => 16. + HAIRLINE.with(|h| h.get()) / f32::from(z(1.)),
         MenuItem::Disabled { icon, .. } => if icon.is_some() { 36. } else { 34. },
         MenuItem::Leading { subtext, .. } => if subtext.is_some() { 52. } else { 36. },
         MenuItem::Custom(_) => 60.,
@@ -514,7 +515,9 @@ fn panel_at(id: &'static str, root_id: &'static str, depth: u8, items: Vec<MenuI
         let top = y;
         y += row_h(&item);
         list = list.child(match item {
-            MenuItem::Separator => div().flex_none().my(z(8.)).h(z(1.)).bg(c(tok(idx::BORDER_SUBTLE))).into_any_element(),
+            MenuItem::Separator => {
+                div().flex_none().my(z(8.)).h(gpui::px(HAIRLINE.with(|h| h.get()))).bg(c(tok(idx::BORDER_SUBTLE))).into_any_element()
+            }
             MenuItem::Custom(el) => el,
             MenuItem::Submenu { label, items, icon, subtext, danger, on_click } => {
                 let open = open_sub == Some(ix);
@@ -772,7 +775,7 @@ fn panel_at(id: &'static str, root_id: &'static str, depth: u8, items: Vec<MenuI
         .min_w(z(MENU_MIN_W))
         .max_w(z(MENU_MAX_W))
         .rounded(z(8.))
-        .p(gpui::px(1.))
+        .p(gpui::px(HAIRLINE.with(|h| h.get())))
         .bg(c(tok(idx::BACKGROUND_SURFACE_HIGHER)))
         .shadow(vec![gpui::BoxShadow {
             color: gpui::hsla(0., 0., 0., 0.24),
@@ -822,6 +825,7 @@ pub fn render_anchored_at(pos: Point<Pixels>, corner: gpui::Anchor, items: Vec<M
         |_, _, _| (),
         move |_, _, w, _| {
             VIEW_H.with(|v| v.set(f32::from(w.viewport_size().height) / f32::from(z(1.))));
+            HAIRLINE.with(|h| h.set(1. / w.scale_factor().max(1.)));
             ACTIVE.with(|a| *a.borrow_mut() = Some((nav, pos, kd)));
             ACTIVE_VIEW.set(Some(w.current_view()));
         },
