@@ -80,7 +80,7 @@ pub mod avatar_color;
 pub use phoenix_ui_kit::squircle;
 pub mod stage;
 pub mod fade_image;
-pub mod profile_bg;
+pub use phoenix_profile_ui::profile_bg;
 pub mod profile_note;
 pub mod profile_voice;
 pub mod profile_toolbar;
