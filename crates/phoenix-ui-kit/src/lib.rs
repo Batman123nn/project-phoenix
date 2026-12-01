@@ -10,6 +10,7 @@ pub mod guild_icon;
 pub mod hover;
 pub mod hover_icon;
 pub mod icon;
+pub mod icon_fallback;
 pub mod modal;
 pub mod popout_motion;
 pub mod scrollbar;
