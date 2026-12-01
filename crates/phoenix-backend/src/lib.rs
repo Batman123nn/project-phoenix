@@ -58,3 +58,8 @@ pub mod types {
     pub mod voice;
     pub mod wishlist;
 }
+
+/// Unix seconds encoded in a Discord snowflake.
+pub fn snowflake_time(id: u64) -> i64 {
+    (((id >> 22) + 1_420_070_400_000) / 1000) as i64
+}

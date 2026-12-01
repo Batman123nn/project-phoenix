@@ -1,7 +1,7 @@
 use gpui::{Div, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Styled, div, img, prelude::FluentBuilder};
 use serde_json::Value;
 
-use crate::theme::z;
+use phoenix_theme::z;
 pub use phoenix_backend::types::profile_activity::{RecentGame};
 pub use phoenix_backend::types::profile_activity::{apply_icons};
 
@@ -19,7 +19,7 @@ pub fn parse_outbox(v: &Value) -> Vec<RecentGame> {
                 app_id: x.get("application_id").and_then(Value::as_str).and_then(|s| s.parse().ok()).unwrap_or(0),
                 name: x.get("game_name")?.as_str()?.to_owned().into(),
                 icon: None,
-                created: e.get("id").and_then(Value::as_str).and_then(|s| s.parse().ok()).map(crate::presence::snowflake_time).unwrap_or(0),
+                created: e.get("id").and_then(Value::as_str).and_then(|s| s.parse().ok()).map(phoenix_backend::snowflake_time).unwrap_or(0),
                 ended_at: e
                     .get("ended_at")
                     .and_then(Value::as_str)
@@ -50,7 +50,7 @@ pub fn ago(created: i64, now: i64) -> SharedString {
     } else {
         (r(30 * 86_400), "time.months_ago_short")
     };
-    crate::t!(key, n = n)
+    phoenix_i18n::t!(key, n = n)
 }
 
 pub struct Colors {
@@ -65,17 +65,17 @@ fn badge(icon: &str, label: SharedString, col: &Colors) -> Div {
         .flex()
         .items_center()
         .gap(z(4.))
-        .child(gpui::svg().path(crate::icons::path(icon)).size(z(12.)).text_color(col.strong))
+        .child(gpui::svg().path(phoenix_theme::icons::path(icon)).size(z(12.)).text_color(col.strong))
         .child(div().text_size(z(12.)).line_height(z(16.)).text_color(col.muted).child(label))
 }
 
 fn card(g: &RecentGame, now: i64, col: &Colors) -> Div {
     let mut badges = vec![badge("game-controller", ago(g.created, now), col)];
     if g.first_time {
-        badges.push(badge("medal", crate::t!("pa.new_player"), col));
+        badges.push(badge("medal", phoenix_i18n::t!("pa.new_player"), col));
     }
     if let Some(d) = g.streak_days.filter(|_| now - g.created < 48 * 3600) {
-        badges.push(badge("streak", crate::t!("pa.streak", n = d), col));
+        badges.push(badge("streak", phoenix_i18n::t!("pa.streak", n = d), col));
     }
     div()
         .relative()
@@ -105,7 +105,7 @@ fn card(g: &RecentGame, now: i64, col: &Colors) -> Div {
                 .absolute()
                 .top(z(12.))
                 .right(z(16.))
-                .child(gpui::svg().path(crate::icons::path("more-horizontal")).size(z(16.)).text_color(col.strong)),
+                .child(gpui::svg().path(phoenix_theme::icons::path("more-horizontal")).size(z(16.)).text_color(col.strong)),
         )
 }
 
@@ -119,7 +119,7 @@ pub fn render(games: &[RecentGame], own: bool, col: &Colors) -> Div {
             div()
                 .flex()
                 .flex_col()
-                .child(div().text_size(z(12.)).line_height(z(16.)).font_weight(FontWeight::MEDIUM).text_color(col.muted).child(crate::t!("pa.recent")))
+                .child(div().text_size(z(12.)).line_height(z(16.)).font_weight(FontWeight::MEDIUM).text_color(col.muted).child(phoenix_i18n::t!("pa.recent")))
                 .when(own, |d| {
                     d.child(
                         div()
@@ -129,8 +129,8 @@ pub fn render(games: &[RecentGame], own: bool, col: &Colors) -> Div {
                             .text_size(z(12.))
                             .line_height(z(16.))
                             .text_color(col.strong)
-                            .child(crate::t!("pa.recent_hint"))
-                            .child(div().text_color(col.link).child(crate::t!("pa.learn_more"))),
+                            .child(phoenix_i18n::t!("pa.recent_hint"))
+                            .child(div().text_color(col.link).child(phoenix_i18n::t!("pa.learn_more"))),
                     )
                 }),
         )
@@ -156,9 +156,9 @@ mod tests {
         assert_eq!(g[0].streak_days, Some(4));
         apply_icons(&mut g, &json!([{"id": "5", "icon": "abc"}]));
         assert_eq!(g[0].icon.as_deref(), Some("https://cdn.discordapp.com/app-icons/5/abc.png?size=128"));
-        assert_eq!(ago(0, 2 * 86_400 + 5), crate::t!("time.days_ago_short", n = 2));
-        assert_eq!(ago(0, 19 * 3600), crate::t!("time.days_ago_short", n = 1));
-        assert_eq!(ago(0, 11 * 3600 + 1900), crate::t!("time.hours_ago_short", n = 12));
-        assert_eq!(ago(0, 10 * 86_400), crate::t!("time.weeks_ago_short", n = 1));
+        assert_eq!(ago(0, 2 * 86_400 + 5), phoenix_i18n::t!("time.days_ago_short", n = 2));
+        assert_eq!(ago(0, 19 * 3600), phoenix_i18n::t!("time.days_ago_short", n = 1));
+        assert_eq!(ago(0, 11 * 3600 + 1900), phoenix_i18n::t!("time.hours_ago_short", n = 12));
+        assert_eq!(ago(0, 10 * 86_400), phoenix_i18n::t!("time.weeks_ago_short", n = 1));
     }
 }
