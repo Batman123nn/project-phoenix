@@ -136,7 +136,7 @@ mod tests {
 
     #[test]
     fn parses_the_autocomplete_route_shape() {
-        let v: Value = serde_json::from_str(r#"[{"id":"1197827812623650866","name":"Palworld","icon":{"type":"hash","value":"f2039761488809de552d44ebc6739ffe"},"platform_availability":["console","desktop"]}]"#).unwrap();
+        let v: serde_json::Value = serde_json::from_str(r#"[{"id":"1197827812623650866","name":"Palworld","icon":{"type":"hash","value":"f2039761488809de552d44ebc6739ffe"},"platform_availability":["console","desktop"]}]"#).unwrap();
         let hits = parse(&v);
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].id, 1197827812623650866);
