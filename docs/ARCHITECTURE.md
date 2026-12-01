@@ -263,7 +263,7 @@ Depends on: `phoenix-base`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `p
 
 A call as the app sees it: joins phoenix-voice to the backend, runs the audio/video pipelines and screen share, and stores voice preferences. About 2,600 lines. Main modules: `call.rs`, `stream.rs`, `hooks.rs`, `prefs.rs`.
 
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-model`, `phoenix-voice`. Used by: `phoenix-app`. Zone: Voice. [README](../crates/phoenix-voice-session/README.md)
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-model`, `phoenix-voice`. Used by: `phoenix-app`, `phoenix-voice-ui`. Zone: Voice. [README](../crates/phoenix-voice-session/README.md)
 
 ### `phoenix-shell-ui`
 
@@ -297,7 +297,7 @@ Depends on: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, 
 
 Voice and call UI components: call view layout, call toasts, activities, Go Live, voice effects and voice panel pieces. Main modules: `call.rs`, `layout.rs`, `call_toasts.rs`, `activity.rs`, `go_live.rs`, `effects.rs`, `panel.rs`, `panel_view.rs`.
 
-Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-search-ui`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`. Used by: `phoenix-app`, `phoenix-chat-ui`. Zone: Voice UI. [README](../crates/phoenix-voice-ui/README.md)
+Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-search-ui`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`. Used by: `phoenix-app`, `phoenix-chat-ui`. Zone: Voice UI. [README](../crates/phoenix-voice-ui/README.md)
 
 ### `phoenix-chat-ui`
 

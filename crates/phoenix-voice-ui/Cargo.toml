@@ -21,5 +21,6 @@ phoenix-search-ui = { path = "../phoenix-search-ui" }
 phoenix-theme = { path = "../phoenix-theme" }
 phoenix-ui-kit = { path = "../phoenix-ui-kit" }
 phoenix-voice = { path = "../phoenix-voice" }
+phoenix-voice-session = { path = "../phoenix-voice-session" }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 parking_lot = "0.13"

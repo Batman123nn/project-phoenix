@@ -5,15 +5,15 @@ use std::time::Duration;
 use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*};
 
 use crate::app::PhoenixApp;
-use crate::host::AppHost as _;
 use crate::model::{ChannelKind, Id};
 use crate::theme::{DEFAULT_AVATAR, c, generated::idx, tok, z};
-use crate::ui::avatar;
 
 pub use phoenix_voice_ui::call::*;
 pub use phoenix_voice_ui::call_controls::*;
 pub use phoenix_voice_session::prefs::{participant_muted, participant_slider, set_participant_slider, set_stream_slider, stream_audio, stream_slider, toggle_participant_mute, toggle_stream_mute};
 use phoenix_voice_ui::call_bar::bottom_controls;
+use phoenix_voice_ui::call_header::{header_stream_title, live_indicator, lobby_bg, lobby_subtitle};
+pub use phoenix_voice_ui::call_header::{premium_quality, quality_label};
 use phoenix_voice_ui::call_layers::{LayerBox, focused_layer, grid_layer};
 use phoenix_voice_ui::call_tile::{STREAM_MENU, StreamTile, TileBody, TileBox, TileHead, UserTile};
 
@@ -87,35 +87,6 @@ fn lobby_channel(app: &PhoenixApp) -> Option<Id> {
         return None;
     }
     app.channels.get(&ch).filter(|c| c.guild.is_some() && c.kind == ChannelKind::Voice).map(|_| ch)
-}
-
-thread_local! {
-    static LOBBY_BG: std::cell::RefCell<Option<std::sync::Arc<gpui::RenderImage>>> = const { std::cell::RefCell::new(None) };
-}
-
-fn lobby_bg() -> std::sync::Arc<gpui::RenderImage> {
-    if let Some(img) = LOBBY_BG.with(|c| c.borrow().clone()) {
-        return img;
-    }
-    let (w, h) = (320u32, 180u32);
-    let mut out = image::RgbaImage::new(w, h);
-    for (x, y, px) in out.enumerate_pixels_mut() {
-        let [r, g, b] = lobby_bg_rgb((x as f32 + 0.5) / w as f32, (y as f32 + 0.5) / h as f32);
-        *px = image::Rgba([b, g, r, 255]);
-    }
-    let arc = std::sync::Arc::new(gpui::RenderImage::new(vec![image::Frame::new(out)]));
-    LOBBY_BG.with(|c| *c.borrow_mut() = Some(arc.clone()));
-    arc
-}
-
-fn lobby_subtitle(names: &[String]) -> SharedString {
-    match names {
-        [] => crate::t!("call.lobby_empty"),
-        [a] => crate::t!("call.lobby_one", a = a.as_str()),
-        [a, b] => crate::t!("call.lobby_two", a = a.as_str(), b = b.as_str()),
-        [a, b, rest @ ..] if rest.len() == 1 => crate::t!("call.lobby_many_one", a = a.as_str(), b = b.as_str(), n = 1),
-        [a, b, rest @ ..] => crate::t!("call.lobby_many", a = a.as_str(), b = b.as_str(), n = rest.len()),
-    }
 }
 
 const CREATE_INSTANT_INVITE: u64 = 1;
@@ -942,16 +913,6 @@ fn focus_aspect(app: &PhoenixApp, ft: &Tile) -> f32 {
     }
 }
 
-fn header_icon(app: &PhoenixApp, ch: Id, stage: bool) -> &'static str {
-    let locked = app.nav.extras.get(&ch).is_some_and(|e| e.locked);
-    match (stage, locked) {
-        (true, true) => "stage-lock",
-        (true, false) => "stage",
-        (false, true) => "voice-lock",
-        (false, false) => "speaker",
-    }
-}
-
 fn top_bar(app: &PhoenixApp, name: SharedString, selected: Option<(Id, bool)>, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
     let chat_ch = app.vc.voice_channel.unwrap_or(Id(0));
     let open = chat_open(chat_ch);
@@ -990,7 +951,7 @@ fn top_bar(app: &PhoenixApp, name: SharedString, selected: Option<(Id, bool)>, c
                 .children(stage.and_then(|ch| crate::ui::stage::audience_toggle(app, ch, cx)))
                 .children(streamer.and_then(|o| header_viewers(app, o)))
                 .children(streamer.and_then(|o| header_warning(app, o)))
-                .children(streamer.map(|o| live_indicator(app, o)))
+                .children(streamer.map(|o| live_indicator(o, app.me.id)))
                 .child(
                     div()
                         .id("call-chat")
@@ -1017,141 +978,6 @@ fn top_bar(app: &PhoenixApp, name: SharedString, selected: Option<(Id, bool)>, c
                         })),
                 ),
         )
-}
-
-fn header_stream_title(app: &PhoenixApp, owner: Id) -> impl IntoElement {
-    let name = crate::ui::sidebar::voice_user_name(app, owner);
-    div()
-        .flex_none()
-        .min_w_0()
-        .flex()
-        .flex_row()
-        .items_center()
-        .justify_center()
-        .gap(z(10.))
-        .mr(z(10.))
-        .overflow_hidden()
-        .child(
-            div()
-                .flex_none()
-                .mx(z(4.))
-                .size(z(4.))
-                .bg(t(idx::PRIMARY_700))
-                .child(div().size_full().rounded_full().bg(gpui::rgba(HEADER_DOT))),
-        )
-        .child(div().flex_none().child(avatar(app.users.get(&owner), 24. * crate::theme::zoom())))
-        .child(
-            div()
-                .min_w_0()
-                .text_size(z(16.))
-                .line_height(z(20.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(t(idx::TEXT_STRONG))
-                .text_ellipsis()
-                .whitespace_nowrap()
-                .child(crate::t!("call.stream_title", u = name)),
-        )
-}
-
-const HEADER_DOT: u32 = 0x97979f3d;
-fn header_viewers(app: &PhoenixApp, owner: Id) -> Option<AnyElement> {
-    let key = stream_key(app, owner)?;
-    let users: Vec<&crate::model::User> = crate::voice::call::stream_meta(&key)?.viewers.iter().filter_map(|v| app.users.get(&Id(*v))).collect();
-    if users.is_empty() {
-        return None;
-    }
-    let (shown, overflow) = visible_viewers(users.len());
-    let names: Vec<String> = users.iter().map(|u| crate::ui::sidebar::voice_user_name(app, u.id).to_string()).collect();
-    Some(
-        div()
-            .flex()
-            .flex_none()
-            .items_center()
-            .relative()
-            .tip_side(format!("{}\n{}", crate::t!("call.stream_viewers", n = users.len()), names.join("\n")), crate::ui::tooltip::Side::Bottom)
-            .children(users.iter().take(shown).map(|u| div().flex_none().ml(z(-2.)).child(avatar(Some(*u), 24. * crate::theme::zoom()))))
-            .children(overflow.map(|n| {
-                div()
-                    .flex_none()
-                    .ml(z(-4.))
-                    .size(z(25.))
-                    .rounded(z(15.))
-                    .bg(t(idx::PRIMARY_600))
-                    .shadow(vec![gpui::BoxShadow {
-                        color: t(idx::BLACK),
-                        offset: gpui::point(z(-1.), z(0.)),
-                        blur_radius: z(0.),
-                        spread_radius: z(1.),
-                        inset: false,
-                    }])
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .text_size(z(12.))
-                    .font_weight(FontWeight::BOLD)
-                    .letter_spacing(z(0.5))
-                    .text_color(t(idx::PRIMARY_300))
-                    .child(format!("+{n}"))
-            }))
-            .into_any_element(),
-    )
-}
-
-fn header_warning(app: &PhoenixApp, owner: Id) -> Option<AnyElement> {
-    if owner == app.me.id || !crate::voice::call::stream_view_low_fps(owner.0) {
-        return None;
-    }
-    let text = format!("{} {}", crate::t!("call.warn_view_quality"), crate::t!("call.warn_code", n = STREAM_VIEW_LOW_FPS_CODE));
-    Some(div().relative().flex_none().size(z(20.)).tip_side(text, crate::ui::tooltip::Side::Bottom).child(named("warning", 20., t(idx::INTERACTIVE_TEXT_DEFAULT))).into_any_element())
-}
-
-const STREAM_VIEW_LOW_FPS_CODE: u32 = 2002;
-
-pub fn premium_quality(q: crate::voice::call::StreamQuality) -> bool {
-    q.fps > 30 || q.height.is_none_or(|h| h > 720)
-}
-
-pub fn quality_label(q: crate::voice::call::StreamQuality) -> (SharedString, SharedString) {
-    let res = match q.height {
-        Some(h) => crate::t!("call.quality_res", n = h),
-        None => crate::t!("call.quality_source"),
-    };
-    (res, crate::t!("call.quality_fps", n = q.fps))
-}
-
-fn live_indicator(app: &PhoenixApp, owner: Id) -> AnyElement {
-    let quality = crate::voice::call::stream_quality(owner.0, app.me.id.0);
-    let reduced = owner != app.me.id && crate::voice::call::stream_view_low_fps(owner.0);
-    let pill = |d: gpui::Div| d.h(z(16.)).px(z(6.)).flex().items_center().text_size(z(14.)).line_height(z(15.)).font_weight(FontWeight::SEMIBOLD).text_color(t(idx::WHITE));
-    let live = pill(div()).bg(t(idx::STATUS_DANGER)).map(|d| if quality.is_some() { d.rounded_r(z(16.)) } else { d.rounded(z(16.)) }).child(crate::t!("voice.live").to_uppercase());
-    div()
-        .flex()
-        .flex_none()
-        .items_center()
-        .overflow_hidden()
-        .children(quality.map(|q| {
-            let premium = premium_quality(q);
-            let (res, fps) = quality_label(q);
-            let tip = if reduced {
-                crate::t!("call.quality_reduced")
-            } else if premium {
-                crate::t!("call.quality_nitro")
-            } else {
-                crate::t!("call.quality")
-            };
-            let fg = t(if reduced { idx::PRIMARY_300 } else { idx::WHITE });
-            pill(div())
-                .relative()
-                .bg(t(idx::PRIMARY_500))
-                .rounded_l(z(16.))
-                .text_color(fg)
-                .tip_side(tip, crate::ui::tooltip::Side::Bottom)
-                .when(premium, |d| d.child(div().flex_none().mr(z(4.)).child(named("nitro", 14., fg))))
-                .child(div().mr(z(4.)).child(res))
-                .child(fps)
-        }))
-        .child(live)
-        .into_any_element()
 }
 
 fn tile_background(app: &PhoenixApp, user: Id, cx: &mut Context<PhoenixApp>) -> gpui::Background {
@@ -1200,95 +1026,6 @@ pub fn remote_image(user: Id) -> Option<VideoImage> {
 pub fn stream_image(owner: Id, own: bool) -> Option<VideoImage> {
     let f = if own { crate::voice::call::own_stream_frame() } else { crate::voice::call::stream_frame(owner.0) };
     phoenix_voice_ui::video::stream_image(owner, own, f)
-}
-
-const SOLO_ART: &str = "https://discord.com/assets/664390de11a80444.svg";
-
-fn solo_button(id: &'static str, icon: &str, label: SharedString) -> gpui::Stateful<gpui::Div> {
-    div()
-        .id(id)
-        .flex_none()
-        .rounded(z(8.))
-        .border_1()
-        .border_color(t(idx::CONTROL_SECONDARY_BORDER_DEFAULT))
-        .bg(t(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT))
-        .hover(|s| s.bg(t(idx::CONTROL_SECONDARY_BACKGROUND_HOVER)))
-        .px(z(15.))
-        .py(z(7.))
-        .flex()
-        .items_center()
-        .gap(z(4.))
-        .cursor_pointer()
-        .text_color(t(idx::CONTROL_SECONDARY_TEXT_DEFAULT))
-        .text_size(z(16.))
-        .line_height(z(20.))
-        .font_weight(FontWeight::MEDIUM)
-        .child(named(icon, 20., t(idx::CONTROL_SECONDARY_TEXT_DEFAULT)))
-        .child(label)
-}
-
-thread_local! {
-    static SOLO_VEILS: std::cell::RefCell<std::collections::HashMap<u32, std::sync::Arc<gpui::RenderImage>>> = Default::default();
-}
-
-fn solo_veil(rgb: u32) -> std::sync::Arc<gpui::RenderImage> {
-    if let Some(v) = SOLO_VEILS.with(|m| m.borrow().get(&rgb).cloned()) {
-        return v;
-    }
-    let (w, h) = (320u32, 180u32);
-    let [r, g, b] = [(rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8];
-    let mut out = image::RgbaImage::new(w, h);
-    for (x, y, px) in out.enumerate_pixels_mut() {
-        let a = solo_veil_alpha((x as f32 + 0.5) / w as f32, (y as f32 + 0.5) / h as f32);
-        *px = image::Rgba([b, g, r, (a * 255.).round() as u8]);
-    }
-    let arc = std::sync::Arc::new(gpui::RenderImage::new(vec![image::Frame::new(out)]));
-    SOLO_VEILS.with(|m| m.borrow_mut().insert(rgb, arc.clone()));
-    arc
-}
-
-fn solo_tile(w: f32, h: f32, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    let lower = t(idx::BACKGROUND_BASE_LOWER);
-    div()
-        .relative()
-        .w(z(w))
-        .h(z(h))
-        .flex_none()
-        .rounded(z(8.))
-        .overflow_hidden()
-        .bg(lower)
-        .child(div().absolute().inset_0().rounded(z(8.)).bg(gpui::linear_gradient(
-            270.,
-            gpui::linear_color_stop(t(idx::BACKGROUND_TILE_GRADIENT_PINK_END), 0.),
-            gpui::linear_color_stop(t(idx::BACKGROUND_TILE_GRADIENT_PINK_START), 0.8),
-        )))
-        .child(
-            gpui::img(gpui::ImageSource::Render(solo_veil(crate::theme::resolve(tok(idx::BACKGROUND_BASE_LOWER)) >> 8)))
-                .absolute()
-                .inset_0()
-                .size_full()
-                .rounded(z(8.))
-                .object_fit(gpui::ObjectFit::Fill),
-        )
-        .child(
-            div()
-                .absolute()
-                .inset_0()
-                .p(z(16.))
-                .flex()
-                .flex_col()
-                .items_center()
-                .justify_center()
-                .child(gpui::img(SOLO_ART).w(z(400f32.min((w - 32.).max(0.)))).h(z(210f32.min((h - 32. - 40. - 24.).max(0.)))).mb(z(24.)))
-                .child(
-                    div()
-                        .flex()
-                        .gap(z(8.))
-                        .child(solo_button("call-solo-invite", "invite", crate::t!("call.invite_voice")).on_click(cx.listener(|a, _, _, cx| a.invite_to_voice(cx))))
-                        .child(solo_button("call-solo-activity", "apps", crate::t!("call.choose_activity")).on_click(cx.listener(|a, _, _, cx| a.stub(&crate::t!("call.choose_activity"), cx)))),
-                ),
-        )
-        .into_any_element()
 }
 
 pub fn stream_key_in(app: &PhoenixApp, owner: Id) -> Option<String> {
@@ -1368,6 +1105,22 @@ fn user_tile(app: &PhoenixApp, user: Id, me: bool, (w, h, rule_w): (f32, f32, f3
     }
 }
 
+fn header_icon(app: &PhoenixApp, ch: Id, stage: bool) -> &'static str {
+    phoenix_voice_ui::call_header::header_icon(app.nav.extras.get(&ch).is_some_and(|e| e.locked), stage)
+}
+
+fn header_viewers(app: &PhoenixApp, owner: Id) -> Option<AnyElement> {
+    phoenix_voice_ui::call_header::header_viewers(app, &stream_key(app, owner)?)
+}
+
+fn header_warning(app: &PhoenixApp, owner: Id) -> Option<AnyElement> {
+    phoenix_voice_ui::call_header::header_warning(owner, app.me.id)
+}
+
+fn solo_tile(w: f32, h: f32, cx: &mut Context<PhoenixApp>) -> AnyElement {
+    phoenix_voice_ui::call_header::solo_tile(w, h, |a, cx| a.stub(&crate::t!("call.choose_activity"), cx), cx)
+}
+
 #[cfg(test)]
 mod overlay_click_tests {
     use super::{participants_pill, tray_icon};
@@ -1435,28 +1188,5 @@ mod overlay_click_tests {
         assert_eq!((hits.tray.get(), hits.tile.get()), (1, 0));
         cx.simulate_click(point(px(380.), px(20.)), Modifiers::none());
         assert_eq!(hits.tile.get(), 1);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn stream_header_quality_follows_the_client() {
-        use super::premium_quality;
-        use crate::voice::call::StreamQuality;
-        assert!(!premium_quality(StreamQuality { height: Some(720), fps: 30 }));
-        assert!(premium_quality(StreamQuality { height: Some(1080), fps: 30 }));
-        assert!(premium_quality(StreamQuality { height: Some(720), fps: 60 }));
-        assert!(premium_quality(StreamQuality { height: None, fps: 15 }));
-    }
-
-    #[test]
-    fn lobby_subtitle_formats_participant_counts() {
-        assert!(!super::lobby_subtitle(&[]).is_empty());
-        assert!(super::lobby_subtitle(&["Alice".into()]).contains("Alice"));
-        let two = super::lobby_subtitle(&["Alice".into(), "Bob".into()]);
-        assert!(two.contains("Alice") && two.contains("Bob"));
-        let four = super::lobby_subtitle(&["Alice".into(), "Bob".into(), "Carl".into(), "Dan".into()]);
-        assert!(four.contains("Alice") && four.contains("Bob") && four.contains('2'));
     }
 }
