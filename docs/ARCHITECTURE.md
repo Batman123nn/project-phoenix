@@ -427,6 +427,7 @@ Depends on: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-modals-u
 ### `phoenix-moderation-ui`
 
 Moderation views: join flow models and screens (generic over `JoinHost`), member applications, NSFW gate and verification banners, and the whole mod view side panel (generic over `ModViewHost`). About 3,434 lines. Main modules: `view.rs`, `flow.rs`, `join.rs`, `mod_view.rs`, `gates.rs`, `application.rs`. Host traits: `JoinHost`, `ModViewHost`.
+Voice and call UI components: call view layout, call toasts, activities, Go Live and its source picker modal, voice effects and voice panel pieces. Main modules: `call.rs`, `layout.rs`, `call_toasts.rs`, `activity.rs`, `go_live.rs`, `go_live_modal.rs`, `effects.rs`, `panel.rs`, `panel_view.rs`, `call_room.rs`.
 
 Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-search-ui`, `phoenix-settings-ui`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. [README](../crates/phoenix-moderation-ui/README.md)
 
