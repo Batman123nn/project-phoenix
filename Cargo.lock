@@ -6713,8 +6713,11 @@ dependencies = [
  "gpui-pre",
  "phoenix-backend",
  "phoenix-base",
+ "phoenix-media",
  "phoenix-model",
  "phoenix-text",
+ "phoenix-theme",
+ "phoenix-ui-kit",
  "serde_json",
 ]
 
