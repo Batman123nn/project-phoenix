@@ -6,40 +6,14 @@ use crate::{
     theme::{c, generated::idx, tok, z},
     ui::controls::{self, BtnKind},
 };
+pub use phoenix_backend::types::account::{AccountInfo, set_from_user, info, set_activity_restricted, activity_restricted, set_dm_restricted, dm_restricted, set_connections, connections};
 
 type Cx<'a> = Context<'a, PhoenixApp>;
 
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct AccountInfo {
-    pub email: Option<String>,
-    pub phone: Option<String>,
-    pub mfa: bool,
-    pub sms: bool,
-    pub adult: Option<bool>,
-    pub verified: bool,
-}
-
-static INFO: RwLock<Option<AccountInfo>> = RwLock::new(None);
-const MFA_SMS: u64 = 1 << 4;
 static STANDING: RwLock<Option<u64>> = RwLock::new(None);
 
 pub fn standing() -> super::nested::Standing {
     super::nested::Standing::from_state(STANDING.read().unwrap_or(100))
-}
-
-pub fn set_from_user(u: &phoenix_api::models::User) {
-    *INFO.write() = Some(AccountInfo {
-        email: u.email.clone().filter(|e| !e.is_empty()),
-        phone: u.phone.clone().filter(|p| !p.is_empty()),
-        mfa: u.mfa_enabled.unwrap_or(false),
-        sms: u.flags.unwrap_or(0) & MFA_SMS != 0,
-        adult: u.nsfw_allowed,
-        verified: u.verified.unwrap_or(false),
-    });
-}
-
-pub fn info() -> AccountInfo {
-    INFO.read().clone().unwrap_or_default()
 }
 
 pub fn fetch_sessions(app: &PhoenixApp, cx: &mut Cx) {
@@ -234,26 +208,6 @@ pub(super) fn removal_rows(cx: &mut Cx) -> Vec<AnyElement> {
     ]
 }
 
-static ACTIVITY_RESTRICTED: RwLock<Vec<u64>> = RwLock::new(Vec::new());
-
-pub fn set_activity_restricted(ids: Vec<u64>) {
-    *ACTIVITY_RESTRICTED.write() = ids;
-}
-
-pub fn activity_restricted() -> Vec<u64> {
-    ACTIVITY_RESTRICTED.read().clone()
-}
-
-static DM_RESTRICTED: RwLock<Vec<u64>> = RwLock::new(Vec::new());
-
-pub fn set_dm_restricted(ids: Vec<u64>) {
-    *DM_RESTRICTED.write() = ids;
-}
-
-pub fn dm_restricted() -> Vec<u64> {
-    DM_RESTRICTED.read().clone()
-}
-
 pub(super) fn bold_desc(t: SharedString) -> AnyElement {
     let strong = gpui::HighlightStyle { font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() };
     let (plain, hl) = bracket_runs(&t, strong);
@@ -281,16 +235,6 @@ pub(super) fn bracket_runs(t: &str, style: gpui::HighlightStyle) -> (String, Vec
         }
     }
     (plain, hl)
-}
-
-static CONNECTIONS: RwLock<Option<usize>> = RwLock::new(None);
-
-pub fn set_connections(n: usize) {
-    *CONNECTIONS.write() = Some(n);
-}
-
-pub fn connections() -> Option<usize> {
-    *CONNECTIONS.read()
 }
 
 pub fn sessions() -> Option<usize> {

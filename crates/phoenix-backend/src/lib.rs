@@ -6,6 +6,7 @@ pub mod reminders;
 pub mod voice_flags;
 
 pub mod types {
+    pub mod account;
     pub mod actions;
     pub mod authorized_apps;
     pub mod auth;

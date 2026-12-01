@@ -1,7 +1,7 @@
 use gpui::SharedString;
 use parking_lot::RwLock;
-use serde_json::{Value, json};
 pub use phoenix_backend::types::sessions::{Session};
+pub use phoenix_backend::types::sessions::{current_hash, logout_request, parse, set_current_hash};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -21,7 +21,6 @@ impl Kind {
 }
 
 static LIST: RwLock<Option<Vec<Session>>> = RwLock::new(None);
-static CURRENT: RwLock<Option<String>> = RwLock::new(None);
 
 pub fn set(list: Vec<Session>) {
     *LIST.write() = Some(list);
@@ -31,42 +30,10 @@ pub fn list() -> Option<Vec<Session>> {
     LIST.read().clone()
 }
 
-pub fn set_current_hash(h: Option<String>) {
-    *CURRENT.write() = h.filter(|h| !h.is_empty());
-}
-
-pub fn current_hash() -> Option<String> {
-    CURRENT.read().clone()
-}
-
 pub fn forget(hashes: &[String]) {
     if let Some(l) = LIST.write().as_mut() {
         l.retain(|s| !hashes.contains(&s.id_hash));
     }
-}
-
-fn s(v: &Value, k: &str) -> Option<String> {
-    v.get(k).and_then(Value::as_str).map(str::to_owned)
-}
-
-pub fn parse(v: &Value) -> Vec<Session> {
-    v.get("user_sessions")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .map(|e| {
-            let info = e.get("client_info").cloned().unwrap_or(Value::Null);
-            Session {
-                id_hash: s(e, "id_hash").unwrap_or_default(),
-                os: s(&info, "os"),
-                platform: s(&info, "platform"),
-                location: s(&info, "location").or_else(|| s(&info, "ip")),
-                last_used: s(e, "approx_last_used_time")
-                    .and_then(|t| chrono::DateTime::parse_from_rfc3339(&t).ok())
-                    .map_or(0, |t| t.timestamp()),
-            }
-        })
-        .collect()
 }
 
 pub fn split(list: &[Session], current: Option<&str>) -> (Option<Session>, Vec<Session>) {
@@ -124,10 +91,6 @@ pub fn description(s: &Session, current: bool, now: i64) -> String {
     [s.location.clone(), last].into_iter().flatten().collect::<Vec<_>>().join(" \u{b7} ")
 }
 
-pub fn logout_request(hashes: &[String]) -> Option<(&'static str, &'static str, Value)> {
-    (!hashes.is_empty()).then(|| ("POST", "/auth/sessions/logout", json!({ "session_id_hashes": hashes })))
-}
-
 pub fn fetch(app: &crate::app::PhoenixApp, cx: &mut gpui::Context<crate::app::PhoenixApp>) {
     let fut = app.backend.auth_sessions();
     cx.spawn(async move |this, cx| {
@@ -156,6 +119,7 @@ pub fn logout(app: &crate::app::PhoenixApp, hashes: Vec<String>, cx: &mut gpui::
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::{Value, json};
 
     fn sample() -> Value {
         json!({ "user_sessions": [
