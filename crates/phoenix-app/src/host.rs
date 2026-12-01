@@ -44,11 +44,11 @@ impl AppHost for PhoenixApp {
     }
 
     fn selected_guild(&self) -> Option<Id> {
-        self.selected_guild
+        self.sel.guild
     }
 
     fn selected_channel(&self) -> Option<Id> {
-        self.selected_channel
+        self.sel.channel
     }
 
     fn chat(&self) -> &ui::chat::ChatState {
