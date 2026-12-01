@@ -6,6 +6,7 @@ pub mod blob_mask;
 pub mod code_copy;
 pub mod context_menu;
 pub mod controls;
+pub mod count_badge;
 pub mod deco;
 pub mod emoji_text;
 pub mod focus_ring;

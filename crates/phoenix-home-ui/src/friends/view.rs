@@ -6,7 +6,7 @@ use gpui_component::Sizable as _;
 use gpui_component::input::{Input, InputEvent, InputState};
 use phoenix_backend::types::home::{NavRequest, RelAction, Relationship, RelationshipKind};
 use phoenix_model::{Id, Presence};
-use phoenix_shell_ui::widgets::badge;
+use phoenix_ui_kit::count_badge::badge;
 use phoenix_theme::{Palette, c, generated::idx, m, tok, z};
 use phoenix_ui_kit::icon::{Icon, icon};
 use phoenix_ui_kit::tooltip::Tipped as _;

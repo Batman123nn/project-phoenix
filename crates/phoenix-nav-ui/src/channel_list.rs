@@ -1,8 +1,9 @@
 use gpui::{AnyElement, App, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*, px};
 use phoenix_backend::state::lists::SidebarRow;
 use phoenix_model::{ChannelKind, Id};
-use phoenix_theme::{Palette, c, generated::idx, space, tok, z};
+use phoenix_theme::{c, generated::idx, space, tok, z};
 use phoenix_ui_kit::icon::{Icon, icon};
+pub use phoenix_ui_kit::count_badge::badge;
 
 pub const ROW_RADIUS: f32 = 8.;
 
@@ -331,21 +332,4 @@ pub fn boost_goal(count: u32, enabled: bool, max: u32, on_open: BoostOpen, on_me
 
 pub fn dm_row_h() -> f32 {
     [38., 42., 48.][phoenix_theme::density() as usize]
-}
-
-pub fn badge(n: u32) -> gpui::Div {
-    let label: SharedString = if n > 99 { "99+".into() } else { n.to_string().into() };
-    div()
-        .h(z(16.))
-        .min_w(z(16.))
-        .px(z(4.))
-        .rounded(z(8.))
-        .bg(c(Palette::RED))
-        .text_color(gpui::white())
-        .text_size(z(12.))
-        .font_weight(FontWeight::BOLD)
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(label)
 }
