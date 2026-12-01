@@ -50,6 +50,7 @@ pub mod types {
     pub mod local_prefs;
     pub mod notify_prefs;
     pub mod pickers;
+    pub mod poll;
     pub mod presence;
     pub mod profile_activity;
     pub mod profile_editor;

@@ -4,7 +4,7 @@ The contract between the UI and Discord: the `Backend` trait and `AppEvent` enum
 
 ## Contents
 
-`backend.rs` (`Backend`, `AppEvent`, `EventSink`), `state/` (compose, side, lists, selection, voice slices), `reducers/` (channel order, pins, unread, parse), `types/` (settings, sessions, billing, profile editor, voice…), `perms.rs`, `reminders.rs`, `slash.rs`, `guard.rs`.
+`backend.rs` (`Backend`, `AppEvent`, `EventSink`), `state/` (compose, side, lists, selection, voice slices), `reducers/` (channel order, pins, unread, parse), `types/` (settings, sessions, billing, profile editor, voice, polls…), `perms.rs`, `reminders.rs`, `slash.rs`, `guard.rs`.
 
 ## Dependencies
 

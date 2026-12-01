@@ -24,6 +24,7 @@ pub mod menu_targets;
 pub mod message_menu;
 pub mod panels;
 pub mod plaintext;
+pub mod poll_view;
 pub mod reactions;
 pub mod reply;
 pub mod rich_input;

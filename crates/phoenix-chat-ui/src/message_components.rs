@@ -233,3 +233,80 @@ pub fn heading_px(level: u8) -> f32 {
         _ => 16.,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn text_display_headings_keep_their_size_and_emoji_follow_it() {
+        assert_eq!([1, 2, 3].map(super::heading_px), [24., 20., 16.]);
+        assert_eq!(super::heading_px(1) / 16. * 22., 33.);
+        assert_eq!(super::heading_px(2) / 16. * 22., 27.5);
+    }
+
+
+    #[test]
+    fn spoiler_veil_matches_the_client_blur() {
+        let a = super::blur_coverage(26.4, 52.85, 44.);
+        assert!((0.42..0.47).contains(&a), "{a}");
+        assert!(super::blur_coverage(500., 1000., 44.) > 0.99);
+        assert!((super::blur_coverage(0., 1000., 44.) - 0.5).abs() < 0.01);
+    }
+
+    #[test]
+    fn poll_answer_styles_follow_the_client() {
+        use phoenix_theme::generated::idx;
+        assert_eq!(super::answer_style(true, true, true), (Some(idx::STATUS_POSITIVE), idx::POLLS_VICTOR_FILL));
+        assert_eq!(super::answer_style(true, true, false), (Some(idx::STATUS_POSITIVE), idx::POLLS_VICTOR_FILL));
+        assert_eq!(super::answer_style(true, false, true), (None, idx::INTERACTIVE_BACKGROUND_ACTIVE));
+        assert_eq!(super::answer_style(false, true, true), (Some(idx::CONTROL_BRAND_FOREGROUND), idx::POLLS_VOTED_FILL));
+        assert_eq!(super::answer_style(false, true, false), (None, idx::INTERACTIVE_BACKGROUND_ACTIVE));
+    }
+
+    #[test]
+    fn button_actions() {
+        use phoenix_api::models::{Button, ButtonStyle};
+        let link = Button { style: ButtonStyle::Link, url: Some("https://example.com/a?b=1".into()), ..Default::default() };
+        assert_eq!(button_action(&link), ButtonAction::Open("https://example.com/a?b=1".into()));
+        let go = Button { style: ButtonStyle::Success, custom_id: Some("go".into()), ..Default::default() };
+        assert_eq!(button_action(&go), ButtonAction::Interact("go".into()));
+        assert_eq!(button_action(&Button { style: ButtonStyle::Premium, ..Default::default() }), ButtonAction::Store);
+        assert_eq!(button_action(&Button { style: ButtonStyle::Link, ..Default::default() }), ButtonAction::None);
+        assert_eq!(button_tokens(ButtonStyle::Premium), button_tokens(ButtonStyle::Primary));
+        assert_eq!(button_tokens(ButtonStyle::Link), button_tokens(ButtonStyle::Secondary));
+        assert_eq!(button_tokens(ButtonStyle::Danger)[0], idx::CONTROL_CRITICAL_PRIMARY_BACKGROUND_DEFAULT);
+    }
+
+    #[test]
+    fn media_items_become_attachments() {
+        use phoenix_api::models::UnfurledMedia;
+        let m = UnfurledMedia {
+            url: "https://cdn.example/a/b.png?ex=1".into(),
+            proxy_url: Some("https://media.example/a/b.png?ex=1".into()),
+            width: Some(800),
+            height: Some(400),
+            content_type: Some("image/png".into()),
+            ..Default::default()
+        };
+        let a = as_attachment(&m, None, 0, true);
+        assert_eq!((a.filename.as_ref(), a.url.as_ref(), a.width, a.spoiler), ("b.png", "https://media.example/a/b.png?ex=1", 800, true));
+        assert_eq!(a.kind, phoenix_model::AttachmentKind::Image);
+        let f = UnfurledMedia { url: "https://cdn.example/t.html".into(), width: Some(0), height: Some(0), content_type: Some("text/html".into()), ..Default::default() };
+        let a = as_attachment(&f, Some("t.html"), 40104, false);
+        assert_eq!((a.kind, a.url.as_ref(), a.size), (phoenix_model::AttachmentKind::File, "https://cdn.example/t.html", 40104));
+    }
+
+    #[test]
+    fn percents() {
+        assert_eq!(percent(1, 3), 33);
+        assert_eq!(percent(2, 3), 67);
+        assert_eq!(percent(0, 0), 0);
+    }
+
+    #[test]
+    fn hours_left() {
+        assert_eq!(time_left(7_200), "2h left");
+        assert_eq!(time_left(90_000), "1d left");
+    }
+}

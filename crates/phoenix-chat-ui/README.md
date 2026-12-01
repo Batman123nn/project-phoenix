@@ -25,6 +25,7 @@ Chat. Architecture overview: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md).
 ## Host traits
 
 - `system_view::SysHost: AppHost` renders system message lines (author chip, links, bot tag).
+- `poll_view::ComponentsHost: AppHost` renders message polls (answers, results, vote buttons) plus the checkbox, radio and voted check marks shared with select menus.
 - `message_menu::MenuHost: SysHost` builds the message context menu. The app supplies data it alone owns (emoji grid, app commands, interaction info, developer/media/link tail) and the action callbacks; the item order and visibility rules live in `message_menu.rs`.
 - `thread_panel::ThreadHost` drives the thread side panel: the forum post toolbar (reactions, follow, copy link, back to top), the thread intro and the panel frame (header, composer box). The app builds the message list, reaction pills and drop target and passes them in.
 - `bars::BarsHost` drives the new messages bar and the jump bar (time formatting, jump to unread, mark read, jump to message or present).

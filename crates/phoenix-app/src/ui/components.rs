@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use gpui::{
-    AnyElement, App, Entity, FontWeight, IntoElement, MouseButton, ParentElement, SharedString, StyledText, Window,
+    AnyElement, App, Entity, FontWeight, IntoElement, ParentElement, SharedString, StyledText, Window,
     div, img, prelude::*, px,
 };
 use gpui_component::input::{Input, InputState, Textarea, TextareaState};
@@ -9,13 +9,15 @@ use gpui_component::input::{Input, InputState, Textarea, TextareaState};
 use phoenix_api::models as api;
 pub use phoenix_chat_ui::message_components::*;
 pub use phoenix_ui_kit::message_controls::*;
+use phoenix_backend::types::poll::apply_own_vote;
+pub use phoenix_chat_ui::poll_view::{ComponentsHost, render_poll};
 
 use crate::{
     app::PhoenixApp,
     commands::{
         ParityRequest,
         state::{ModalSpec, ModalView},
-        store::{self, Comp, Emoji, PollView},
+        store::{self, Comp, PollView},
     },
     markdown::MentionResolver,
     model::{Id, Message},
@@ -157,10 +159,6 @@ fn text_el(ctx: Option<(&Entity<PhoenixApp>, Id)>, bi: usize, t: richtext::RichT
         None if !t.emoji.is_empty() => crate::ui::emoji_text::rich_static(&t, 16. * k, 22. * k),
         _ => div().child(StyledText::new(t.text).with_runs(t.runs)).into_any_element(),
     }
-}
-
-fn emoji_el(e: &Emoji, size: f32) -> AnyElement {
-    crate::media::emoji::emoji_element(&e.token(), size)
 }
 
 #[derive(Clone)]
@@ -601,211 +599,6 @@ fn file(f: &api::FileComponent, msg: Id, ix: usize, cx: &App) -> AnyElement {
     div().max_w_full().child(card).into_any_element()
 }
 
-pub fn render_poll(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message) -> Option<AnyElement> {
-    let poll = store::get(msg.id)?.poll.clone()?;
-    let now = chrono::Utc::now().timestamp();
-    let expired = poll.ended(now);
-    let voted = poll.voted();
-    let show_votes = app.parity.poll_show_results.contains(&msg.id);
-    let results = voted || expired || show_votes;
-    let total = poll.total();
-    let choice = app.parity.poll_choice.get(&msg.id).cloned().unwrap_or_default();
-    let (ch, id) = (msg.channel, msg.id);
-    let top = poll.answers.iter().map(|a| a.count).max().unwrap_or(0);
-
-    let mut answers = div().mt(px(8.)).mb(px(16.)).flex().flex_col().gap(px(8.));
-    for a in &poll.answers {
-        let pct = percent(a.count, total);
-        let ticked = choice.contains(&a.id);
-        let leader = a.count >= top && a.count != 0;
-        let self_vote = voted && a.me;
-        let (style_border, fill) = answer_style(expired, leader, self_vote);
-        let e = entity.clone();
-        let aid = a.id;
-        let multi = poll.multi;
-        let gid: SharedString = format!("poll-answer-{}-{}", id.0, a.id).into();
-        let outline = if !results && ticked { Some(idx::CONTROL_BRAND_FOREGROUND) } else { style_border };
-        let mut inner = div()
-            .relative()
-            .min_h(px(50.))
-            .px(px(16.))
-            .py(px(8.))
-            .flex()
-            .items_center()
-            .gap(px(8.))
-            .rounded(px(crate::theme::generated::global::RADIUS_SM))
-            .overflow_hidden()
-            .bg(c(tok(idx::BACKGROUND_MOD_MUTED)))
-            .text_color(c(tok(idx::TEXT_DEFAULT)));
-        if results {
-            let r = px(crate::theme::generated::global::RADIUS_SM);
-            inner = inner.child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .h_full()
-                    .w(gpui::relative(pct as f32 / 100.))
-                    .rounded_l(r)
-                    .when(pct >= 99, |d| d.rounded_r(r))
-                    .bg(c(tok(fill))),
-            );
-        }
-        inner = inner
-            .when_some(a.emoji.as_ref(), |d, em| d.child(div().mr(px(2.)).flex_none().child(emoji_el(em, 24.))))
-            .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_w_0()
-                    .text_size(px(14.))
-                    .line_height(px(18.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(crate::ui::emoji_text::inline_markdown(app, &a.text, c(tok(idx::TEXT_DEFAULT)), FontWeight::SEMIBOLD, 14., false)),
-            )
-            .when(results, |d| {
-                d.child(
-                    div()
-                        .relative()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.))
-                        .whitespace_nowrap()
-                        .child(
-                            div()
-                                .text_size(px(12.))
-                                .line_height(px(16.))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(c(tok(idx::TEXT_STRONG)))
-                                .child(votes_text(a.count)),
-                        )
-                        .child(div().text_size(px(16.)).line_height(px(20.)).font_weight(FontWeight::SEMIBOLD).child(format!("{pct}%"))),
-                )
-            })
-            .when(results && self_vote, |d| d.child(voted_check(24., leader && expired, expired)))
-            .when(!results, |d| d.child(if poll.multi { checkbox(ticked) } else { radio(ticked) }));
-        let mut row = div().id(gpui::ElementId::Name(gid.clone())).group(gid.clone()).relative().child(inner).child(
-            div()
-                .absolute()
-                .top(px(-1.))
-                .left(px(-1.))
-                .right(px(-1.))
-                .bottom(px(-1.))
-                .rounded(px(crate::theme::generated::global::RADIUS_SM + 1.))
-                .border_1()
-                .border_color(outline.map(|o| c(tok(o))).unwrap_or_else(gpui::transparent_black))
-                .when(!results && !ticked, |d| d.group_hover(gid.clone(), |s| s.border_color(c(tok(idx::BORDER_STRONG))))),
-        );
-        if !results {
-            row = row.cursor_pointer().on_click(move |_, _, cx: &mut App| {
-                e.update(cx, |a, cx| a.tick_poll_answer(id, aid, multi, cx));
-            });
-        }
-        answers = answers.child(row);
-    }
-
-    let muted = c(tok(idx::TEXT_MUTED));
-    let label = if expired { crate::t!("poll.closed").to_string() } else { poll.expiry.map(|e| time_left(e - now)).unwrap_or_default() };
-    let details = div()
-        .mr_auto()
-        .flex()
-        .whitespace_nowrap()
-        .text_size(px(14.))
-        .line_height(px(18.))
-        .child(div().font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_STRONG))).child(votes_text(total)))
-        .when(!label.is_empty(), |d| d.child(div().mx(px(8.)).text_color(muted).child("\u{2219}")).child(div().text_color(muted).child(label)));
-    let tertiary = (!expired && !voted && !show_votes).then(|| {
-        let e = entity.clone();
-        div()
-            .id(("poll-show-results", id.0))
-            .cursor_pointer()
-            .text_size(px(14.))
-            .line_height(px(18.))
-            .font_weight(FontWeight::MEDIUM)
-            .text_color(c(tok(idx::TEXT_STRONG)))
-            .hover(|s| s.underline())
-            .child(crate::t!("poll.show_results"))
-            .on_click(move |_, _, cx: &mut App| e.update(cx, |a, cx| a.poll_show_results(ch, id, true, cx)))
-    });
-    use crate::ui::controls::{BtnKind, button_sm};
-    let e = entity.clone();
-    let primary: Option<AnyElement> = if expired {
-        None
-    } else if voted {
-        Some(
-            button_sm(("poll-remove", id.0), crate::t!("poll.remove_vote"), BtnKind::Secondary)
-                .on_click(move |_, _, cx: &mut App| e.update(cx, |a, cx| a.vote_poll(ch, id, Vec::new(), cx)))
-                .into_any_element(),
-        )
-    } else if show_votes {
-        Some(
-            button_sm(("poll-back", id.0), crate::t!("poll.back_to_vote"), BtnKind::Secondary)
-                .on_click(move |_, _, cx: &mut App| e.update(cx, |a, cx| a.poll_show_results(ch, id, false, cx)))
-                .into_any_element(),
-        )
-    } else {
-        let can_vote = !choice.is_empty();
-        Some(
-            button_sm(("poll-vote", id.0), crate::t!("poll.vote"), BtnKind::Primary)
-                .when(!can_vote, |b| b.opacity(0.5).cursor_not_allowed())
-                .when(can_vote, |b| {
-                    b.on_click(move |_, _, cx: &mut App| {
-                        e.update(cx, |a, cx| {
-                            let mut picks: Vec<u32> = a.parity.poll_choice.get(&id).into_iter().flatten().copied().collect();
-                            picks.sort_unstable();
-                            a.vote_poll(ch, id, picks, cx)
-                        })
-                    })
-                })
-                .into_any_element(),
-        )
-    };
-
-    let prompt = (!expired).then(|| if poll.multi { crate::t!("poll.multi") } else { crate::t!("poll.single") });
-    Some(
-        div()
-            .my(px(4.))
-            .w_full()
-            .max_w(px(472.))
-            .min_w(px(302.))
-            .p(px(16.))
-            .rounded(px(crate::theme::generated::global::RADIUS_SM))
-            .bg(c(tok(idx::BACKGROUND_SURFACE_HIGH)))
-            .border_1()
-            .border_color(c(tok(idx::BORDER_SUBTLE)))
-            .flex()
-            .flex_col()
-            .child(
-                div()
-                    .pr(px(32.))
-                    .flex()
-                    .flex_col()
-                    .child(
-                        div()
-                            .text_size(px(16.))
-                            .line_height(px(20.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(c(tok(idx::TEXT_STRONG)))
-                            .child(crate::ui::emoji_text::inline_markdown(app, &poll.question, c(tok(idx::TEXT_STRONG)), FontWeight::MEDIUM, 16., false)),
-                    )
-                    .when_some(prompt, |d, p| d.child(div().mt(px(4.)).text_size(px(14.)).line_height(px(18.)).text_color(muted).child(p))),
-            )
-            .child(answers)
-            .child(
-                div()
-                    .min_h(px(crate::theme::generated::global::CUSTOM_BUTTON_BUTTON_MD_HEIGHT))
-                    .flex()
-                    .flex_wrap()
-                    .items_center()
-                    .gap(px(16.))
-                    .child(details)
-                    .children(tertiary)
-                    .children(primary),
-            )
-            .into_any_element(),
-    )
-}
-
 impl PhoenixApp {
     fn send_component(&mut self, k: &Ctx, custom_id: String, kind: u8, values: Option<Vec<String>>, cx: &mut gpui::Context<Self>) {
         self.parity.pending.insert((k.message, custom_id.clone()));
@@ -861,6 +654,24 @@ impl PhoenixApp {
         self.refresh_message(k.channel, k.message);
         cx.notify();
     }
+}
+
+impl ComponentsHost for PhoenixApp {
+    fn poll_of(msg: Id) -> Option<PollView> {
+        store::get(msg)?.poll.clone()
+    }
+
+    fn poll_results_shown(&self, msg: Id) -> bool {
+        self.parity.poll_show_results.contains(&msg)
+    }
+
+    fn poll_choice(&self, msg: Id) -> HashSet<u32> {
+        self.parity.poll_choice.get(&msg).cloned().unwrap_or_default()
+    }
+
+    fn poll_markdown(&self, src: &str, base: gpui::Hsla, weight: FontWeight, font_px: f32, custom: bool) -> AnyElement {
+        crate::ui::emoji_text::inline_markdown(self, src, base, weight, font_px, custom)
+    }
 
     fn poll_show_results(&mut self, channel: Id, msg: Id, on: bool, cx: &mut gpui::Context<Self>) {
         if on {
@@ -887,7 +698,7 @@ impl PhoenixApp {
         cx.notify();
     }
 
-    pub fn vote_poll(&mut self, channel: Id, msg: Id, answers: Vec<u32>, cx: &mut gpui::Context<Self>) {
+    fn vote_poll(&mut self, channel: Id, msg: Id, answers: Vec<u32>, cx: &mut gpui::Context<Self>) {
         let before = store::get(msg).and_then(|p| p.poll.clone());
         store::update_poll(msg, |p| apply_own_vote(p, &answers));
         self.parity.poll_choice.remove(&msg);
@@ -902,16 +713,6 @@ impl PhoenixApp {
             }
         });
         cx.notify();
-    }
-}
-
-pub fn apply_own_vote(p: &mut PollView, answers: &[u32]) {
-    let old: Vec<u32> = p.answers.iter().filter(|a| a.me).map(|a| a.id).collect();
-    for id in old {
-        p.apply_vote(id, false, true);
-    }
-    for id in answers {
-        p.apply_vote(*id, true, true);
     }
 }
 
@@ -1108,49 +909,6 @@ fn modal_el(app: &PhoenixApp, cx: &mut gpui::Context<PhoenixApp>) -> Option<AnyE
     Some(crate::ui::modal::frame("interaction-modal", close, card))
 }
 
-fn toast(app: &PhoenixApp) -> Option<AnyElement> {
-    use crate::theme::{generated::idx, tok, z};
-    use gpui::{Animation, AnimationExt as _};
-    let t = app.parity.toast.clone()?;
-    let card = div()
-        .max_w(z(280.))
-        .p(z(12.))
-        .rounded(z(12.))
-        .border_1()
-        .border_color(c(tok(idx::BORDER_NORMAL)))
-        .bg(c(tok(idx::BACKGROUND_SURFACE_HIGHEST)))
-        .shadow(crate::ui::inbox::shadow_high())
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(z(8.))
-                .text_size(z(16.))
-                .line_height(z(20.))
-                .text_color(c(tok(idx::TEXT_STRONG)))
-                .child(div().line_clamp(2).child(t.clone())),
-        );
-    Some(
-        gpui::deferred(
-            div()
-                .absolute()
-                .top(z(8.))
-                .left_0()
-                .w_full()
-                .px(z(8.))
-                .flex()
-                .justify_center()
-                .child(card)
-                .with_animation(gpui::ElementId::Name(format!("toast-{t}").into()), Animation::new(std::time::Duration::from_millis(300)), |d, p| {
-                    d.opacity(p).mt(z(-40. * (1. - p)))
-                }),
-        )
-        .with_priority(30)
-        .into_any_element(),
-    )
-}
-
 pub fn overlays(app: &mut PhoenixApp, window: &mut Window, cx: &mut gpui::Context<PhoenixApp>) -> Vec<AnyElement> {
     if let Some(spec) = app.parity.pending_modal.take() {
         app.parity.modal = Some(build_modal(spec, window, cx));
@@ -1161,96 +919,6 @@ pub fn overlays(app: &mut PhoenixApp, window: &mut Window, cx: &mut gpui::Contex
     out.extend(crate::ui::inbox::popouts(app, cx));
     out.extend(crate::ui::inbox::dialogs(app, cx));
     out.extend(modal_el(app, cx));
-    out.extend(toast(app));
+    out.extend(app.parity.toast.clone().map(phoenix_ui_kit::toast::toast));
     out
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn text_display_headings_keep_their_size_and_emoji_follow_it() {
-        assert_eq!([1, 2, 3].map(super::heading_px), [24., 20., 16.]);
-        assert_eq!(super::heading_px(1) / 16. * 22., 33.);
-        assert_eq!(super::heading_px(2) / 16. * 22., 27.5);
-    }
-
-
-    #[test]
-    fn spoiler_veil_matches_the_client_blur() {
-        let a = super::blur_coverage(26.4, 52.85, 44.);
-        assert!((0.42..0.47).contains(&a), "{a}");
-        assert!(super::blur_coverage(500., 1000., 44.) > 0.99);
-        assert!((super::blur_coverage(0., 1000., 44.) - 0.5).abs() < 0.01);
-    }
-
-    #[test]
-    fn poll_answer_styles_follow_the_client() {
-        use crate::theme::generated::idx;
-        assert_eq!(super::answer_style(true, true, true), (Some(idx::STATUS_POSITIVE), idx::POLLS_VICTOR_FILL));
-        assert_eq!(super::answer_style(true, true, false), (Some(idx::STATUS_POSITIVE), idx::POLLS_VICTOR_FILL));
-        assert_eq!(super::answer_style(true, false, true), (None, idx::INTERACTIVE_BACKGROUND_ACTIVE));
-        assert_eq!(super::answer_style(false, true, true), (Some(idx::CONTROL_BRAND_FOREGROUND), idx::POLLS_VOTED_FILL));
-        assert_eq!(super::answer_style(false, true, false), (None, idx::INTERACTIVE_BACKGROUND_ACTIVE));
-    }
-
-    #[test]
-    fn button_actions() {
-        use phoenix_api::models::{Button, ButtonStyle};
-        let link = Button { style: ButtonStyle::Link, url: Some("https://example.com/a?b=1".into()), ..Default::default() };
-        assert_eq!(button_action(&link), ButtonAction::Open("https://example.com/a?b=1".into()));
-        let go = Button { style: ButtonStyle::Success, custom_id: Some("go".into()), ..Default::default() };
-        assert_eq!(button_action(&go), ButtonAction::Interact("go".into()));
-        assert_eq!(button_action(&Button { style: ButtonStyle::Premium, ..Default::default() }), ButtonAction::Store);
-        assert_eq!(button_action(&Button { style: ButtonStyle::Link, ..Default::default() }), ButtonAction::None);
-        assert_eq!(button_tokens(ButtonStyle::Premium), button_tokens(ButtonStyle::Primary));
-        assert_eq!(button_tokens(ButtonStyle::Link), button_tokens(ButtonStyle::Secondary));
-        assert_eq!(button_tokens(ButtonStyle::Danger)[0], idx::CONTROL_CRITICAL_PRIMARY_BACKGROUND_DEFAULT);
-    }
-
-    #[test]
-    fn media_items_become_attachments() {
-        use phoenix_api::models::UnfurledMedia;
-        let m = UnfurledMedia {
-            url: "https://cdn.example/a/b.png?ex=1".into(),
-            proxy_url: Some("https://media.example/a/b.png?ex=1".into()),
-            width: Some(800),
-            height: Some(400),
-            content_type: Some("image/png".into()),
-            ..Default::default()
-        };
-        let a = as_attachment(&m, None, 0, true);
-        assert_eq!((a.filename.as_ref(), a.url.as_ref(), a.width, a.spoiler), ("b.png", "https://media.example/a/b.png?ex=1", 800, true));
-        assert_eq!(a.kind, crate::model::AttachmentKind::Image);
-        let f = UnfurledMedia { url: "https://cdn.example/t.html".into(), width: Some(0), height: Some(0), content_type: Some("text/html".into()), ..Default::default() };
-        let a = as_attachment(&f, Some("t.html"), 40104, false);
-        assert_eq!((a.kind, a.url.as_ref(), a.size), (crate::model::AttachmentKind::File, "https://cdn.example/t.html", 40104));
-    }
-
-    use super::*;
-    use crate::commands::store::PollAnswer;
-
-    #[test]
-    fn percents() {
-        assert_eq!(percent(1, 3), 33);
-        assert_eq!(percent(2, 3), 67);
-        assert_eq!(percent(0, 0), 0);
-    }
-
-    #[test]
-    fn own_vote_replaces_previous() {
-        let a = |id, count, me| PollAnswer { id, text: String::new(), emoji: None, count, me };
-        let mut p = PollView { question: "q".into(), answers: vec![a(1, 2, true), a(2, 0, false)], multi: false, expiry: None, finalized: false };
-        apply_own_vote(&mut p, &[2]);
-        assert_eq!((p.answers[0].count, p.answers[0].me), (1, false));
-        assert_eq!((p.answers[1].count, p.answers[1].me), (1, true));
-        apply_own_vote(&mut p, &[]);
-        assert_eq!(p.total(), 1);
-        assert!(!p.voted());
-    }
-
-    #[test]
-    fn hours_left() {
-        assert_eq!(time_left(7_200), "2h left");
-        assert_eq!(time_left(90_000), "1d left");
-    }
 }
