@@ -6582,6 +6582,7 @@ dependencies = [
 name = "phoenix-chat-ui"
 version = "0.1.0-beta.3"
 dependencies = [
+ "base64 0.23.1",
  "futures",
  "gpui-pre",
  "image",
@@ -6592,6 +6593,7 @@ dependencies = [
  "phoenix-text",
  "phoenix-theme",
  "phoenix-ui-kit",
+ "phoenix-voice",
  "url",
 ]
 
