@@ -109,18 +109,18 @@ pub fn request_body(tag: &str, note: Option<&str>) -> Value {
 
 pub fn error_text(code: Option<u32>, tag: &str) -> SharedString {
     match code {
-        Some(RELATIONSHIP_INCOMING_DISABLED) => crate::t!("friends.err_incoming_disabled", tag = tag),
-        Some(TOO_MANY_FRIENDS) => crate::t!("friends.err_too_many_friends"),
-        Some(RELATIONSHIP_ALREADY_FRIENDS) => crate::t!("friends.err_already_friends"),
-        Some(USER_QUARANTINED | USER_FRIEND_REQUEST_LIMITED_ACCESS) => crate::t!("friends.err_limited"),
-        Some(TOO_MANY_BLOCKED_USERS) => crate::t!("friends.err_too_many_blocked"),
-        Some(TOO_MANY_PENDING_OUTGOING) => crate::t!("friends.err_too_many_pending"),
-        _ => crate::t!("friends.request_failed"),
+        Some(RELATIONSHIP_INCOMING_DISABLED) => phoenix_i18n::t!("friends.err_incoming_disabled", tag = tag),
+        Some(TOO_MANY_FRIENDS) => phoenix_i18n::t!("friends.err_too_many_friends"),
+        Some(RELATIONSHIP_ALREADY_FRIENDS) => phoenix_i18n::t!("friends.err_already_friends"),
+        Some(USER_QUARANTINED | USER_FRIEND_REQUEST_LIMITED_ACCESS) => phoenix_i18n::t!("friends.err_limited"),
+        Some(TOO_MANY_BLOCKED_USERS) => phoenix_i18n::t!("friends.err_too_many_blocked"),
+        Some(TOO_MANY_PENDING_OUTGOING) => phoenix_i18n::t!("friends.err_too_many_pending"),
+        _ => phoenix_i18n::t!("friends.request_failed"),
     }
 }
 
 pub fn inline_error(f: &Failure, tag: &str) -> SharedString {
-    if f.note_rejected { crate::t!("friends.err_note") } else { error_text(f.code, tag) }
+    if f.note_rejected { phoenix_i18n::t!("friends.err_note") } else { error_text(f.code, tag) }
 }
 
 pub fn dialog(f: &Failure, tag: &str) -> Option<Dialog> {
@@ -146,7 +146,7 @@ impl FormState {
     }
 
     pub fn on_success(&mut self, tag: &str) {
-        *self = Self { success: Some(crate::t!("friends.request_sent", name = tag)), ..Self::default() };
+        *self = Self { success: Some(phoenix_i18n::t!("friends.request_sent", name = tag)), ..Self::default() };
     }
 
     pub fn on_error(&mut self, text: SharedString) {

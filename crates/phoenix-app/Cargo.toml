@@ -30,6 +30,7 @@ phoenix-backend = { path = "../phoenix-backend" }
 phoenix-chat-ui = { path = "../phoenix-chat-ui" }
 phoenix-base = { path = "../phoenix-base" }
 phoenix-host = { path = "../phoenix-host" }
+phoenix-home-ui = { path = "../phoenix-home-ui" }
 phoenix-i18n = { path = "../phoenix-i18n" }
 phoenix-media = { path = "../phoenix-media" }
 phoenix-model = { path = "../phoenix-model" }

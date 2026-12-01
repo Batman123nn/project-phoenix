@@ -251,3 +251,7 @@ The first batch after step 3 also rebuilt the three new crates and the test bina
 Deviation from the plan: `fonts` stays in phoenix-app until step 4 because it still names `model::User`; `theme::sync`, `presence_color` and `FONT_UI`/`FONT_MONO` stay in a thin `theme.rs` in phoenix-app over `pub use phoenix_theme::*`.
 
 So far: clippy about -20 % (median 1 min 26 to 1 min 07), test build about -6 %, as estimated for leaf extraction. Step 4b moves markdown, richtext, search_highlight, emoji parsing and fonts into phoenix-text; the name-text helpers that need `ui::emoji_text` stay in a thin `fonts.rs` in phoenix-app.
+
+## Feature UI crates (01/12)
+
+`phoenix-home-ui` holds the home area (friends, DM home, shop, quests, nitro, discovery), extracted one file at a time; phoenix-app keeps `pub use` re-exports so call sites do not change. First file: `add_friend` (request body, error mapping, form reducer).
