@@ -4,17 +4,10 @@ pub use phoenix_backend::types::billing::{Source, ReceiptIcon, Payment, Refund, 
 pub use phoenix_backend::types::billing::{FIRST_PAGE, s, parse_sources, source_country, mark_default, parse_history, history_path};
 pub use phoenix_backend::types::billing::{money, int, source_label, parse_receipt};
 pub use phoenix_backend::types::billing::{group};
+pub use phoenix_backend::types::billing::{parse_refund};
 
 pub const POLICY_GIFT: u64 = 2;
 pub const POLICY_IN_GAME: u64 = 5;
-
-fn parse_refund(v: &Value) -> Option<Refund> {
-    let r = v.get("refund").filter(|r| r.is_object())?;
-    let window = r.get("window").filter(|w| w.is_object()).map(|w| {
-        (w.get("days").and_then(Value::as_u64).unwrap_or(0), w.get("days_since_purchase").and_then(Value::as_u64).unwrap_or(0))
-    });
-    Some(Refund { policy: r.get("policy").and_then(Value::as_u64).unwrap_or(0), eligible: r.get("eligible").and_then(Value::as_bool) == Some(true), window })
-}
 
 pub const NEXT_PAGE: u32 = 10;
 pub const PER_PAGE: usize = 10;

@@ -187,3 +187,11 @@ pub fn group(n: u64) -> String {
     }
     out
 }
+
+pub fn parse_refund(v: &Value) -> Option<Refund> {
+    let r = v.get("refund").filter(|r| r.is_object())?;
+    let window = r.get("window").filter(|w| w.is_object()).map(|w| {
+        (w.get("days").and_then(Value::as_u64).unwrap_or(0), w.get("days_since_purchase").and_then(Value::as_u64).unwrap_or(0))
+    });
+    Some(Refund { policy: r.get("policy").and_then(Value::as_u64).unwrap_or(0), eligible: r.get("eligible").and_then(Value::as_bool) == Some(true), window })
+}
