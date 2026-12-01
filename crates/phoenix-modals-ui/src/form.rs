@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use gpui::{AnyElement, Context, Entity, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use gpui::{AnyElement, Context, Entity, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*};
 use gpui_component::input::{InputState, TextareaState};
 
 use phoenix_host::AppHost;
@@ -11,12 +11,13 @@ use phoenix_ui_kit::controls::{BtnKind, button, checkbox_option, radio_option};
 
 use crate::{
     card::{area_box, card, close_action, input_box},
-    fields::field_label,
+    fields::{clamp_insert, field_label, truncate_utf16},
 };
 
 pub trait FormHost: AppHost {
     fn with_form(f: &mut dyn FnMut(&mut Form<Self>));
     fn take_form() -> Option<Form<Self>>;
+    fn open_form(form: Form<Self>, window: Option<&mut Window>);
 }
 
 pub type Submit<H> = Rc<dyn Fn(&mut H, Vec<String>, Option<usize>, &mut Context<H>)>;
@@ -80,6 +81,69 @@ pub struct Form<H> {
     pub on_submit: Submit<H>,
     pub preview: Option<(gpui::ImageSource, u32, u32)>,
     pub width: f32,
+}
+
+impl<H: 'static> Form<H> {
+    pub fn confirm(title: SharedString, body: SharedString, submit: SharedString, danger: bool, on_submit: Submit<H>) -> Self {
+        Self { title, subtitle: Some(body), fields: Vec::new(), choices: Vec::new(), choice: None, check: None, submit, danger, on_submit, preview: None, width: 440. }
+    }
+
+    pub fn alert(title: SharedString, body: SharedString) -> Self {
+        Self::confirm(title, body, t!("common.okay"), false, Rc::new(|_, _, _, _| {}))
+    }
+
+    pub fn edit_upload(fields: Vec<Field>, spoiler: bool, preview: Option<(gpui::ImageSource, u32, u32)>, on_submit: Submit<H>) -> Self {
+        Self { title: t!("upload.modify"), subtitle: None, fields, choices: Vec::new(), choice: None, check: Some((t!("upload.mark_spoiler"), spoiler)), submit: t!("upload.save"), danger: false, on_submit, preview, width: 480. }
+    }
+}
+
+pub fn description_field(initial: impl Into<String>) -> Field {
+    Field::new(t!("upload.description"), t!("upload.description_ph"), initial).rows(3).max_len(1024)
+}
+
+pub fn prepare<H: 'static>(f: &mut Form<H>, window: &mut Window, cx: &mut Context<H>) {
+    for fl in f.fields.iter_mut().filter(|fl| fl.rows > 1 && fl.area.is_none()) {
+        let (ph, rows) = (fl.placeholder.clone(), fl.rows);
+        let val = match fl.max_len {
+            Some(max) => truncate_utf16(&fl.initial, max).to_owned(),
+            None => fl.initial.clone(),
+        };
+        let area = cx.new(|cx| TextareaState::new(window, cx).auto_grow(rows, rows).placeholder(ph).default_value(val.clone()));
+        if let Some(max) = fl.max_len {
+            let last = Rc::new(std::cell::RefCell::new(val));
+            fl.limit = Some(cx.subscribe_in(&area, window, move |_, st, ev: &gpui_component::input::InputEvent, window, cx| {
+                if !matches!(ev, gpui_component::input::InputEvent::Change) {
+                    return;
+                }
+                let now = st.read(cx).value().to_string();
+                let clamped = clamp_insert(&last.borrow(), &now, max);
+                match clamped {
+                    Some((text, cursor)) => {
+                        st.update(cx, |s, cx| {
+                            s.set_value(text.clone(), window, cx);
+                            s.set_selected_range(cursor..cursor, cx);
+                        });
+                        *last.borrow_mut() = text;
+                    }
+                    None => *last.borrow_mut() = now,
+                }
+            }));
+        }
+        fl.area = Some(area);
+    }
+    for (n, fl) in f.fields.iter_mut().enumerate() {
+        if fl.rows == 1 && fl.input.is_none() {
+            let i = cx.new(|cx| InputState::new(window, cx).placeholder(fl.placeholder.clone()));
+            if !fl.initial.is_empty() {
+                let v = fl.initial.clone();
+                i.update(cx, |s, cx| s.set_value(v, window, cx));
+            }
+            if n == 0 && !fl.disabled {
+                i.update(cx, |s, cx| s.focus(window, cx));
+            }
+            fl.input = Some(i);
+        }
+    }
 }
 
 fn disabled_input_box(i: &Entity<InputState>) -> gpui::Div {

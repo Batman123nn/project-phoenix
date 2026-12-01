@@ -28,7 +28,6 @@ pub mod member;
 pub mod nickname;
 pub mod poll_create;
 pub use phoenix_modals_ui::fields::{clamp_insert, field_label};
-use phoenix_modals_ui::fields::truncate_utf16;
 pub use phoenix_modals_ui::privacy;
 pub mod reactions;
 pub mod report;
@@ -55,10 +54,8 @@ pub mod voice_pick;
 pub mod voice_status;
 pub use phoenix_modals_ui::webhooks;
 
-use std::rc::Rc;
-
 use gpui::{AnyElement, Context, IntoElement, SharedString, Window, prelude::*};
-use gpui_component::input::{InputState, TextareaState};
+use gpui_component::input::InputState;
 
 pub use phoenix_modals_ui::card::{area_box, card, card_bare, card_max, card_rich, card_with, close_action, input_box, strong_ranges};
 
@@ -91,10 +88,21 @@ impl phoenix_modals_ui::form::FormHost for PhoenixApp {
             }
         })
     }
+
+    fn open_form(form: Form, window: Option<&mut Window>) {
+        crate::actions::open_modal(Modal::Form(form), window);
+    }
+}
+
+impl phoenix_modals_ui::view::ViewHost for PhoenixApp {
+    fn open_view(view: Box<dyn phoenix_modals_ui::view::ModalView<Self>>, window: Option<&mut Window>) {
+        crate::actions::open_modal(Modal::View(view), window);
+    }
 }
 
 pub enum Modal {
     Form(Form),
+    View(Box<dyn phoenix_modals_ui::view::ModalView<PhoenixApp>>),
     Forward(forward::Forward),
     Reactions(reactions::Reactions),
     Report(report::Report),
@@ -149,6 +157,11 @@ pub enum Modal {
 
 fn visit_state(f: &mut dyn FnMut(&mut dyn std::any::Any) -> bool) {
     with_modal(|m| match m {
+        Some(Modal::View(v)) => {
+            if let Some(s) = v.state() {
+                f(s);
+            }
+        }
         Some(Modal::Privacy(p)) => {
             f(p);
         }
@@ -228,38 +241,10 @@ pub fn prepare(window: &mut Window, cx: &mut Context<PhoenixApp>) {
             voice_status::prepare(s, window, cx);
         }
     });
-    with_modal(|m| {
-        if let Some(Modal::Form(f)) = m {
-            for fl in f.fields.iter_mut().filter(|fl| fl.rows > 1 && fl.area.is_none()) {
-                let (ph, rows) = (fl.placeholder.clone(), fl.rows);
-                let val = match fl.max_len {
-                    Some(max) => truncate_utf16(&fl.initial, max).to_owned(),
-                    None => fl.initial.clone(),
-                };
-                let area = cx.new(|cx| TextareaState::new(window, cx).auto_grow(rows, rows).placeholder(ph).default_value(val.clone()));
-                if let Some(max) = fl.max_len {
-                    let last = Rc::new(std::cell::RefCell::new(val));
-                    fl.limit = Some(cx.subscribe_in(&area, window, move |_, st, ev: &gpui_component::input::InputEvent, window, cx| {
-                        if !matches!(ev, gpui_component::input::InputEvent::Change) {
-                            return;
-                        }
-                        let now = st.read(cx).value().to_string();
-                        let clamped = clamp_insert(&last.borrow(), &now, max);
-                        match clamped {
-                            Some((text, cursor)) => {
-                                st.update(cx, |s, cx| {
-                                    s.set_value(text.clone(), window, cx);
-                                    s.set_selected_range(cursor..cursor, cx);
-                                });
-                                *last.borrow_mut() = text;
-                            }
-                            None => *last.borrow_mut() = now,
-                        }
-                    }));
-                }
-                fl.area = Some(area);
-            }
-        }
+    with_modal(|m| match m {
+        Some(Modal::Form(f)) => phoenix_modals_ui::form::prepare(f, window, cx),
+        Some(Modal::View(v)) => v.prepare(window, cx),
+        _ => {}
     });
     with_modal(|m| {
         if let Some(Modal::ServerSettings(s)) = m {
@@ -284,13 +269,6 @@ pub fn prepare(window: &mut Window, cx: &mut Context<PhoenixApp>) {
         i
     };
     with_modal(|m| match m {
-        Some(Modal::Form(f)) => {
-            for (n, fl) in f.fields.iter_mut().enumerate() {
-                if fl.rows == 1 && fl.input.is_none() {
-                    fl.input = Some(mk(fl.placeholder.clone(), &fl.initial, n == 0 && !fl.disabled));
-                }
-            }
-        }
         Some(Modal::Forward(f)) => {
             if f.search.is_none() {
                 let ph = if f.favorites { crate::t!("fav.add_search") } else { crate::t!("fwd.search") };
@@ -323,6 +301,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
     with_modal(|m| {
         Some(match m.as_ref()? {
             Modal::Form(f) => phoenix_modals_ui::form::render(f, cx),
+            Modal::View(v) => v.render(app, cx),
             Modal::Forward(f) => forward::render(app, f, cx),
             Modal::Reactions(r) => reactions::render(app, r, cx),
             Modal::Report(r) => report::render(app, r, cx),

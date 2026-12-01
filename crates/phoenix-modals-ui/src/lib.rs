@@ -41,6 +41,7 @@ pub mod settings_form;
 pub mod settings_layout;
 pub mod slot;
 pub mod update;
+pub mod view;
 pub mod stream_feedback;
 pub mod voice_pick;
 pub mod voice_status;
