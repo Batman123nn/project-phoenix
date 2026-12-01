@@ -4,6 +4,7 @@ pub mod app_launcher_view;
 pub mod discovery;
 pub mod discovery_view;
 pub mod friends;
+pub mod host;
 pub mod nitro;
 pub mod requests;
 pub mod state;

@@ -6648,6 +6648,8 @@ dependencies = [
  "gpui-pre",
  "image",
  "phoenix-backend",
+ "phoenix-base",
+ "phoenix-host",
  "phoenix-i18n",
  "phoenix-model",
  "phoenix-text",
