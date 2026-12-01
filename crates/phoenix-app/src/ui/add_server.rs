@@ -809,7 +809,7 @@ mod tests {
 
     #[test]
     fn create_guild_is_a_normal_action_outside_the_write_guard() {
-        let src = include_str!("../discord_backend/nav.rs");
+        let src = include_str!("../../../phoenix-discord/src/nav.rs");
         let arm = &src[src.find("NavRequest::CreateGuild {").unwrap()..src.find("NavRequest::FetchOnboarding").unwrap()];
         assert!(!arm.contains("guarded_write"));
         assert!(arm.contains("plain_create_guild_body"));
