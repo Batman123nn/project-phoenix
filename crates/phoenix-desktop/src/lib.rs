@@ -13,6 +13,7 @@ pub mod sound_assets;
 pub mod shortcuts;
 pub mod sounds;
 pub mod splash;
+pub mod streamer;
 #[cfg(target_os = "linux")]
 pub mod tray;
 pub mod tts;
