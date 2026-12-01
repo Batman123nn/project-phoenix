@@ -1,6 +1,6 @@
 use gpui::{AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, relative};
 
-use super::sessions::{self, Session};
+use phoenix_settings_ui::widgets::{cat_header, links, subtitle, text};
 use crate::{
     app::PhoenixApp,
     theme::{c, generated::idx, tok, z},
@@ -103,60 +103,13 @@ impl Standing {
     }
 }
 
-fn text(size: f32, line: f32, weight: FontWeight, color: usize, t: impl Into<SharedString>) -> Div {
-    div().text_size(z(size)).line_height(z(line)).font_weight(weight).text_color(c(tok(color))).child(t.into())
-}
 
-fn cat_header(title: SharedString, subtitle: Option<AnyElement>, trailing: Option<AnyElement>) -> Div {
-    div()
-        .pb(z(24.))
-        .flex()
-        .items_center()
-        .gap(z(24.))
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .flex()
-                .flex_col()
-                .gap(z(4.))
-                .child(text(24., 32., FontWeight::MEDIUM, idx::TEXT_STRONG, title))
-                .children(subtitle),
-        )
-        .children(trailing.map(|t| div().flex_none().flex().gap(z(16.)).child(t)))
-}
 
-fn subtitle(t: SharedString) -> AnyElement {
-    text(14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE, t).into_any_element()
-}
 
 fn divider() -> Div {
     div().my(z(50.)).h(z(1.)).bg(c(tok(idx::BORDER_SUBTLE)))
 }
 
-fn links(t: SharedString, color: usize, size: f32, line: f32) -> AnyElement {
-    let link = gpui::HighlightStyle { color: Some(c(tok(idx::TEXT_LINK))), ..Default::default() };
-    let mut plain = String::new();
-    let mut hl = Vec::new();
-    let mut start = None;
-    for ch in t.chars() {
-        match ch {
-            '[' => start = Some(plain.len()),
-            ']' => {
-                if let Some(s) = start.take() {
-                    hl.push((s..plain.len(), link));
-                }
-            }
-            _ => plain.push(ch),
-        }
-    }
-    div()
-        .text_size(z(size))
-        .line_height(z(line))
-        .text_color(c(tok(color)))
-        .child(gpui::StyledText::new(plain).with_highlights(hl))
-        .into_any_element()
-}
 
 fn critical_secondary(id: &'static str, label: SharedString) -> gpui::Stateful<Div> {
     controls::button(id, label, BtnKind::Secondary)
@@ -191,129 +144,17 @@ pub fn render(app: &PhoenixApp, n: Nested, cx: &mut Cx) -> Div {
     }
 }
 
-fn session_row(icon: &'static str, muted: bool, label: SharedString, sub: Option<SharedString>, desc: AnyElement, trailing: Option<AnyElement>) -> Div {
-    div()
-        .flex()
-        .items_center()
-        .gap(z(16.))
-        .child(
-            div()
-                .flex_none()
-                .w(z(48.))
-                .h(z(48.))
-                .rounded(z(8.))
-                .bg(c(tok(idx::BACKGROUND_MOD_MUTED)))
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(gpui::svg().path(crate::icons::path(icon)).size(z(24.)).flex_none().text_color(c(tok(if muted { idx::ICON_MUTED } else { idx::TEXT_DEFAULT })))),
-        )
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .flex()
-                .flex_col()
-                .gap(z(4.))
-                .child(
-                    div()
-                        .flex()
-                        .gap(z(10.))
-                        .child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, label))
-                        .children(sub.map(|s| {
-                            div()
-                                .flex()
-                                .gap(z(10.))
-                                .child(text(16., 20., FontWeight::MEDIUM, idx::TEXT_SUBTLE, "\u{2022}"))
-                                .child(text(16., 20., FontWeight::MEDIUM, idx::TEXT_SUBTLE, s))
-                        })),
-                )
-                .child(desc),
-        )
-        .children(trailing)
-}
 
-fn session(s: &Session, current: bool, now: i64, cx: &mut Cx) -> Div {
-    let (os, kind) = sessions::os_label(s.os.as_deref());
-    let desc = text(14., 18., FontWeight::NORMAL, idx::TEXT_MUTED, sessions::description(s, current, now)).into_any_element();
-    let hash = s.id_hash.clone();
-    let logout = (!current).then(|| {
-        div()
-            .id(gpui::ElementId::Name(format!("session-logout-{hash}").into()))
-            .group("session-logout")
-            .ml_auto()
-            .flex_none()
-            .h(z(26.))
-            .cursor_pointer()
-            .on_click(cx.listener(move |a, _, _, cx| sessions::logout(a, vec![hash.clone()], cx)))
-            .child(
-                gpui::svg()
-                    .path(crate::icons::path("close-small"))
-                    .size(z(24.))
-                    .text_color(c(tok(idx::INTERACTIVE_ICON_DEFAULT)))
-                    .group_hover("session-logout", |st| st.text_color(c(tok(idx::INTERACTIVE_ICON_HOVER)))),
-            )
-            .into_any_element()
-    });
-    session_row(kind.icon(), false, os, s.platform.clone().filter(|p| !p.is_empty()).map(Into::into), desc, logout)
-}
 
-fn group(title: SharedString, rows: Vec<AnyElement>) -> Div {
-    div()
-        .py(z(18.))
-        .flex()
-        .flex_col()
-        .gap(z(30.))
-        .child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_MUTED, title))
-        .child(div().flex().flex_col().gap(z(30.)).children(rows))
-}
+
 
 fn devices(cx: &mut Cx) -> Div {
-    let now = chrono::Utc::now().timestamp();
-    let list = sessions::list().unwrap_or_default();
-    let (cur, others) = sessions::split(&list, sessions::current_hash().as_deref());
-    let mfa = super::account::info().mfa;
-    let mut body = div().flex().flex_col().gap(z(10.));
-    if let Some(s) = cur.as_ref() {
-        body = body.child(group(crate::t!("settings.devices.current"), vec![session(s, true, now, cx).into_any_element()]));
-    }
-    if !others.is_empty() || !mfa {
-        let mut rows: Vec<AnyElement> = others.iter().map(|s| session(s, false, now, cx).into_any_element()).collect();
-        if !mfa {
-            let hint = links(crate::t!("settings.devices.old_hint_d"), idx::TEXT_MUTED, 14., 18.);
-            rows.push(
-                session_row("settings/laptop-phone", true, crate::t!("settings.devices.old_hint"), None, hint, None)
-                    .id("session-old-hint")
-                    .cursor_pointer()
-                    .on_click(cx.listener(|a, _, _, cx| close(a, cx)))
-                    .into_any_element(),
-            );
-        }
-        body = body.child(group(crate::t!("settings.devices.others"), rows));
-    }
-    if !others.is_empty() {
-        let hashes: Vec<String> = others.iter().map(|s| s.id_hash.clone()).collect();
-        body = body.child(
-            div()
-                .py(z(10.))
-                .flex()
-                .flex_col()
-                .child(text(16., 20., FontWeight::MEDIUM, idx::TEXT_STRONG, crate::t!("settings.devices.logout_all")))
-                .child(div().mt(z(4.)).child(subtitle(crate::t!("settings.devices.logout_all_d"))))
-                .child(
-                    div().mt(z(8.)).flex().child(
-                        controls::button_sm("session-logout-all", crate::t!("settings.devices.logout_all_btn"), BtnKind::Critical)
-                            .on_click(cx.listener(move |a, _, _, cx| sessions::logout(a, hashes.clone(), cx))),
-                    ),
-                ),
-        );
-    }
-    div()
-        .flex()
-        .flex_col()
-        .child(cat_header(crate::t!("settings.devices.title"), Some(subtitle(crate::t!("settings.devices.subtitle"))), None))
-        .child(div().h(z(1.)))
-        .child(body)
+    let list = super::sessions::list().unwrap_or_default();
+    let (current, others) = super::sessions::split(&list, super::sessions::current_hash().as_deref());
+    let page = phoenix_settings_ui::devices::Devices::new(current, others, super::account::info().mfa, chrono::Utc::now().timestamp());
+    let logout = cx.listener(|a, hashes: &Vec<String>, _, cx| super::sessions::logout(a, hashes.clone(), cx));
+    let old_hint = cx.listener(|a, _: &(), _, cx| close(a, cx));
+    div().flex().flex_col().child(page.on_logout(move |h, w, cx| logout(h, w, cx)).on_old_hint(move |w, cx| old_hint(&(), w, cx)))
 }
 
 fn standing(app: &PhoenixApp) -> Div {

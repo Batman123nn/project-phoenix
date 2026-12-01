@@ -6703,6 +6703,8 @@ dependencies = [
  "phoenix-backend",
  "phoenix-host",
  "phoenix-i18n",
+ "phoenix-theme",
+ "phoenix-ui-kit",
  "serde_json",
 ]
 
