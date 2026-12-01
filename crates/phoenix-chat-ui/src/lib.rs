@@ -52,6 +52,7 @@ pub mod reaction_emoji;
 pub mod reactions;
 pub mod reply;
 pub mod rich_emoji;
+pub mod rich_text_view;
 pub mod rich_body;
 pub mod rich_input;
 pub mod rows;
