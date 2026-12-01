@@ -4,6 +4,7 @@ use gpui::{Context, SharedString};
 
 use crate::{app::PhoenixApp, backend::ReadyData};
 pub use phoenix_backend::types::auth::{MfaMethod, MfaOptions, MfaSlide, RemoteAuthUpdate};
+pub use phoenix_backend::session::{scanned_avatar};
 
 pub const BACKUP_WAIT: u8 = 10;
 
@@ -88,16 +89,6 @@ pub const QR_BACKOFF_MAX_MS: u64 = 30_000;
 
 pub fn next_backoff(prev: u64) -> u64 {
     if prev == 0 { QR_BACKOFF_MIN_MS } else { (prev * 2).min(QR_BACKOFF_MAX_MS) }
-}
-
-pub fn scanned_avatar(user_id: &str, avatar: Option<&str>) -> String {
-    match avatar.filter(|a| !a.is_empty() && *a != "0") {
-        Some(hash) => format!("https://cdn.discordapp.com/avatars/{user_id}/{hash}.png?size=128"),
-        None => {
-            let ix = user_id.parse::<u64>().map_or(0, |id| (id >> 22) % 6);
-            format!("https://cdn.discordapp.com/embed/avatars/{ix}.png")
-        }
-    }
 }
 
 pub fn qr_matrix(url: &str) -> Option<(Vec<bool>, usize)> {

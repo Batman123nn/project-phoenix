@@ -7,28 +7,13 @@ pub mod store;
 
 pub use state::{ParityEvent, ParityUi, from_gateway, on_event};
 
-use std::sync::OnceLock;
-
 use gpui::Context;
-use parking_lot::Mutex;
 
 use crate::app::PhoenixApp as App;
 pub use phoenix_backend::types::events::{GuildEvent};
 pub use phoenix_backend::reducers::parse::{parse_event, parse_onboarding, shows_new_badge};
 pub use phoenix_backend::types::commands::{FolderSync, ForumPost, ForumSettings, ForumTag, InventoryEntry, ModAction, OnboardingOption, OnboardingPrompt, ParityReply, ParityRequest, PollAnswerDraft, PostFile, Resync, SlashCommand};
-
-fn session_slot() -> &'static Mutex<String> {
-    static S: OnceLock<Mutex<String>> = OnceLock::new();
-    S.get_or_init(|| Mutex::new(String::new()))
-}
-
-pub fn set_session_id(id: &str) {
-    *session_slot().lock() = id.to_owned();
-}
-
-pub fn session_id() -> String {
-    session_slot().lock().clone()
-}
+pub use phoenix_backend::session::{set_session_id, session_id};
 
 pub fn on_resync(app: &mut App, r: Resync, cx: &mut Context<App>) {
     let (guild, channel) = (app.selected_guild, app.selected_channel);
