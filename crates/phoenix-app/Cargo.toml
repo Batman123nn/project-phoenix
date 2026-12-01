@@ -32,8 +32,10 @@ phoenix-base = { path = "../phoenix-base" }
 phoenix-host = { path = "../phoenix-host" }
 phoenix-home-ui = { path = "../phoenix-home-ui" }
 phoenix-i18n = { path = "../phoenix-i18n" }
+phoenix-inbox-ui = { path = "../phoenix-inbox-ui" }
 phoenix-media = { path = "../phoenix-media" }
 phoenix-model = { path = "../phoenix-model" }
+phoenix-nav-ui = { path = "../phoenix-nav-ui" }
 phoenix-modals-ui = { path = "../phoenix-modals-ui" }
 phoenix-profile-ui = { path = "../phoenix-profile-ui" }
 phoenix-text = { path = "../phoenix-text" }

@@ -1,7 +1,8 @@
 use std::cell::Cell;
 use std::collections::HashSet;
 
-use crate::{model::Id, ui::home::data::GuildFolder};
+use phoenix_backend::types::home::GuildFolder;
+use phoenix_model::Id;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RailNode {

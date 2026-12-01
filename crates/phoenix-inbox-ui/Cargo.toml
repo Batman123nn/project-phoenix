@@ -1,0 +1,13 @@
+[package]
+name = "phoenix-inbox-ui"
+version.workspace = true
+edition.workspace = true
+description = "Discord Phoenix - inbox: unreads, mentions, for you"
+
+[lib]
+name = "phoenix_inbox_ui"
+path = "src/lib.rs"
+
+[dependencies]
+phoenix-backend = { path = "../phoenix-backend" }
+phoenix-model = { path = "../phoenix-model" }

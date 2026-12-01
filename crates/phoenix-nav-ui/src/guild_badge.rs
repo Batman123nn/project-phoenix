@@ -2,7 +2,7 @@ use std::{cell::RefCell, collections::HashMap, sync::Arc};
 
 use gpui::{AnyElement, IntoElement, ParentElement, Styled, div};
 
-use crate::theme::{c, generated::idx, tok, z};
+use phoenix_theme::{c, generated::idx, tok, z};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind {
@@ -107,13 +107,13 @@ thread_local! {
 }
 
 pub fn element(kind: Kind, premium: bool, size: f32) -> Option<AnyElement> {
-    let dark = !crate::theme::is_light();
+    let dark = !phoenix_theme::is_light();
     let look = look(kind, premium, dark, size)?;
     let image = CACHE.with(|m| {
         m.borrow_mut()
             .entry((kind, premium, dark))
             .or_insert_with(|| {
-                let svg = crate::icons::lookup(&crate::icons::path(look.glyph)).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
+                let svg = phoenix_theme::icons::lookup(&phoenix_theme::icons::path(look.glyph)).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
                 Arc::new(gpui::Image::from_bytes(gpui::ImageFormat::Svg, badge_svg(&look, &paths_of(&svg), view_box_width(&svg), size).into_bytes()))
             })
             .clone()

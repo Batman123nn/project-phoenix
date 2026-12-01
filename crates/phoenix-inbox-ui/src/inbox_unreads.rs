@@ -1,4 +1,4 @@
-use crate::model::{Id, Message};
+use phoenix_model::{Id, Message};
 pub use phoenix_backend::types::inbox::{Kind, Entry};
 
 const DISCORD_EPOCH_MS: u64 = 1_420_070_400_000;

@@ -2,7 +2,7 @@ use std::cell::Cell;
 
 use serde_json::{Map, Value, json};
 
-use crate::model::{ChannelKind, Id};
+use phoenix_model::{ChannelKind, Id};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Class {
