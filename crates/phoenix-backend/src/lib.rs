@@ -1,4 +1,5 @@
 pub mod backend;
+pub mod hooks;
 pub mod perms;
 pub mod reducers;
 pub mod reminders;

@@ -390,33 +390,11 @@ pub(super) fn on_gateway(s: &Session, ev: &GatewayEvent) {
     {
         crate::guild_live::on_event(name, data);
     }
+    let me = s.adapter.lock().me;
+    phoenix_backend::hooks::on_gateway(&s.notify.lock(), &s.cache, me, ev);
     match ev {
-        GatewayEvent::MessageCreate(m) => {
-            let me = s.adapter.lock().me;
-            crate::notifications::on_message(&s.notify.lock(), &s.cache, me, m);
-            crate::sounds::on_message(&s.notify.lock(), &s.cache, me, m);
-        }
         GatewayEvent::Unknown { name, data } if name == "USER_GUILD_SETTINGS_UPDATE" => s.notify.lock().update(data),
-        GatewayEvent::Unknown { name, data } if name == "GUILD_SCHEDULED_EVENT_UPDATE" => {
-            let me = s.adapter.lock().me;
-            crate::notifications::on_scheduled_event_update(&s.cache, me, data);
-        }
-        GatewayEvent::Unknown { name, data } if name == "STAGE_INSTANCE_UPDATE" => {
-            let me = s.adapter.lock().me;
-            crate::notifications::on_stage_instance_update(&s.notify.lock(), &s.cache, me, data);
-        }
-        GatewayEvent::Unknown { name, data } if name == "STAGE_INSTANCE_DELETE" => {
-            crate::notifications::on_stage_instance_delete(data);
-        }
-        GatewayEvent::Unknown { name, data } if name == "ACTIVITY_START" => crate::notifications::on_activity_start(&s.cache, data),
-        GatewayEvent::Unknown { name, data } if name == "SAVED_MESSAGE_CREATE" => crate::notifications::reminders::on_saved_message_create(data),
-        GatewayEvent::Unknown { name, data } if name == "SAVED_MESSAGE_DELETE" => crate::notifications::reminders::on_saved_message_delete(data),
-        GatewayEvent::ThreadCreate(ch) => {
-            let me = s.adapter.lock().me;
-            crate::notifications::on_thread_create(&s.notify.lock(), &s.cache, me, ch);
-        }
         GatewayEvent::Ready(_) => {
-            crate::notifications::on_ready(&s.cache);
             for g in s.cache.guilds() {
                 crate::guild_live::load(g.id.0, &g.stage_instances, &g.guild_scheduled_events, &g.activity_instances);
             }
@@ -427,10 +405,6 @@ pub(super) fn on_gateway(s: &Session, ev: &GatewayEvent) {
             }
         }
         GatewayEvent::GuildDelete(g) => crate::guild_live::forget(g.id.0),
-        GatewayEvent::UserUpdate(u) => crate::notifications::on_user_update(&s.cache, u),
-        GatewayEvent::RelationshipAdd(r) => crate::notifications::on_relationship_add(r),
-        GatewayEvent::RelationshipRemove(r) => crate::notifications::on_relationship_remove(r),
-        GatewayEvent::MessageAck(a) => crate::notifications::on_ack(a.channel_id.0),
         GatewayEvent::GuildCreate(g) | GatewayEvent::GuildUpdate(g) => {
             if matches!(ev, GatewayEvent::GuildCreate(_)) {
                 crate::guild_live::load(g.id.0, &g.stage_instances, &g.guild_scheduled_events, &g.activity_instances);

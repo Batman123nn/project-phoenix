@@ -579,6 +579,7 @@ pub fn clear(tag: u64) {
 #[cfg(target_os = "linux")]
 pub fn spawn(cx: &mut gpui::App) {
     use futures::StreamExt;
+    phoenix_backend::hooks::install(Box::new(Hooks));
     if std::env::var_os("PHOENIX_NO_NOTIFY").is_some() {
         return;
     }
@@ -595,7 +596,9 @@ pub fn spawn(cx: &mut gpui::App) {
 }
 
 #[cfg(not(target_os = "linux"))]
-pub fn spawn(_: &mut gpui::App) {}
+pub fn spawn(_: &mut gpui::App) {
+    phoenix_backend::hooks::install(Box::new(Hooks));
+}
 
 #[cfg(target_os = "linux")]
 fn on_click(c: dbus::Click, cx: &mut gpui::App) {
@@ -662,6 +665,33 @@ pub fn apply_server_collapse(local: &mut std::collections::HashSet<u64>, synced:
     }
     *synced = server.clone();
     !(added.is_empty() && removed.is_empty())
+}
+
+struct Hooks;
+
+impl phoenix_backend::hooks::GatewayHooks for Hooks {
+    fn on_gateway(&self, notify: &NotifyPrefs, cache: &Cache, me: api::Snowflake, ev: &phoenix_api::GatewayEvent) {
+        use phoenix_api::GatewayEvent;
+        match ev {
+            GatewayEvent::MessageCreate(m) => {
+                on_message(notify, cache, me, m);
+                crate::sounds::on_message(notify, cache, me, m);
+            }
+            GatewayEvent::Unknown { name, data } if name == "GUILD_SCHEDULED_EVENT_UPDATE" => on_scheduled_event_update(cache, me, data),
+            GatewayEvent::Unknown { name, data } if name == "STAGE_INSTANCE_UPDATE" => on_stage_instance_update(notify, cache, me, data),
+            GatewayEvent::Unknown { name, data } if name == "STAGE_INSTANCE_DELETE" => on_stage_instance_delete(data),
+            GatewayEvent::Unknown { name, data } if name == "ACTIVITY_START" => on_activity_start(cache, data),
+            GatewayEvent::Unknown { name, data } if name == "SAVED_MESSAGE_CREATE" => reminders::on_saved_message_create(data),
+            GatewayEvent::Unknown { name, data } if name == "SAVED_MESSAGE_DELETE" => reminders::on_saved_message_delete(data),
+            GatewayEvent::ThreadCreate(ch) => on_thread_create(notify, cache, me, ch),
+            GatewayEvent::Ready(_) => on_ready(cache),
+            GatewayEvent::UserUpdate(u) => on_user_update(cache, u),
+            GatewayEvent::RelationshipAdd(r) => on_relationship_add(r),
+            GatewayEvent::RelationshipRemove(r) => on_relationship_remove(r),
+            GatewayEvent::MessageAck(a) => on_ack(a.channel_id.0),
+            _ => {}
+        }
+    }
 }
 
 #[cfg(test)]
