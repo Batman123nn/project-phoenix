@@ -6552,6 +6552,7 @@ dependencies = [
  "phoenix-theme",
  "phoenix-voice",
  "serde_json",
+ "tokio",
 ]
 
 [[package]]
