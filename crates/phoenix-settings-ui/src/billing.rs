@@ -1,4 +1,6 @@
 use parking_lot::RwLock;
+use phoenix_backend::backend::Backend as _;
+use phoenix_host::AppHost;
 use serde_json::Value;
 pub use phoenix_backend::types::billing::{Source, ReceiptIcon, Payment, Refund, History, Billing};
 pub use phoenix_backend::types::billing::{FIRST_PAGE, s, parse_sources, source_country, mark_default, parse_history, history_path};
@@ -22,11 +24,11 @@ pub fn set(b: Billing) {
     *DATA.write() = Some(b);
 }
 
-pub fn fetch(app: &crate::app::PhoenixApp, cx: &mut gpui::Context<crate::app::PhoenixApp>) {
+pub fn fetch<H: AppHost>(app: &H, cx: &mut gpui::Context<H>) {
     if DATA.read().is_some() {
         return;
     }
-    let fut = app.backend.billing();
+    let fut = app.backend().billing();
     cx.spawn(async move |this, cx| {
         if let Ok(Some(b)) = fut.await {
             set(b);
@@ -70,7 +72,7 @@ pub fn toggle(id: &str) {
     *o = if o.as_deref() == Some(id) { None } else { Some(id.to_owned()) };
 }
 
-pub fn go_to(i: usize, app: &crate::app::PhoenixApp, cx: &mut gpui::Context<crate::app::PhoenixApp>) {
+pub fn go_to<H: AppHost>(i: usize, app: &H, cx: &mut gpui::Context<H>) {
     use std::sync::atomic::Ordering;
     PAGE.store(i, Ordering::Relaxed);
     let Some(b) = get() else { return };
@@ -79,7 +81,7 @@ pub fn go_to(i: usize, app: &crate::app::PhoenixApp, cx: &mut gpui::Context<crat
     }
     let Some(cursor) = b.cursor.clone() else { return };
     LOADING.store(true, Ordering::Relaxed);
-    let fut = app.backend.billing_history(Some(cursor), NEXT_PAGE);
+    let fut = app.backend().billing_history(Some(cursor), NEXT_PAGE);
     cx.spawn(async move |this, cx| {
         let res = fut.await;
         LOADING.store(false, Ordering::Relaxed);

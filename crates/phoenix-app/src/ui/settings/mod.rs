@@ -5,7 +5,7 @@ pub mod art;
 pub mod authorized_apps;
 pub mod connections;
 mod rewards;
-pub mod billing;
+pub use phoenix_settings_ui::billing;
 mod boost;
 mod gift;
 mod games;
