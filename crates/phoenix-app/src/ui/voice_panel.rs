@@ -1,6 +1,5 @@
 use crate::ui::tooltip::Tipped as _;
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
 use std::rc::Rc;
 
 use gpui::{
@@ -15,7 +14,7 @@ use crate::theme::{Palette, c, generated::idx, tok, z};
 fn t(i: usize) -> Hsla {
     c(tok(i))
 }
-use crate::model::{Id, VoiceFlags};
+use crate::model::Id;
 use crate::icons::lottie_icons::Lottie;
 use crate::ui::context_menu::{self, MenuItem};
 use crate::ui::icon;
@@ -38,20 +37,9 @@ thread_local! {
     static AUDIO_FULL: Cell<bool> = const { Cell::new(false) };
     static AUDIO_GROUP: Cell<[Option<gpui::Bounds<Pixels>>; 2]> = const { Cell::new([None; 2]) };
     static CAMERA_MENU: RefCell<Option<(Point<Pixels>, Vec<String>)>> = const { RefCell::new(None) };
-    static FLAGS: RefCell<HashMap<Id, VoiceFlags>> = RefCell::new(HashMap::new());
 }
 
-pub fn set_flags(user: Id, flags: VoiceFlags) {
-    FLAGS.with(|f| f.borrow_mut().insert(user, flags));
-}
-
-pub fn flags(user: Id) -> VoiceFlags {
-    FLAGS.with(|f| f.borrow().get(&user).copied().unwrap_or_default())
-}
-
-pub fn channel_has_video(users: &[Id]) -> bool {
-    users.iter().any(|u| flags(*u).video)
-}
+pub use phoenix_backend::voice_flags::{channel_has_video, flags, set_flags};
 
 type AudioMenu = (Audio, Point<Pixels>, Vec<String>);
 
