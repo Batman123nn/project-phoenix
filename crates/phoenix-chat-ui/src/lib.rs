@@ -6,6 +6,7 @@ pub mod burst;
 pub mod composer;
 pub mod composer_bars;
 pub mod composer_input;
+pub mod confirm;
 pub mod embed_rules;
 pub mod files;
 pub mod forward;
