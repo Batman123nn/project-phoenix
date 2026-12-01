@@ -565,7 +565,7 @@ async fn pump(inner: Arc<Inner>, s: Arc<Session>, mut rx: UnboundedReceiver<Gate
             }
             continue;
         }
-        if let Some(e) = state::from_gateway(&ev) {
+        if let Some(e) = phoenix_backend::gateway_parity::from_gateway(&ev) {
             inner.emit(AppEvent::Parity(e));
         }
         nav::on_gateway(&s.cache, &ev).into_iter().for_each(|e| inner.emit(e));

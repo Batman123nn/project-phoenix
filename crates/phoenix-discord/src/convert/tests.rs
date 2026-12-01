@@ -27,7 +27,7 @@ fn ready_builds_guilds_and_dms() {
     assert_eq!(d.dm_channels[0].id, Id(900000000000000001));
     assert!(d.dm_channels.iter().all(|c| c.guild.is_none() && !c.voice_users.is_empty()));
     let me = &d.users.iter().find(|u| u.id == d.me.id).unwrap().avatar;
-    assert!(matches!(me, model::ImageRef::Url(u) if u.contains("size=128")));
+    assert!(matches!(me, phoenix_model::ImageRef::Url(u) if u.contains("size=128")));
 }
 
 #[test]
@@ -51,7 +51,7 @@ fn member_list_update_maps() {
     cache.apply(&e);
     let out = a.map(&cache, &e);
     let ms = out.iter().find_map(|x| match x { AppEvent::GuildMembers { members, .. } => Some(members), _ => None }).unwrap();
-    assert_eq!(ms[0].presence, model::Presence::Idle);
+    assert_eq!(ms[0].presence, phoenix_model::Presence::Idle);
     assert!(ms.len() == 1 || (ms.len() == 2 && ms[1].user == Id(r.user.id.0)));
 }
 
@@ -175,7 +175,7 @@ fn attachment_spoilers_from_flag_or_prefix() {
     assert_eq!(s, [true, true, false]);
 }
 
-fn members_of(out: &[AppEvent]) -> Option<&Vec<model::Member>> {
+fn members_of(out: &[AppEvent]) -> Option<&Vec<phoenix_model::Member>> {
     out.iter().rev().find_map(|x| match x {
         AppEvent::GuildMembers { members, .. } => Some(members),
         _ => None,
@@ -282,7 +282,7 @@ fn empty_categories_follow_the_client_rule() {
     cache.apply(&parse_dispatch("CHANNEL_CREATE", &raw));
     let chs = guild_channels(&cache, g, &Prefs::from_ready(&r).ctx());
     let last = chs.last().expect("channels listed");
-    assert!(last.id == Id(700000000000000079) && last.kind == model::ChannelKind::Category);
+    assert!(last.id == Id(700000000000000079) && last.kind == phoenix_model::ChannelKind::Category);
     assert!(show_category(true, false, false));
     assert!(show_category(false, true, true));
     assert!(!show_category(false, true, false));

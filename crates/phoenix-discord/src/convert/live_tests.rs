@@ -201,7 +201,7 @@ fn presence_with_profile_updates_the_user() {
     let out = feed(&cache, &mut a, &parse_dispatch("PRESENCE_UPDATE", raw));
     let u = out.iter().find_map(|x| match x { AppEvent::Users(u) => u.first().cloned(), _ => None }).expect("user refreshed");
     assert_eq!(u.display_name.as_ref(), "Alice Two");
-    assert!(matches!(u.avatar, model::ImageRef::Url(_)));
+    assert!(matches!(u.avatar, phoenix_model::ImageRef::Url(_)));
     let out = feed(&cache, &mut a, &parse_dispatch("PRESENCE_UPDATE", r#"{"user":{"id":"200000000000000002"},"status":"idle"}"#));
     assert!(!out.iter().any(|x| matches!(x, AppEvent::Users(_))));
 }
@@ -230,7 +230,7 @@ fn guild_presences_never_override_my_own_status() {
     assert!(!out.iter().any(|x| matches!(x, AppEvent::PresenceUpdate { user, .. } | AppEvent::Activities { user, .. } if user.0 == ME)));
     let raw = r#"{"user":{"id":"200000000000000003"},"guild_id":"300000000000000001","status":"idle","activities":[]}"#;
     let out = feed(&cache, &mut a, &parse_dispatch("PRESENCE_UPDATE", raw));
-    assert!(out.iter().any(|x| matches!(x, AppEvent::PresenceUpdate { user, presence: model::Presence::Idle } if user.0 == 200000000000000003)));
+    assert!(out.iter().any(|x| matches!(x, AppEvent::PresenceUpdate { user, presence: phoenix_model::Presence::Idle } if user.0 == 200000000000000003)));
 }
 
 #[test]
@@ -238,7 +238,7 @@ fn sessions_replace_sets_my_status() {
     let (cache, mut a) = setup();
     let d = serde_json::json!([{"session_id": "abc", "status": "online"}, {"session_id": "all", "status": "dnd", "activities": [{"type": 4, "name": "Custom Status", "state": "busy"}]}]);
     let out = feed(&cache, &mut a, &GatewayEvent::Unknown { name: "SESSIONS_REPLACE".into(), data: d });
-    assert!(out.iter().any(|x| matches!(x, AppEvent::PresenceUpdate { user, presence: model::Presence::Dnd } if user.0 == ME)));
+    assert!(out.iter().any(|x| matches!(x, AppEvent::PresenceUpdate { user, presence: phoenix_model::Presence::Dnd } if user.0 == ME)));
     let acts = out.iter().find_map(|x| match x { AppEvent::Activities { user, activities } if user.0 == ME => Some(activities), _ => None }).expect("own activities");
     assert_eq!(acts[0].state.as_deref(), Some("busy"));
 }
