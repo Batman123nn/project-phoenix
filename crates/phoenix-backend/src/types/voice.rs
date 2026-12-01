@@ -259,3 +259,42 @@ pub enum Quality {
     Fair,
     Bad,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn status_labels_follow_the_client() {
+        assert_eq!(VoiceStatus::Connected.label(false), ("voice.connected", StatusKind::Connected));
+        assert_eq!(VoiceStatus::Connected.label(true), ("voice.video_connected", StatusKind::Connected));
+        assert_eq!(VoiceStatus::AwaitingEndpoint.label(false).0, "voice.waiting_server");
+        assert_eq!(VoiceStatus::Connecting.label(false), ("voice.rtc_connecting", StatusKind::Connecting));
+        assert_eq!(VoiceStatus::Idle.label(false), ("voice.disconnected", StatusKind::Error));
+        assert_eq!(VoiceStatus::from_disconnect("timed out: ip discovery"), VoiceStatus::NoRoute);
+        assert_eq!(VoiceStatus::from_disconnect("gateway closed (code Some(4006)): session"), VoiceStatus::Failed);
+        assert_eq!(VoiceStatus::Failed.label(false), ("voice.rtc_disconnected", StatusKind::Error));
+    }
+
+    #[test]
+    fn ui_state_follows_events() {
+        let mut v = VoiceUi::default();
+        v.apply(VoiceUiEvent::Status(VoiceStatus::Connected));
+        v.apply(VoiceUiEvent::Ping(42));
+        v.apply(VoiceUiEvent::Speaking { user: Id(5), speaking: true });
+        assert!(v.is_speaking(Id(5)));
+        assert_eq!(v.quality(), Quality::Good);
+        v.apply(VoiceUiEvent::Speaking { user: Id(5), speaking: false });
+        assert!(!v.is_speaking(Id(5)));
+        v.apply(VoiceUiEvent::Speaking { user: Id(6), speaking: true });
+        v.apply(VoiceUiEvent::Status(VoiceStatus::Idle));
+        assert!(v.speaking.is_empty() && v.ping_ms.is_none());
+        for p in 0..50 {
+            v.apply(VoiceUiEvent::Ping(p));
+        }
+        assert_eq!(v.ping_history.len(), PING_HISTORY);
+        assert_eq!(v.average_ping(), Some((10..50).sum::<u32>() / 40));
+        v.apply(VoiceUiEvent::Stats(ConnStats { packets_received: 90, packets_lost: 10, ..Default::default() }));
+        assert!((v.inbound_loss_pct() - 10.).abs() < 0.01);
+    }
+}

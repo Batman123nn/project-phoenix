@@ -169,3 +169,67 @@ pub const PREVIEW_RETRY_MS: u64 = 60_000;
 pub fn is_black(rgba: &[u8]) -> bool {
     rgba.as_chunks::<4>().0.iter().all(|p| p[0] == 0 && p[1] == 0 && p[2] == 0)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn notify_friends_only_for_small_servers() {
+        assert!(super::notify_option_shown(false, None));
+        assert!(super::notify_option_shown(true, None));
+        assert!(!super::notify_option_shown(true, Some(30)));
+        assert!(super::notify_option_shown(true, Some(31)));
+        assert!(super::notify_option_shown(true, Some(50)));
+        assert!(!super::notify_option_shown(true, Some(51)));
+    }
+
+    #[test]
+    fn presets_follow_the_client_table() {
+        let free = Perks::default();
+        let nitro = Perks { nitro: true, guild_tier: 0 };
+        assert_eq!(resolve(Quality::default(), free), (720, 30));
+        assert_eq!(resolve(Quality::default(), nitro), (1440, 60));
+        assert_eq!(resolve(Quality { preset: Preset::Video, ..Default::default() }, Perks { nitro: false, guild_tier: 1 }), (720, 60));
+        assert_eq!(resolve(Quality { preset: Preset::Documents, ..Default::default() }, nitro), (0, 15));
+        assert_eq!(resolve(Quality { preset: Preset::Documents, ..Default::default() }, free), (0, 5));
+        assert_eq!(resolve(Quality { preset: Preset::Custom, resolution: 1080, fps: 60, sound: true }, nitro), (1080, 60));
+        assert_eq!(resolve(Quality { preset: Preset::Custom, resolution: 1080, fps: 60, sound: true }, free), (720, 30));
+        assert!(!allowed(free, 1080, 30, false));
+        assert!(allowed(Perks { nitro: false, guild_tier: 2 }, 1080, 30, false));
+    }
+
+    #[test]
+    fn stream_keys_round_trip() {
+        assert_eq!(key(Some(1), 2, 3), "guild:1:2:3");
+        assert_eq!(parse_key("guild:1:2:3"), Some(Key { guild: Some(1), channel: 2, owner: 3 }));
+        assert_eq!(parse_key("call:2:3"), Some(Key { guild: None, channel: 2, owner: 3 }));
+        assert_eq!(parse_key("nope"), None);
+    }
+
+    #[test]
+    fn frame_sizes_keep_the_source_aspect() {
+        assert_eq!(frame_size(720, Some((1920, 1080))), (1280, 720));
+        assert_eq!(frame_size(0, Some((2560, 1440))), (2560, 1440));
+        assert_eq!(frame_size(1080, None), (1920, 1080));
+    }
+
+    #[test]
+    fn camera_sources_drop_screen_share_and_source_resolution() {
+        let q = for_camera(Quality { preset: Preset::Documents, resolution: 0, fps: 15, sound: true });
+        assert_eq!((q.preset, q.resolution, q.fps), (Preset::Video, 720, 15));
+        let custom = Quality { preset: Preset::Custom, resolution: 1080, fps: 60, sound: false };
+        assert_eq!(for_camera(custom), custom);
+    }
+
+    #[test]
+    fn bitrate_follows_set_desktop_encoding_options() {
+        assert_eq!(bitrate(720, 30), 3_500_000);
+        assert_eq!(bitrate(480, 15), 3_500_000);
+        assert_eq!(bitrate(0, 5), 3_500_000);
+        assert_eq!(bitrate(0, 15), 9_000_000);
+        assert_eq!(bitrate(720, 60), 9_000_000);
+        assert_eq!(bitrate(1080, 30), 9_000_000);
+        assert_eq!(bitrate(1440, 60), 9_000_000);
+    }
+}
