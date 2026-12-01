@@ -25,7 +25,7 @@ use crate::{
 
 pub use grid::{Grid, PickItem};
 pub use prefs::Prefs;
-use types::{GifHome, GifItem, StickerPackData};
+use types::StickerPackData;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EmojiTarget {
@@ -565,14 +565,6 @@ pub(crate) fn detach<T: Send + 'static>(fut: crate::backend::BoxFuture<T>, cx: &
 pub(crate) fn with_app(cx: &mut App, window: &mut Window, f: impl FnOnce(&mut PhoenixApp, &mut Window, &mut Context<PhoenixApp>)) {
     let Some(app) = cx.try_global::<Pickers>().and_then(|p| p.app.upgrade()) else { return };
     app.update(cx, |a, cx| f(a, window, cx));
-}
-
-pub(crate) fn debounce(cx: &mut Context<PhoenixApp>, ms: u64, f: impl FnOnce(&mut PhoenixApp, &mut Context<PhoenixApp>) + 'static) {
-    cx.spawn(async move |this, cx| {
-        cx.background_executor().timer(Duration::from_millis(ms)).await;
-        let _ = this.update(cx, f);
-    })
-    .detach();
 }
 
 fn cacheable(t: EmojiTarget) -> bool {
