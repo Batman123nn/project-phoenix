@@ -6619,10 +6619,12 @@ dependencies = [
 name = "phoenix-desktop"
 version = "0.1.0-beta.3"
 dependencies = [
+ "brotli-decompressor 4.0.3",
  "chrono",
  "futures",
  "gpui-pre",
  "image",
+ "memchr",
  "phoenix-api",
  "phoenix-base",
  "phoenix-i18n",
