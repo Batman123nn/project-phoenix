@@ -20,9 +20,11 @@ phoenix-api = { path = "../phoenix-api" }
 phoenix-backend = { path = "../phoenix-backend" }
 phoenix-base = { path = "../phoenix-base" }
 phoenix-host = { path = "../phoenix-host" }
+phoenix-home-ui = { path = "../phoenix-home-ui" }
 phoenix-i18n = { path = "../phoenix-i18n" }
 phoenix-media = { path = "../phoenix-media" }
 phoenix-model = { path = "../phoenix-model" }
+phoenix-pickers-ui = { path = "../phoenix-pickers-ui" }
 phoenix-text = { path = "../phoenix-text" }
 phoenix-theme = { path = "../phoenix-theme" }
 phoenix-ui-kit = { path = "../phoenix-ui-kit" }
@@ -30,5 +32,6 @@ phoenix-voice = { path = "../phoenix-voice", features = ["audio"] }
 phoenix-voice-ui = { path = "../phoenix-voice-ui" }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "http2"] }
 serde_json = "1"
+tracing = "0.1"
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros", "net", "io-util"] }
 url = "2"

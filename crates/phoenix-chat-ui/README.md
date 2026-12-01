@@ -4,14 +4,14 @@ Chat view components: message rows, reactions and burst reactions, replies, forw
 
 ## Contents
 
-`row.rs`, `message_bits.rs` (time tooltip, edited marker, header labels, discovery notice text, embed video player), `reactions.rs`, `burst.rs`, `reply.rs`, `forward.rs`, `files.rs`, `upload_preview.rs`, `video_player.rs`, `voice_message.rs`, `composer.rs`, `toolbar.rs`, `selection.rs`, `state.rs`.
+`row.rs`, `message_bits.rs` (time tooltip, edited marker, header labels, discovery notice text, embed video player), `reactions.rs`, `burst.rs`, `reply.rs`, `forward.rs`, `files.rs`, `upload_preview.rs`, `video_player.rs`, `voice_message.rs`, `emoji_popout.rs` and `sticker_popout.rs` (the popouts opened by clicking an emoji or a sticker in a message: source lookup, guild card, Nitro and join buttons), `composer.rs`, `toolbar.rs`, `selection.rs`, `state.rs`.
 `row.rs`, `reactions.rs`, `burst.rs`, `reply.rs`, `forward.rs`, `files.rs`, `upload_preview.rs`, `video_player.rs`, `voice_message.rs`, `composer.rs`, `toolbar.rs`, `selection.rs`, `state.rs`, `plaintext.rs` (text file attachment preview, language picker, full-file modal), `invite_kit.rs` (invite link parsing and the leaf pieces of the invite cards), `thread_panel.rs` (thread side panel and forum post toolbar), `drop_zone.rs` (file drop tracking and overlay), `menu_targets.rs` (media, link and emoji targets of the message menu, developer details and tail items).
 `host.rs` (`ChatHost: AppHost`, what the chat view asks of the app: link handling, mention anchors, attachment cards, alt text, media bars, sticker popouts), `embed.rs` (attachments and link embeds, generic over `H: ChatHost`), `text_runs.rs` (run slicing and word splitting), `row.rs`, `message_bits.rs` (time tooltip, edited marker, header labels, discovery notice text, embed video player), `reactions.rs`, `burst.rs`, `reply.rs`, `forward.rs`, `files.rs`, `upload_preview.rs`, `video_player.rs`, `voice_message.rs`, `composer.rs`, `toolbar.rs`, `selection.rs`, `state.rs`.
 `row.rs`, `message_bits.rs` (time tooltip, edited marker, header labels, discovery notice text, embed video player), `reactions.rs`, `burst.rs`, `reply.rs`, `forward.rs`, `files.rs`, `upload_preview.rs`, `video_player.rs`, `voice_message.rs`, `composer.rs`, `toolbar.rs`, `selection.rs`, `state.rs`, `plaintext.rs` (text file attachment preview, language picker, full-file modal), `invite_kit.rs` (invite link parsing and the leaf pieces of the invite cards), `invite_embed.rs` (invite resolution cache, server, group and friend cards, baked banner and games row, generic over `InviteHost`, implemented by the app in `ui/chat/invite_embed.rs`).
 
 ## Dependencies
 
-- Uses: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-ui`.
+- Uses: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-home-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-pickers-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-ui`.
 - Used by: `phoenix-app`, `phoenix-mock`.
 
 ## Testing
@@ -26,6 +26,7 @@ Chat. Architecture overview: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md).
 
 - `system_view::SysHost: AppHost` renders system message lines (author chip, links, bot tag).
 - `poll_view::ComponentsHost: AppHost` renders message polls (answers, results, vote buttons) plus the checkbox, radio and voted check marks shared with select menus.
+- `popout_host::PopoutHost: AppHost` lets the emoji and sticker popouts lurk or open a guild, open the Nitro upsell, load sticker packs and open the sticker picker.
 - `message_menu::MenuHost: SysHost` builds the message context menu. The app supplies data it alone owns (emoji grid, app commands, interaction info, developer/media/link tail) and the action callbacks; the item order and visibility rules live in `message_menu.rs`.
 - `thread_panel::ThreadHost` drives the thread side panel: the forum post toolbar (reactions, follow, copy link, back to top), the thread intro and the panel frame (header, composer box). The app builds the message list, reaction pills and drop target and passes them in.
 - `bars::BarsHost` drives the new messages bar and the jump bar (time formatting, jump to unread, mark read, jump to message or present).

@@ -215,7 +215,7 @@ Depends on: `phoenix-api`, `phoenix-base`, `phoenix-model`, `phoenix-text`, `pho
 
 Home views (friends, DM home, shop, quests, Nitro, discovery): navigation state and prefs, the friends page and Active Now column, message requests and the topic popout (`FriendsHost`), the Nitro page (`HomeHost`), discovery and app launcher views. About 4700 lines. Main modules: `state.rs`, `host.rs`, `prefs.rs`, `topic.rs`, `friends/`, `requests/`, `nitro/`.
 
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-modals-ui`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-discord`. Zone: Home. [README](../crates/phoenix-home-ui/README.md)
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-modals-ui`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-chat-ui`, `phoenix-discord`. Zone: Home. [README](../crates/phoenix-home-ui/README.md)
 
 ### `phoenix-shop-ui`
 
@@ -309,11 +309,11 @@ Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `
 
 ### `phoenix-chat-ui`
 
-Chat view components: message rows, reactions and burst reactions, replies, forwards, spoilers, files and upload previews, video player, voice messages, composer pieces, skeletons and the chat state. About 10,400 lines. Main modules: `row.rs`, `reactions.rs`, `burst.rs`, `reply.rs`, `forward.rs`, `files.rs`, `upload_preview.rs`, `video_player.rs`, `voice_message.rs`, `composer.rs`, `toolbar.rs`, `selection.rs`, `state.rs`, `plaintext.rs`, `invite_kit.rs`, `thread_panel.rs`, `drop_zone.rs`, `menu_targets.rs`.
-Chat view components: message rows, reactions and burst reactions, replies, forwards, spoilers, files and upload previews, video player, voice messages, composer pieces, skeletons and the chat state. About 10,400 lines. Main modules: `embed.rs` (attachments and embeds behind the `ChatHost` trait in `host.rs`), `row.rs`, `reactions.rs`, `burst.rs`, `reply.rs`, `forward.rs`, `files.rs`, `upload_preview.rs`, `video_player.rs`, `voice_message.rs`, `composer.rs`, `toolbar.rs`, `selection.rs`, `state.rs`.
-Chat view components: message rows, reactions and burst reactions, replies, forwards, spoilers, files and upload previews, video player, voice messages, composer pieces, skeletons and the chat state. About 10,400 lines. Main modules: `row.rs`, `reactions.rs`, `burst.rs`, `reply.rs`, `forward.rs`, `files.rs`, `upload_preview.rs`, `video_player.rs`, `voice_message.rs`, `composer.rs`, `toolbar.rs`, `selection.rs`, `state.rs`, `plaintext.rs`, `invite_kit.rs`, `invite_embed.rs` (`InviteHost`), `poll_view.rs` (polls behind `ComponentsHost`).
+Chat view components: message rows, reactions and burst reactions, replies, forwards, spoilers, files and upload previews, video player, voice messages, emoji and sticker popouts (`PopoutHost`), composer pieces, skeletons and the chat state. About 10,400 lines. Main modules: `row.rs`, `reactions.rs`, `burst.rs`, `reply.rs`, `forward.rs`, `files.rs`, `upload_preview.rs`, `video_player.rs`, `voice_message.rs`, `composer.rs`, `toolbar.rs`, `selection.rs`, `state.rs`, `plaintext.rs`, `invite_kit.rs`, `thread_panel.rs`, `drop_zone.rs`, `menu_targets.rs`.
+Chat view components: message rows, reactions and burst reactions, replies, forwards, spoilers, files and upload previews, video player, voice messages, emoji and sticker popouts (`PopoutHost`), composer pieces, skeletons and the chat state. About 10,400 lines. Main modules: `embed.rs` (attachments and embeds behind the `ChatHost` trait in `host.rs`), `row.rs`, `reactions.rs`, `burst.rs`, `reply.rs`, `forward.rs`, `files.rs`, `upload_preview.rs`, `video_player.rs`, `voice_message.rs`, `composer.rs`, `toolbar.rs`, `selection.rs`, `state.rs`.
+Chat view components: message rows, reactions and burst reactions, replies, forwards, spoilers, files and upload previews, video player, voice messages, emoji and sticker popouts (`PopoutHost`), composer pieces, skeletons and the chat state. About 10,400 lines. Main modules: `row.rs`, `reactions.rs`, `burst.rs`, `reply.rs`, `forward.rs`, `files.rs`, `upload_preview.rs`, `video_player.rs`, `voice_message.rs`, `composer.rs`, `toolbar.rs`, `selection.rs`, `state.rs`, `plaintext.rs`, `invite_kit.rs`, `invite_embed.rs` (`InviteHost`), `poll_view.rs` (polls behind `ComponentsHost`).
 
-Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-ui`. Used by: `phoenix-app`, `phoenix-mock`. Zone: Chat. [README](../crates/phoenix-chat-ui/README.md)
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-home-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-pickers-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-ui`. Used by: `phoenix-app`, `phoenix-mock`. Zone: Chat. [README](../crates/phoenix-chat-ui/README.md)
 
 ### `phoenix-discord`
 
@@ -338,7 +338,7 @@ Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-discor
 
 Emoji, GIF, sticker and soundboard pickers: grid, items, GIF search and picker preferences. About 1,200 lines. Main modules: `grid.rs`, `item.rs`, `gif.rs`, `parts.rs`, `prefs.rs`, `state.rs`.
 
-Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Zone: Pickers. [README](../crates/phoenix-pickers-ui/README.md)
+Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`, `phoenix-chat-ui`. Zone: Pickers. [README](../crates/phoenix-pickers-ui/README.md)
 
 ### `phoenix-desktop`
 
