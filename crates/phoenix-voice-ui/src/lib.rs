@@ -12,6 +12,8 @@ pub mod go_live;
 pub mod go_live_modal;
 pub mod layout;
 pub mod panel;
+pub mod panel_host;
+pub mod panel_ui;
 pub mod panel_view;
 pub mod pip;
 pub mod stage;

@@ -7197,6 +7197,8 @@ dependencies = [
  "phoenix-i18n",
  "phoenix-model",
  "phoenix-search-ui",
+ "phoenix-settings-ui",
+ "phoenix-text",
  "phoenix-theme",
  "phoenix-ui-kit",
  "phoenix-voice",
