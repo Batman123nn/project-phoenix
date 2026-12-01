@@ -14,13 +14,7 @@ pub fn sound_url(id: Id) -> String {
     format!("https://cdn.discordapp.com/soundboard-sounds/{}", id.0)
 }
 
-pub fn perceptual(v: f32) -> f32 {
-    if v == 0. {
-        return 0.;
-    }
-    let n = v / 100.;
-    (if n < 1. { n.powf(1. / 2.8) } else { 20. * n.log10() / 6. + 1. }) * 100.
-}
+pub use phoenix_voice_session::prefs::perceptual;
 
 pub fn playback_volume(sound_volume: f32, setting: f32, output_volume: u32) -> f32 {
     (sound_volume * (perceptual(setting) / 100.) * crate::voice::prefs::amplitude(output_volume as f32).min(1.)).clamp(0., 1.)

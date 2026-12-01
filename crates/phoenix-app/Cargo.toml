@@ -47,6 +47,7 @@ phoenix-text = { path = "../phoenix-text" }
 phoenix-theme = { path = "../phoenix-theme" }
 phoenix-ui-kit = { path = "../phoenix-ui-kit" }
 phoenix-voice = { path = "../phoenix-voice", features = ["audio"] }
+phoenix-voice-session = { path = "../phoenix-voice-session" }
 phoenix-voice-ui = { path = "../phoenix-voice-ui" }
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros", "net", "io-util"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "http2"] }
@@ -87,6 +88,7 @@ hot-reload = ["dep:notify", "phoenix-theme/hot-reload"]
 dev-tools = []
 
 [dev-dependencies]
+phoenix-voice-session = { path = "../phoenix-voice-session", features = ["testing"] }
 gpui = { package = "gpui-pre", version = "=0.3.12", features = ["test-support"] }
 anyhow = "1"
 gpui-platform = { package = "gpui-pre-platform", version = "=0.3.12", features = ["test-support"] }

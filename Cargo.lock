@@ -6518,6 +6518,7 @@ dependencies = [
  "phoenix-theme",
  "phoenix-ui-kit",
  "phoenix-voice",
+ "phoenix-voice-session",
  "phoenix-voice-ui",
  "png 0.18.1",
  "qrcode",
@@ -6922,6 +6923,23 @@ dependencies = [
  "tracing",
  "windows-sys 0.61.2",
  "xcap",
+]
+
+[[package]]
+name = "phoenix-voice-session"
+version = "0.1.0-beta.3"
+dependencies = [
+ "base64 0.23.1",
+ "image",
+ "parking_lot 0.13.0",
+ "phoenix-api",
+ "phoenix-backend",
+ "phoenix-base",
+ "phoenix-model",
+ "phoenix-voice",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
