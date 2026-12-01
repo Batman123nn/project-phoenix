@@ -21,6 +21,38 @@ pub enum Step {
     Join,
 }
 
+pub const ROW_ARROW: &str = "https://discord.com/assets/050c2ac76232eff6.svg";
+
+#[derive(Default)]
+struct State {
+    step: Step,
+    template: Option<&'static str>,
+    community: Option<bool>,
+    name_input: Option<Entity<InputState>>,
+    icon: Option<String>,
+    create_error: Option<SharedString>,
+}
+
+thread_local! {
+    static STATE: RefCell<State> = RefCell::new(State::default());
+}
+
+pub fn reset() {
+    STATE.with(|s| *s.borrow_mut() = State::default());
+}
+
+pub fn set_step(step: Step) {
+    STATE.with(|s| {
+        let mut st = s.borrow_mut();
+        st.step = step;
+        st.create_error = None;
+    });
+}
+
+pub fn current_step() -> Step {
+    STATE.with(|s| s.borrow().step)
+}
+
 pub fn default_server_name(username: &str, is_fr: bool) -> String {
     let u = username.trim();
     if u.is_empty() {

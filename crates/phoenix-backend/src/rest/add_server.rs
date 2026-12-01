@@ -15,27 +15,6 @@ pub const CREATE: TemplateSpec = TemplateSpec {
     icon: "https://discord.com/assets/b30f13ee315c2568.svg",
 };
 
-thread_local! {
-    static STATE: RefCell<State> = RefCell::new(State::default());
-}
-
-pub fn reset() {
-    STATE.with(|s| *s.borrow_mut() = State::default());
-}
-
-pub fn set_step(step: Step) {
-    STATE.with(|s| {
-        let mut st = s.borrow_mut();
-        st.step = step;
-        st.create_error = None;
-    });
-}
-
-pub fn current_step() -> Step {
-    STATE.with(|s| s.borrow().step)
-}
-
-
 pub const TEMPLATES: &[TemplateSpec] = &[
     TemplateSpec { id: "GAMING", code: "hvtBQMfw6uSJ", label_key: "add_server.tpl_gaming", icon: "https://discord.com/assets/261f952bf028fa34.svg" },
     TemplateSpec { id: "FRIENDS", code: "hgM48av5Q69A", label_key: "add_server.tpl_friends", icon: "https://discord.com/assets/d804200b134c9327.svg" },
@@ -44,18 +23,6 @@ pub const TEMPLATES: &[TemplateSpec] = &[
     TemplateSpec { id: "LOCAL_COMMUNITY", code: "64UDvRNCC52Y", label_key: "add_server.tpl_local", icon: "https://discord.com/assets/31f3db39524533b6.svg" },
     TemplateSpec { id: "CREATORS", code: "6exdzMgjZgah", label_key: "add_server.tpl_creators", icon: "https://discord.com/assets/d8fed3f03866afe2.svg" },
 ];
-
-pub const ROW_ARROW: &str = "https://discord.com/assets/050c2ac76232eff6.svg";
-
-#[derive(Default)]
-struct State {
-    step: Step,
-    template: Option<&'static str>,
-    community: Option<bool>,
-    name_input: Option<Entity<InputState>>,
-    icon: Option<String>,
-    create_error: Option<SharedString>,
-}
 
 const TEMPLATE_EVERYONE_PERMS: &str = "1720707884502593";
 
