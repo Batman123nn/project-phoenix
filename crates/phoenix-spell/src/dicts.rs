@@ -9,7 +9,7 @@ pub struct Available {
 
 pub fn search_dirs() -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = Vec::new();
-    if let Some(d) = crate::paths::config_file("dictionaries") {
+    if let Some(d) = phoenix_base::paths::config_file("dictionaries") {
         out.push(d);
     }
     if cfg!(test) {
@@ -18,7 +18,7 @@ pub fn search_dirs() -> Vec<PathBuf> {
     if let Some(list) = std::env::var_os("DICPATH") {
         out.extend(std::env::split_paths(&list));
     }
-    let home = crate::paths::home();
+    let home = phoenix_base::paths::home();
     if cfg!(target_os = "macos") {
         if let Some(h) = &home {
             out.push(h.join("Library/Spelling"));

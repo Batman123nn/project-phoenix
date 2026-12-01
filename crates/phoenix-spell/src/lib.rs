@@ -61,7 +61,7 @@ fn engine() -> &'static Engine {
 }
 
 fn learned_path() -> Option<std::path::PathBuf> {
-    crate::paths::config_file(LEARNED_FILE)
+    phoenix_base::paths::config_file(LEARNED_FILE)
 }
 
 pub fn parse_learned(bytes: &[u8]) -> HashSet<String> {
@@ -100,7 +100,7 @@ fn save_learned(words: &HashSet<String>) {
 
 impl Engine {
     fn wanted(&self) -> Vec<String> {
-        let locale = crate::i18n::locale();
+        let locale = phoenix_i18n::locale();
         let mut w = self.wanted.lock();
         if w.0 != locale || w.0.is_empty() {
             let candidates = dicts::candidates(locale, &dicts::system_languages());

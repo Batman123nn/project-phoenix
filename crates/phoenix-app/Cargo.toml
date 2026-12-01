@@ -30,6 +30,7 @@ phoenix-backend = { path = "../phoenix-backend" }
 phoenix-chat-ui = { path = "../phoenix-chat-ui" }
 phoenix-discord = { path = "../phoenix-discord" }
 phoenix-desktop = { path = "../phoenix-desktop" }
+phoenix-spell = { path = "../phoenix-spell" }
 phoenix-base = { path = "../phoenix-base" }
 phoenix-host = { path = "../phoenix-host" }
 phoenix-home-ui = { path = "../phoenix-home-ui" }
@@ -76,7 +77,6 @@ notify = { version = "8.2", optional = true }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["std", "fmt", "registry", "env-filter", "tracing-log", "smallvec"] }
 regex = "1"
 cpal = "0.15"
-spellbook = "0.4.2"
 sys-locale = "0.3"
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]

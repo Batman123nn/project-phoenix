@@ -66,7 +66,7 @@ fn slash_command(text: &str, out: &mut Vec<Range<usize>>) {
 }
 
 pub fn excluded(text: &str) -> Vec<Range<usize>> {
-    use crate::markdown::input as md;
+    use phoenix_text::markdown::input as md;
     let mut out: Vec<Range<usize>> = Vec::new();
     for (r, a) in md::spans(text) {
         if a & (md::CODE | md::LINK | md::FENCE | md::LANG) != 0 {
@@ -77,7 +77,7 @@ pub fn excluded(text: &str) -> Vec<Range<usize>> {
     for (r, _) in blocks.code.iter().chain(blocks.code_lines.iter()) {
         push(&mut out, r.clone());
     }
-    for (r, _) in crate::ui::chat::rich_input::spans(text) {
+    for (r, _) in phoenix_chat_ui::rich_input::spans(text) {
         push(&mut out, r);
     }
     urls(text, &mut out);

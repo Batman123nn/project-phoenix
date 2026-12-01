@@ -6520,6 +6520,7 @@ dependencies = [
  "phoenix-settings-ui",
  "phoenix-shell-ui",
  "phoenix-shop-ui",
+ "phoenix-spell",
  "phoenix-text",
  "phoenix-theme",
  "phoenix-ui-kit",
@@ -6533,7 +6534,6 @@ dependencies = [
  "reqwest",
  "serde_json",
  "sha2 0.10.9",
- "spellbook",
  "symphonia",
  "sys-locale",
  "tokio",
@@ -6986,6 +6986,22 @@ dependencies = [
  "phoenix-model",
  "phoenix-ui-kit",
  "serde_json",
+]
+
+[[package]]
+name = "phoenix-spell"
+version = "0.1.0-beta.3"
+dependencies = [
+ "gpui-pre",
+ "parking_lot 0.13.0",
+ "phoenix-base",
+ "phoenix-chat-ui",
+ "phoenix-i18n",
+ "phoenix-text",
+ "serde_json",
+ "spellbook",
+ "tracing",
+ "unicode-segmentation",
 ]
 
 [[package]]

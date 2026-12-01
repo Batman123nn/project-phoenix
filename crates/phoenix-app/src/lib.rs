@@ -65,7 +65,7 @@ pub use phoenix_model::saved_accounts;
 pub use phoenix_text::search_highlight;
 pub mod shortcuts;
 pub mod sounds;
-pub mod spell;
+pub use phoenix_spell as spell;
 pub mod splash;
 pub mod streamer;
 pub mod theme;

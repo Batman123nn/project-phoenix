@@ -313,6 +313,18 @@ Emoji, GIF, sticker and soundboard pickers: grid, items, GIF search and picker p
 
 Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-modals-ui`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`. Used by: `phoenix-app`. Zone: Pickers. [README](../crates/phoenix-pickers-ui/README.md)
 
+### `phoenix-desktop`
+
+Desktop platform glue with no dependency on `PhoenixApp`: notification content and D-Bus toasts, deep links, autostart, window activation, sound assets, the tray D-Bus item and the updater. Main modules: `notify/`, `deeplink/`, `tray.rs`, `updater.rs`, `local_update.rs`, `autostart.rs`, `activation.rs`, `sound_assets.rs`.
+
+Depends on: `phoenix-api`, `phoenix-base`, `phoenix-i18n`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-voice`. Used by: `phoenix-app`. Zone: Desktop. [README](../crates/phoenix-desktop/README.md)
+
+### `phoenix-spell`
+
+Composer spell checking: Hunspell dictionary discovery, the shared engine with its cache and suggestions, learned words, and the ranges of a draft that get checked. About 770 lines. Main modules: `lib.rs`, `dicts.rs`, `words.rs`.
+
+Depends on: `phoenix-base`, `phoenix-chat-ui`, `phoenix-i18n`, `phoenix-text`. Used by: `phoenix-app`. Zone: Desktop. [README](../crates/phoenix-spell/README.md)
+
 ### `phoenix-app`
 
 The desktop application and the only binary: `PhoenixApp`, the window, `AppHost` implementation, event handling and render root, plus every UI module not yet moved to a feature crate (see docs/MODULARIZATION.md). About 145,600 lines. Main modules: `app.rs` (`PhoenixApp`, `handle_event`), `app/render.rs`, `host.rs` (`impl AppHost`), `ui/` (remaining views), `actions/`, `commands/`, `automation/` (MCP server), `voice/`, `notifications/`, `tray/`, `deeplink/`, `updater.rs`, `examples/`, `tools/`.
