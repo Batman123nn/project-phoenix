@@ -8,7 +8,7 @@ use phoenix_settings_ui::rewards;
 pub use phoenix_settings_ui::billing;
 use phoenix_settings_ui::boost;
 mod gift;
-mod games;
+use phoenix_settings_ui::games;
 mod game_media;
 mod nitro;
 mod pages;

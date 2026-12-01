@@ -93,15 +93,12 @@ pub fn inbox_right_inset() -> f32 {
 }
 
 static VIEWPORT_H_CSS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-static VIEWPORT_W_CSS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 pub const DM_PROFILE_MIN_W: f32 = 1132.;
 pub const ACTIVE_NOW_MAX_HIDDEN_W: f32 = 1200.;
 pub const FRIENDS_INVITE_MAX_HIDDEN_W: f32 = 940.;
 
-pub fn viewport_w_css() -> f32 {
-    f32::from_bits(VIEWPORT_W_CSS.load(std::sync::atomic::Ordering::Relaxed))
-}
+pub use phoenix_ui_kit::viewport::viewport_w_css;
 
 pub fn viewport_h_css() -> f32 {
     f32::from_bits(VIEWPORT_H_CSS.load(std::sync::atomic::Ordering::Relaxed))
@@ -134,7 +131,7 @@ pub fn render(app: &PhoenixApp, window: &gpui::Window, cx: &mut Context<PhoenixA
     let vh = f32::from(window.viewport_size().height) / zoom();
     VIEWPORT_H_CSS.store(vh.to_bits(), std::sync::atomic::Ordering::Relaxed);
     let vw = f32::from(window.viewport_size().width) / zoom();
-    VIEWPORT_W_CSS.store(vw.to_bits(), std::sync::atomic::Ordering::Relaxed);
+    phoenix_ui_kit::viewport::set_viewport_w_css(vw);
     DREW_WIN_BUTTONS.store(client_decorated(window), std::sync::atomic::Ordering::Relaxed);
     let heading = title(app);
     let favorites = app.side.favorites_view && crate::ui::discovery::current().is_none();
