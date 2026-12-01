@@ -40,7 +40,7 @@ impl AssetSource for Assets {
         if let Some(b) = crate::icons::lookup(path) {
             return Ok(Some(Cow::Owned(b.to_vec())));
         }
-        Ok(svg_for(path).map(|s| Cow::Borrowed(s.as_bytes())))
+        Ok(fallback_svg(path).map(|s| Cow::Borrowed(s.as_bytes())))
     }
 
     fn list(&self, path: &str) -> gpui::Result<Vec<SharedString>> {
@@ -67,7 +67,7 @@ mod tests {
     #[test]
     fn every_icon_has_svg() {
         for i in ALL {
-            assert!(svg_for(&i.path()).is_some(), "{i:?}");
+            assert!(fallback_svg(&i.path()).is_some(), "{i:?}");
         }
     }
 
