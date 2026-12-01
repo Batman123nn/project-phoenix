@@ -1,9 +1,11 @@
 pub mod analytics;
 pub mod automod;
+pub mod boost_layer;
 pub mod boost;
 pub mod community;
 pub mod delete;
 pub mod expr_upload;
+pub mod guild_template;
 pub mod guide_editors;
 pub mod integrations;
 pub mod onboarding;

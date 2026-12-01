@@ -6987,6 +6987,7 @@ dependencies = [
  "image",
  "phoenix-api",
  "phoenix-backend",
+ "phoenix-home-ui",
  "phoenix-i18n",
  "phoenix-media",
  "phoenix-modals-ui",
