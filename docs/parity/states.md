@@ -182,3 +182,7 @@ Transitions are instant in our app apart from the pill and the rail tooltip; the
 .1s–.2s ease-out colour fades.
 
 | shared tooltip (`tooltip::Tipped`) | position / delay / flip | client TooltipLayer: centred on the element, card 11px away, caret toward it, top by default, flipped below near the top edge, nudged 12px inside the window, shown on the first hover frame, 100ms zoom-in, wraps at 200px (ref-cache tooltip-*-appear) | ui/tooltip.rs `Tipped::tip` (21 call sites moved off gpui's cursor tooltip) | ✅ (offscreen check pending) |
+
+## Warning button (update banner, 01/12)
+- Background `--yellow-400` (#af7615, white contrast 3.9:1), hover `--yellow-430` (#9a650d, 4.9:1), pressed `--yellow-460` (#8a5709, 6.1:1); text white via the primary control text tokens.
+- Source: `current-client/css/952007.8c2302e28f050501.css`, the light theme pairs `--status-warning-background: var(--yellow-400)` with `--status-warning-text: var(--white)`. The old `--yellow-300` fill with `--yellow-860` text read too light next to the other buttons (user request).
