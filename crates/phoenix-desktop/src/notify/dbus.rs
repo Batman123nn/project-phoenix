@@ -143,7 +143,7 @@ async fn fetch(http: &reqwest::Client, cache: &mut HashMap<String, Image>, url: 
 
 pub fn hints(image: Option<&Image>) -> HashMap<&'static str, Value<'static>> {
     let mut h: HashMap<&'static str, Value<'static>> = HashMap::new();
-    h.insert("desktop-entry", Value::from(crate::APP_ID));
+    h.insert("desktop-entry", Value::from(phoenix_base::APP_ID));
     h.insert("category", Value::from("im.received"));
     h.insert("suppress-sound", Value::from(true));
     h.insert("urgency", Value::U8(1));
@@ -208,7 +208,7 @@ async fn serve(mut rx: mpsc::UnboundedReceiver<Cmd>, clicks: mpsc::UnboundedSend
                         None => None,
                     };
                     let body = if markup { escape_markup(&t.body) } else { t.body.clone() };
-                    let args = ("Discord Phoenix", live.replaces(t.tag), crate::APP_ID, t.title.as_str(), body.as_str(), &actions, hints(image.as_ref()), -1i32);
+                    let args = ("Discord Phoenix", live.replaces(t.tag), phoenix_base::APP_ID, t.title.as_str(), body.as_str(), &actions, hints(image.as_ref()), -1i32);
                     match proxy.call::<_, _, u32>("Notify", &args).await {
                         Ok(id) => live.shown(t.tag, id, t.target),
                         Err(e) => tracing::warn!("notification failed: {e}"),
@@ -253,7 +253,7 @@ mod tests {
         assert_eq!(px[3], 0, "corner is transparent");
         assert_eq!(px[((8 * 16 + 8) * 4 + 3) as usize], 255, "centre is opaque");
         let h = hints(Some(&Arc::new((1, 1, vec![0, 0, 0, 255]))));
-        assert_eq!(h["desktop-entry"], Value::from(crate::APP_ID));
+        assert_eq!(h["desktop-entry"], Value::from(phoenix_base::APP_ID));
         assert!(matches!(h["image-data"], Value::Structure(_)));
         assert_eq!(h["suppress-sound"], Value::from(true));
     }

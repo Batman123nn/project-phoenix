@@ -6500,6 +6500,7 @@ dependencies = [
  "phoenix-backend",
  "phoenix-base",
  "phoenix-chat-ui",
+ "phoenix-desktop",
  "phoenix-discord",
  "phoenix-home-ui",
  "phoenix-host",
@@ -6612,6 +6613,33 @@ dependencies = [
  "serde_json",
  "tokio",
  "url",
+]
+
+[[package]]
+name = "phoenix-desktop"
+version = "0.1.0-beta.3"
+dependencies = [
+ "chrono",
+ "futures",
+ "gpui-pre",
+ "image",
+ "phoenix-api",
+ "phoenix-base",
+ "phoenix-i18n",
+ "phoenix-model",
+ "phoenix-text",
+ "phoenix-theme",
+ "phoenix-voice",
+ "raw-window-handle",
+ "regex",
+ "reqwest",
+ "serde_json",
+ "symphonia",
+ "tokio",
+ "tracing",
+ "wayland-client",
+ "wayland-protocols",
+ "zbus 5.19.0",
 ]
 
 [[package]]

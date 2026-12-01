@@ -5,10 +5,10 @@ pub const FILE_NAME: &str = "discord-phoenix.desktop";
 pub const DIR_ENV: &str = "PHOENIX_AUTOSTART_DIR";
 
 pub fn dir() -> Option<PathBuf> {
-    if let Some(d) = crate::paths::env_dir(DIR_ENV).filter(|d| !d.is_empty()) {
+    if let Some(d) = phoenix_base::paths::env_dir(DIR_ENV).filter(|d| !d.is_empty()) {
         return Some(PathBuf::from(d));
     }
-    Some(crate::paths::config_home()?.join("autostart"))
+    Some(phoenix_base::paths::config_home()?.join("autostart"))
 }
 
 fn exec_arg(exe: &Path) -> String {
@@ -29,11 +29,11 @@ fn exec_arg(exe: &Path) -> String {
 }
 
 pub fn entry(exe: &Path) -> String {
-    let name = exe.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| crate::APP_ID.to_owned());
+    let name = exe.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| phoenix_base::APP_ID.to_owned());
     format!(
         "[Desktop Entry]\nType=Application\nExec={}\nHidden=false\nNoDisplay=false\nName={name}\nIcon={}\nComment=Text and voice chat for gamers.\nX-GNOME-Autostart-enabled=true\n",
         exec_arg(exe),
-        crate::APP_ID,
+        phoenix_base::APP_ID,
     )
 }
 

@@ -12,7 +12,7 @@ const MAX_LINE: u64 = 8192;
 const MAX_SOCKET_PATH: usize = 100;
 
 pub fn endpoint() -> Option<PathBuf> {
-    let dir = crate::paths::config_dir()?;
+    let dir = phoenix_base::paths::config_dir()?;
     let path = dir.join(if cfg!(unix) { "instance.sock" } else { "instance.port" });
     if !cfg!(unix) || path.as_os_str().len() < MAX_SOCKET_PATH {
         return Some(path);

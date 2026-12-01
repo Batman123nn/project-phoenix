@@ -9,11 +9,12 @@ use std::{
 use phoenix_api::{Cache, models as api};
 use serde_json::Value;
 
-pub mod content;
+pub use phoenix_desktop::notify::content;
 #[cfg(target_os = "linux")]
-pub mod dbus;
+pub use phoenix_desktop::notify::dbus;
 pub mod reminders;
-pub mod restricted;
+pub use phoenix_desktop::notify::restricted;
+pub use phoenix_desktop::notify::{Target, Toast};
 
 use content::Lookup;
 pub use phoenix_backend::types::notify_prefs::{ChannelPrefs, GuildPrefs, Level, NotifyPrefs, mute_now};
@@ -191,26 +192,6 @@ pub fn facts(cache: &Cache, me: api::Snowflake, m: &api::Message) -> MessageFact
         voice_text,
         in_voice,
     }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Target {
-    Channel(u64),
-    Message(u64, u64),
-    Voice(u64),
-    Event(u64, u64),
-    Pending(u64),
-    Dm(u64),
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Toast {
-    pub tag: u64,
-    pub title: String,
-    pub body: String,
-    pub icon: Option<String>,
-    pub round: bool,
-    pub target: Target,
 }
 
 pub fn build(cache: &Cache, m: &api::Message) -> Option<Toast> {

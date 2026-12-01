@@ -39,6 +39,7 @@ phoenix-discord (discord_backend, mock*) ── phoenix-actions (actions, comman
 | phoenix-media | media (minus emoji), later sounds | done (sounds pending) |
 | phoenix-backend | `Backend` trait, all data types it uses (`types/*`), voice flags | trait moved, types in progress |
 | phoenix-host | `AppHost` trait, `Nav` | contract merged, grows per need |
+| phoenix-desktop | platform glue without UI: notification content, D-Bus toasts, restricted hours, sound assets, deep link parsing and IPC, autostart, Wayland activation | started |
 | phoenix-ui-kit | controls, avatar, tooltip, popover, context menu, modal frame, hover icon, burst, states, unsaved bar | started |
 | phoenix-chat-ui | `ui/chat/*`, `ui/chat.rs`, forum, threads, inbox, search, pins, composer | started |
 | phoenix-settings-ui | `ui/settings/*` | not started (blocked on ui-kit) |

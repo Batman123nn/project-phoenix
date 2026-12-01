@@ -1,4 +1,4 @@
-pub mod assets;
+pub use phoenix_desktop::sound_assets as assets;
 pub mod watch;
 
 use std::collections::HashMap;
@@ -12,30 +12,7 @@ use crate::ui::settings::LocalPrefs;
 
 pub const VOLUME: f32 = 0.4;
 
-pub const VOICE_LIST: &[&str] = &[
-    "deafen",
-    "undeafen",
-    "mute",
-    "unmute",
-    "camera_on",
-    "camera_off",
-    "disconnect",
-    "ptt_start",
-    "ptt_stop",
-    "user_join",
-    "user_leave",
-    "user_moved",
-    "call_calling",
-    "stream_started",
-    "stream_ended",
-    "stream_user_joined",
-    "stream_user_left",
-    "activity_launch",
-    "activity_end",
-    "activity_user_join",
-    "activity_user_left",
-    "reconnect",
-];
+pub use phoenix_desktop::sound_assets::VOICE_LIST;
 
 pub fn setting_id(name: &str) -> String {
     match name {

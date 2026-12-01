@@ -106,11 +106,11 @@ pub fn unparse(look: &dyn Lookup, c: &Chan, content: &str) -> String {
                 return format!(":{}:", e.as_str());
             }
             if all.starts_with("||") {
-                return format!("<{}>", crate::t!("notif.spoiler").to_lowercase());
+                return format!("<{}>", phoenix_i18n::t!("notif.spoiler").to_lowercase());
             }
             if let Some(ts) = cap.get(5).and_then(|t| t.as_str().parse::<i64>().ok()) {
                 let style = cap.get(6).and_then(|s| s.as_str().chars().next()).unwrap_or('f');
-                return crate::markdown::format_timestamp(ts, style).unwrap_or_else(|| all.to_owned());
+                return phoenix_text::markdown::format_timestamp(ts, style).unwrap_or_else(|| all.to_owned());
             }
             all.to_owned()
         })
@@ -138,10 +138,10 @@ pub fn fallback(m: &api::Message) -> String {
         return e;
     }
     if m.flags & IS_VOICE_MESSAGE != 0 {
-        return crate::t!("notif.voice").to_string();
+        return phoenix_i18n::t!("notif.voice").to_string();
     }
     match m.attachments.first() {
-        Some(a) => crate::t!("notif.uploaded", filename = attachment_name(a)).to_string(),
+        Some(a) => phoenix_i18n::t!("notif.uploaded", filename = attachment_name(a)).to_string(),
         None => String::new(),
     }
 }
@@ -174,7 +174,7 @@ fn automod_notification(m: &api::Message) -> Option<Option<String>> {
 
 fn incident_time(content: &str) -> String {
     match chrono::DateTime::parse_from_rfc3339(content) {
-        Ok(t) => crate::i18n::clock(t.with_timezone(&chrono::Local)),
+        Ok(t) => phoenix_i18n::clock(t.with_timezone(&chrono::Local)),
         Err(_) => String::new(),
     }
 }
@@ -184,10 +184,10 @@ pub fn system(look: &dyn Lookup, c: &Chan, m: &api::Message) -> Option<String> {
     let other = m.mentions.first().map(|u| plain_name(&u.user));
     let guild_name = || c.guild.and_then(|g| look.guild_name(g));
     Some(match m.kind {
-        MessageType::RecipientAdd => crate::t!("notif.recipient_add", username = name, other = other?).to_string(),
+        MessageType::RecipientAdd => phoenix_i18n::t!("notif.recipient_add", username = name, other = other?).to_string(),
         MessageType::RecipientRemove => match (other, m.mentions.first().map(|u| u.user.id)) {
-            (Some(o), Some(id)) if id != m.author.id => crate::t!("notif.recipient_remove", username = name, other = o).to_string(),
-            (Some(_), _) => crate::t!("notif.recipient_leave", username = name).to_string(),
+            (Some(o), Some(id)) if id != m.author.id => phoenix_i18n::t!("notif.recipient_remove", username = name, other = o).to_string(),
+            (Some(_), _) => phoenix_i18n::t!("notif.recipient_leave", username = name).to_string(),
             (None, _) => return None,
         },
         MessageType::Call => {
@@ -196,30 +196,30 @@ pub fn system(look: &dyn Lookup, c: &Chan, m: &api::Message) -> Option<String> {
             if call.participants.iter().any(|p| p.0 == me) {
                 return None;
             }
-            crate::t!("notif.call", username = name).to_string()
+            phoenix_i18n::t!("notif.call", username = name).to_string()
         }
         MessageType::ChannelNameChange => {
             let forum_post = c.parent.and_then(|p| look.channel(p)).is_some_and(|p| matches!(p.kind, ChannelType::GuildForum | ChannelType::GuildMedia));
             let key = if forum_post { "notif.post_rename" } else { "notif.channel_rename" };
-            crate::i18n::t(key, &[("username", name.as_str()), ("channel", m.content.as_str())]).to_string()
+            phoenix_i18n::t(key, &[("username", name.as_str()), ("channel", m.content.as_str())]).to_string()
         }
-        MessageType::ChannelIconChange => crate::t!("notif.group_icon", username = name).to_string(),
-        MessageType::ChannelPinnedMessage => crate::t!("notif.pin", username = name).to_string(),
+        MessageType::ChannelIconChange => phoenix_i18n::t!("notif.group_icon", username = name).to_string(),
+        MessageType::ChannelPinnedMessage => phoenix_i18n::t!("notif.pin", username = name).to_string(),
         MessageType::UserJoin if m.author.bot => match m.actor.as_ref() {
-            Some(actor) => crate::t!("notif.app_added_by", username = plain_name(actor), app = name).to_string(),
-            None => crate::t!("notif.app_added", app = name).to_string(),
+            Some(actor) => phoenix_i18n::t!("notif.app_added_by", username = plain_name(actor), app = name).to_string(),
+            None => phoenix_i18n::t!("notif.app_added", app = name).to_string(),
         },
-        MessageType::UserJoin => crate::i18n::t(join_key(m.id.0), &[("username", name.as_str())]).to_string(),
-        MessageType::GuildBoost | MessageType::GuildBoostTier1 | MessageType::GuildBoostTier2 | MessageType::GuildBoostTier3 => crate::t!("notif.boost", username = name).to_string(),
-        MessageType::GuildInviteReminder => crate::t!("notif.invite_reminder").to_string(),
-        MessageType::ThreadStarterMessage => crate::t!("notif.thread_started", username = name, thread = c.name).to_string(),
+        MessageType::UserJoin => phoenix_i18n::t(join_key(m.id.0), &[("username", name.as_str())]).to_string(),
+        MessageType::GuildBoost | MessageType::GuildBoostTier1 | MessageType::GuildBoostTier2 | MessageType::GuildBoostTier3 => phoenix_i18n::t!("notif.boost", username = name).to_string(),
+        MessageType::GuildInviteReminder => phoenix_i18n::t!("notif.invite_reminder").to_string(),
+        MessageType::ThreadStarterMessage => phoenix_i18n::t!("notif.thread_started", username = name, thread = c.name).to_string(),
         MessageType::AutoModerationAction => match automod_notification(m) {
             Some(kind) => {
                 let g = guild_name()?;
                 match kind.as_deref() {
-                    Some("activity_alerts_enabled") => crate::t!("notif.automod_alerts", guild = g).to_string(),
-                    Some("interaction_blocked") => crate::t!("notif.automod_blocked", guild = g).to_string(),
-                    _ => crate::t!("notif.automod_unusual", guild = g).to_string(),
+                    Some("activity_alerts_enabled") => phoenix_i18n::t!("notif.automod_alerts", guild = g).to_string(),
+                    Some("interaction_blocked") => phoenix_i18n::t!("notif.automod_blocked", guild = g).to_string(),
+                    _ => phoenix_i18n::t!("notif.automod_unusual", guild = g).to_string(),
                 }
             }
             None => m.content.clone(),
@@ -227,10 +227,10 @@ pub fn system(look: &dyn Lookup, c: &Chan, m: &api::Message) -> Option<String> {
         MessageType::RoleSubscriptionPurchase => return None,
         k if k.value() == 44 => {
             let product = m.purchase_notification.as_ref()?.pointer("/guild_product_purchase/product_name")?.as_str()?;
-            crate::t!("notif.purchase", username = name, product = product).to_string()
+            phoenix_i18n::t!("notif.purchase", username = name, product = product).to_string()
         }
-        k if k.value() == 36 => crate::t!("notif.security_on", username = name, guild = guild_name()?, time = incident_time(&m.content)).to_string(),
-        k if k.value() == 37 => crate::t!("notif.security_off", username = name, guild = guild_name()?).to_string(),
+        k if k.value() == 36 => phoenix_i18n::t!("notif.security_on", username = name, guild = guild_name()?, time = incident_time(&m.content)).to_string(),
+        k if k.value() == 37 => phoenix_i18n::t!("notif.security_off", username = name, guild = guild_name()?).to_string(),
         k if matches!(k.value(), 32..=34) => return None,
         _ => m.content.clone(),
     })
@@ -257,29 +257,29 @@ fn activity_invite(look: &dyn Lookup, c: &Chan, m: &api::Message) -> Option<Stri
             Some(ACTIVITY_JOIN_REQUEST) => "notif.activity_join_request",
             _ => return Some(String::new()),
         };
-        return Some(crate::i18n::t(key, &[("user", user.as_str()), ("game", game)]).to_string());
+        return Some(phoenix_i18n::t(key, &[("user", user.as_str()), ("game", game)]).to_string());
     }
     (kind == Some(ACTIVITY_LISTEN))
-        .then(|| crate::i18n::t(pick("notif.activity_listen", "notif.activity_listen_group", "notif.activity_listen_dm"), &[("user", user.as_str())]).to_string())
+        .then(|| phoenix_i18n::t(pick("notif.activity_listen", "notif.activity_listen_group", "notif.activity_listen_dm"), &[("user", user.as_str())]).to_string())
 }
 
 pub fn body(look: &dyn Lookup, c: &Chan, m: &api::Message) -> Option<String> {
     let forwarded = m.message_reference.as_ref().is_some_and(|r| r.kind == Some(MessageReferenceType::Forward));
     let stringified = if is_user_message(m.kind) { None } else { Some(system(look, c, m)?) };
     let mut r = if forwarded {
-        crate::t!("notif.forwarded").to_string()
+        phoenix_i18n::t!("notif.forwarded").to_string()
     } else if let Some(a) = activity_invite(look, c, m) {
         a
     } else if let Some(s) = m.sticker_items.first() {
-        crate::t!("notif.sticker", name = s.name).to_string()
+        phoenix_i18n::t!("notif.sticker", name = s.name).to_string()
     } else if m.kind.value() == PREMIUM_REFERRAL {
-        crate::t!("notif.premium_referral", username = plain_name(&m.author)).to_string()
+        phoenix_i18n::t!("notif.premium_referral", username = plain_name(&m.author)).to_string()
     } else if let Some(q) = poll_question(m) {
-        crate::t!("notif.poll", question = q).to_string()
+        phoenix_i18n::t!("notif.poll", question = q).to_string()
     } else if m.kind == MessageType::PollResult {
-        crate::t!("notif.poll_result", question = poll_result_question(m)).to_string()
+        phoenix_i18n::t!("notif.poll_result", question = poll_result_question(m)).to_string()
     } else if m.components.first().is_some_and(|x| x.type_id() == CHECKPOINT_CARD) {
-        crate::t!("notif.checkpoint").to_string()
+        phoenix_i18n::t!("notif.checkpoint").to_string()
     } else if let Some(text) = stringified {
         unparse(look, c, &text)
     } else {
@@ -317,7 +317,7 @@ fn group_label(cache: &Cache, c: &api::Channel, me: Option<api::Snowflake>) -> S
     let names: Vec<String> = c.recipients.iter().filter(|u| Some(u.id) != me).map(nick).collect();
     if names.is_empty() {
         let mine = cache.current_user().map(|u| u.display_name().to_owned()).unwrap_or_default();
-        return crate::t!("notif.group_of", name = mine).to_string();
+        return phoenix_i18n::t!("notif.group_of", name = mine).to_string();
     }
     names.join(", ")
 }
@@ -437,22 +437,22 @@ mod tests {
         let game = Some(serde_json::json!({"name": "Portal 2"}));
         let invite = |t: u64, app: Option<serde_json::Value>| api::Message { activity: Some(serde_json::json!({"type": t})), application: app, ..msg("") };
         let join = invite(1, game.clone());
-        assert_eq!(body(&f, &f.chans[&2], &join).unwrap(), crate::t!("notif.activity_join", user = "Alice du serveur", game = "Portal 2").to_string());
-        assert_eq!(body(&f, &group, &join).unwrap(), crate::t!("notif.activity_join_group", user = "alice", game = "Portal 2").to_string());
-        assert_eq!(body(&f, &dm, &join).unwrap(), crate::t!("notif.activity_join_dm", user = "alice", game = "Portal 2").to_string());
-        assert_eq!(body(&f, &dm, &invite(5, game.clone())).unwrap(), crate::t!("notif.activity_join_request", user = "alice", game = "Portal 2").to_string());
-        assert_eq!(body(&f, &dm, &invite(3, None)).unwrap(), crate::t!("notif.activity_listen_dm", user = "alice").to_string());
-        assert_eq!(body(&f, &f.chans[&2], &invite(3, None)).unwrap(), crate::t!("notif.activity_listen", user = "Alice du serveur").to_string());
+        assert_eq!(body(&f, &f.chans[&2], &join).unwrap(), phoenix_i18n::t!("notif.activity_join", user = "Alice du serveur", game = "Portal 2").to_string());
+        assert_eq!(body(&f, &group, &join).unwrap(), phoenix_i18n::t!("notif.activity_join_group", user = "alice", game = "Portal 2").to_string());
+        assert_eq!(body(&f, &dm, &join).unwrap(), phoenix_i18n::t!("notif.activity_join_dm", user = "alice", game = "Portal 2").to_string());
+        assert_eq!(body(&f, &dm, &invite(5, game.clone())).unwrap(), phoenix_i18n::t!("notif.activity_join_request", user = "alice", game = "Portal 2").to_string());
+        assert_eq!(body(&f, &dm, &invite(3, None)).unwrap(), phoenix_i18n::t!("notif.activity_listen_dm", user = "alice").to_string());
+        assert_eq!(body(&f, &f.chans[&2], &invite(3, None)).unwrap(), phoenix_i18n::t!("notif.activity_listen", user = "Alice du serveur").to_string());
         let spectate = api::Message { content: "x".into(), ..invite(2, game) };
         assert_eq!(body(&f, &dm, &spectate).unwrap(), "", "an app activity other than join falls back to nothing");
         let referral = api::Message { kind: MessageType::from(35), ..msg("ignored") };
-        assert_eq!(body(&f, &dm, &referral).unwrap(), crate::t!("notif.premium_referral", username = "alice").to_string());
+        assert_eq!(body(&f, &dm, &referral).unwrap(), phoenix_i18n::t!("notif.premium_referral", username = "alice").to_string());
         let card: api::Message = serde_json::from_value(serde_json::json!({
             "id": "1", "channel_id": "9", "content": "", "author": {"id": "10", "username": "alice"},
             "components": [{"type": 20, "id": 1}]
         }))
         .unwrap();
-        assert_eq!(body(&f, &dm, &card).unwrap(), crate::t!("notif.checkpoint").to_string());
+        assert_eq!(body(&f, &dm, &card).unwrap(), phoenix_i18n::t!("notif.checkpoint").to_string());
     }
 
     #[test]
@@ -492,9 +492,9 @@ mod tests {
         let c = &f.chans[&2];
         let mut m = msg("");
         m.attachments.push(api::Attachment { filename: "photo.png".into(), ..Default::default() });
-        assert_eq!(body(&f, c, &m).unwrap(), crate::t!("notif.uploaded", filename = "photo.png").to_string());
+        assert_eq!(body(&f, c, &m).unwrap(), phoenix_i18n::t!("notif.uploaded", filename = "photo.png").to_string());
         m.attachments[0].title = Some("Vacances".into());
-        assert_eq!(body(&f, c, &m).unwrap(), crate::t!("notif.uploaded", filename = "Vacances.png").to_string());
+        assert_eq!(body(&f, c, &m).unwrap(), phoenix_i18n::t!("notif.uploaded", filename = "Vacances.png").to_string());
         let mut e = msg("");
         e.embeds.push(api::Embed { title: Some("Titre".into()), description: Some("desc".into()), ..Default::default() });
         assert_eq!(body(&f, c, &e).unwrap(), "Titre desc");
@@ -504,13 +504,13 @@ mod tests {
         e.embeds[0].fields.push(api::EmbedField { name: "n".into(), value: "v".into(), inline: false });
         assert_eq!(body(&f, c, &e).unwrap(), "n v");
         let v = api::Message { flags: IS_VOICE_MESSAGE, ..msg("") };
-        assert_eq!(body(&f, c, &v).unwrap(), crate::t!("notif.voice").to_string());
+        assert_eq!(body(&f, c, &v).unwrap(), phoenix_i18n::t!("notif.voice").to_string());
         let mut fw = msg("texte");
         fw.message_reference = Some(api::MessageReference { kind: Some(MessageReferenceType::Forward), ..Default::default() });
-        assert_eq!(body(&f, c, &fw).unwrap(), crate::t!("notif.forwarded").to_string());
+        assert_eq!(body(&f, c, &fw).unwrap(), phoenix_i18n::t!("notif.forwarded").to_string());
         let mut p = msg("");
         p.poll = Some(serde_json::json!({"question": {"text": "Pizza ?"}}));
-        assert_eq!(body(&f, c, &p).unwrap(), crate::t!("notif.poll", question = "Pizza ?").to_string());
+        assert_eq!(body(&f, c, &p).unwrap(), phoenix_i18n::t!("notif.poll", question = "Pizza ?").to_string());
         let dm = Chan { id: 9, kind: ChannelType::Dm, name: String::new(), parent: None, guild: None };
         assert_eq!(body(&f, &dm, &msg("> -# *note*")).unwrap(), "> *note*");
         let unknown = api::Message { kind: MessageType::Call, ..msg("") };
@@ -524,26 +524,26 @@ mod tests {
         let sys = |kind: u8, content: &str| api::Message { kind: MessageType::from(kind), ..msg(content) };
         let mut call = sys(3, "");
         call.call = Some(api::MessageCall { participants: vec![api::Snowflake(10)], ended_timestamp: None });
-        assert_eq!(system(&f, c, &call).unwrap(), crate::t!("notif.call", username = "alice").to_string());
+        assert_eq!(system(&f, c, &call).unwrap(), phoenix_i18n::t!("notif.call", username = "alice").to_string());
         call.call.as_mut().unwrap().participants.push(api::Snowflake(99));
         assert!(system(&f, c, &call).is_none());
-        assert_eq!(system(&f, c, &sys(4, "nouveau")).unwrap(), crate::t!("notif.channel_rename", username = "alice", channel = "nouveau").to_string());
+        assert_eq!(system(&f, c, &sys(4, "nouveau")).unwrap(), phoenix_i18n::t!("notif.channel_rename", username = "alice", channel = "nouveau").to_string());
         let mut chans = f.chans.clone();
         chans.insert(7, chan(7, ChannelType::GuildForum, "forum", None));
         let post = chan(8, ChannelType::PublicThread, "post", Some(7));
         let forum = Fake { chans, users: f.users.clone(), nicks: f.nicks.clone() };
-        assert_eq!(system(&forum, &post, &sys(4, "titre")).unwrap(), crate::t!("notif.post_rename", username = "alice", channel = "titre").to_string());
-        assert_eq!(system(&f, c, &sys(5, "")).unwrap(), crate::t!("notif.group_icon", username = "alice").to_string());
+        assert_eq!(system(&forum, &post, &sys(4, "titre")).unwrap(), phoenix_i18n::t!("notif.post_rename", username = "alice", channel = "titre").to_string());
+        assert_eq!(system(&f, c, &sys(5, "")).unwrap(), phoenix_i18n::t!("notif.group_icon", username = "alice").to_string());
         for tier in 9..=11 {
-            assert_eq!(system(&f, c, &sys(tier, "")).unwrap(), crate::t!("notif.boost", username = "alice").to_string());
+            assert_eq!(system(&f, c, &sys(tier, "")).unwrap(), phoenix_i18n::t!("notif.boost", username = "alice").to_string());
         }
-        assert_eq!(system(&f, c, &sys(22, "")).unwrap(), crate::t!("notif.invite_reminder").to_string());
-        assert_eq!(system(&f, &f.chans[&3], &sys(21, "")).unwrap(), crate::t!("notif.thread_started", username = "alice", thread = "idée").to_string());
+        assert_eq!(system(&f, c, &sys(22, "")).unwrap(), phoenix_i18n::t!("notif.invite_reminder").to_string());
+        assert_eq!(system(&f, &f.chans[&3], &sys(21, "")).unwrap(), phoenix_i18n::t!("notif.thread_started", username = "alice", thread = "idée").to_string());
         let mut bot = sys(7, "");
         bot.author.bot = true;
-        assert_eq!(system(&f, c, &bot).unwrap(), crate::t!("notif.app_added", app = "alice").to_string());
+        assert_eq!(system(&f, c, &bot).unwrap(), phoenix_i18n::t!("notif.app_added", app = "alice").to_string());
         bot.actor = Some(user(11, "bob"));
-        assert_eq!(system(&f, c, &bot).unwrap(), crate::t!("notif.app_added_by", username = "bob", app = "alice").to_string());
+        assert_eq!(system(&f, c, &bot).unwrap(), phoenix_i18n::t!("notif.app_added_by", username = "bob", app = "alice").to_string());
         let mut am = sys(24, "brut");
         assert_eq!(system(&f, c, &am).unwrap(), "brut");
         am.embeds.push(api::Embed {
@@ -551,14 +551,14 @@ mod tests {
             fields: vec![api::EmbedField { name: "notification_type".into(), value: "interaction_blocked".into(), inline: false }],
             ..Default::default()
         });
-        assert_eq!(system(&f, c, &am).unwrap(), crate::t!("notif.automod_blocked", guild = "Aperture").to_string());
+        assert_eq!(system(&f, c, &am).unwrap(), phoenix_i18n::t!("notif.automod_blocked", guild = "Aperture").to_string());
         am.embeds[0].fields[0].value = "raid".into();
-        assert_eq!(system(&f, c, &am).unwrap(), crate::t!("notif.automod_unusual", guild = "Aperture").to_string());
+        assert_eq!(system(&f, c, &am).unwrap(), phoenix_i18n::t!("notif.automod_unusual", guild = "Aperture").to_string());
         let mut buy = sys(44, "");
         assert!(system(&f, c, &buy).is_none());
         buy.purchase_notification = Some(serde_json::json!({ "guild_product_purchase": { "product_name": "Pack" } }));
-        assert_eq!(system(&f, c, &buy).unwrap(), crate::t!("notif.purchase", username = "alice", product = "Pack").to_string());
-        assert_eq!(system(&f, c, &sys(37, "")).unwrap(), crate::t!("notif.security_off", username = "alice", guild = "Aperture").to_string());
+        assert_eq!(system(&f, c, &buy).unwrap(), phoenix_i18n::t!("notif.purchase", username = "alice", product = "Pack").to_string());
+        assert_eq!(system(&f, c, &sys(37, "")).unwrap(), phoenix_i18n::t!("notif.security_off", username = "alice", guild = "Aperture").to_string());
         assert!(system(&f, c, &sys(36, "x")).unwrap().contains("Aperture"));
         assert!(system(&f, c, &sys(33, "")).is_none());
         assert_eq!(system(&f, c, &sys(12, "suivi")).unwrap(), "suivi");

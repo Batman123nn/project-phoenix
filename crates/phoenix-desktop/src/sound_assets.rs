@@ -5,6 +5,31 @@ use std::sync::OnceLock;
 
 use phoenix_voice::audio::effects::Pcm;
 
+pub const VOICE_LIST: &[&str] = &[
+    "deafen",
+    "undeafen",
+    "mute",
+    "unmute",
+    "camera_on",
+    "camera_off",
+    "disconnect",
+    "ptt_start",
+    "ptt_stop",
+    "user_join",
+    "user_leave",
+    "user_moved",
+    "call_calling",
+    "stream_started",
+    "stream_ended",
+    "stream_user_joined",
+    "stream_user_left",
+    "activity_launch",
+    "activity_end",
+    "activity_user_join",
+    "activity_user_left",
+    "reconnect",
+];
+
 pub const KNOWN: &[(&str, &str)] = &[
     ("activity_end", "878f7e7f2b3bf972.mp3"),
     ("activity_launch", "a71f183dc4de32a3.mp3"),
@@ -106,7 +131,7 @@ const EOF_MAGIC: [u8; 8] = [0xd8, 0x41, 0x0d, 0x97, 0x45, 0x6f, 0xfa, 0xf4];
 const SPARSE_MAGIC: u64 = 0xeb97_bf01_6553_676b;
 
 pub fn out_dir() -> Option<PathBuf> {
-    crate::icons::out_dir().map(|d| d.with_file_name("sounds"))
+    phoenix_theme::icons::out_dir().map(|d| d.with_file_name("sounds"))
 }
 
 pub fn parse_bundle(js: &str) -> HashMap<String, String> {
@@ -143,9 +168,9 @@ pub fn table() -> &'static HashMap<String, String> {
     static T: OnceLock<HashMap<String, String>> = OnceLock::new();
     T.get_or_init(|| {
         let mut t: HashMap<String, String> = KNOWN.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect();
-        'caches: for cache in crate::icons::discord_caches() {
-            for (_, entry) in crate::icons::cache::js_entries(&cache).into_iter().filter(|(n, _)| n.starts_with("web.")).take(4) {
-                if let Some(js) = crate::icons::cache::read_body(&entry) {
+        'caches: for cache in phoenix_theme::icons::discord_caches() {
+            for (_, entry) in phoenix_theme::icons::cache::js_entries(&cache).into_iter().filter(|(n, _)| n.starts_with("web.")).take(4) {
+                if let Some(js) = phoenix_theme::icons::cache::read_body(&entry) {
                     let parsed = parse_bundle(&js);
                     if !parsed.is_empty() {
                         t.extend(parsed);
@@ -207,7 +232,7 @@ fn cached_assets() -> HashMap<String, PathBuf> {
 
 fn cached_with(ext: &str) -> HashMap<String, PathBuf> {
     let mut out = HashMap::new();
-    for cache in crate::icons::discord_caches() {
+    for cache in phoenix_theme::icons::discord_caches() {
         for e in std::fs::read_dir(&cache).into_iter().flatten().flatten() {
             let p = e.path();
             let mut head = [0u8; 512];
@@ -324,7 +349,7 @@ const PRELOAD: &[&str] = &["message1", "message3", "call_ringing"];
 pub fn init() {
     let Some(dir) = out_dir() else { return };
     let _ = std::thread::Builder::new().name("sound-extract".into()).spawn(move || {
-        let missing: Vec<&str> = PRELOAD.iter().chain(super::VOICE_LIST).copied().filter(|n| !dir.join(format!("{n}.mp3")).is_file()).collect();
+        let missing: Vec<&str> = PRELOAD.iter().chain(VOICE_LIST).copied().filter(|n| !dir.join(format!("{n}.mp3")).is_file()).collect();
         if missing.is_empty() {
             return;
         }

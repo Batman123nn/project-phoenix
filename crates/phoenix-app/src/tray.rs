@@ -9,7 +9,7 @@ use futures::{StreamExt, channel::mpsc};
 use gpui::{App, Global, WeakEntity};
 use zbus::object_server::SignalEmitter;
 
-pub mod activation;
+pub use phoenix_desktop::activation;
 
 static RUNNING: AtomicBool = AtomicBool::new(false);
 

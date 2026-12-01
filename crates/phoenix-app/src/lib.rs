@@ -3,7 +3,7 @@ pub mod app;
 pub mod app_menu;
 pub mod assets;
 pub mod auth;
-pub mod autostart;
+pub use phoenix_desktop::autostart;
 pub mod automation;
 pub mod backend;
 pub mod commands;
