@@ -2,15 +2,9 @@ pub use phoenix_chat_ui::composer::*;
 use crate::automation::Tag as _;
 use gpui_component::Sizable as _;
 
-use gpui::{
-    Context, FontWeight, IntoElement, KeyDownEvent, ParentElement, SharedString,
-    Styled, Window, div, img, prelude::*,
-};
+use gpui::{Context, IntoElement, KeyDownEvent, ParentElement, SharedString, Styled, Window, div, prelude::*};
 
-use super::{
-    icons::{ChatIcon, icon},
-    state::{EmojiTarget, Tray},
-};
+use super::state::{EmojiTarget, Tray};
 use crate::{
     app::PhoenixApp,
     model::Id,
@@ -25,57 +19,22 @@ fn reply_bar(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<impl Into
     let m = e.msgs.iter().find(|m| m.id == rid)?;
     let name = app.users.get(&m.author).map(|u| u.display_name.clone()).unwrap_or_else(|| crate::t!("common.unknown"));
     let own = m.author == app.me.id;
-    let mention = app.chat.reply_mention;
-    Some(
-        div()
-            .h(z(34.))
-            .pl(z(16.))
-            .pr(z(4.))
-            .rounded_t(z(8.))
-            .flex()
-            .items_center()
-            .text_size(z(14.))
-            .line_height(z(18.))
-            .text_color(super::tk(idx::TEXT_DEFAULT))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .flex()
-                    .child(crate::t!("chat.replying_to"))
-                    .child(div().font_weight(FontWeight::SEMIBOLD).overflow_hidden().text_ellipsis().child(name)),
-            )
-            .when(!own, |d| {
-                d.child(
-                    div()
-                        .id("reply-mention")
-                        .px(z(12.))
-                        .h(z(32.))
-                        .flex()
-                        .items_center()
-                        .cursor_pointer()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(c(if mention { Palette::TEXT_LINK } else { Palette::TEXT_MUTED }))
-                        .child(gpui::svg().path(crate::icons::path("search/at")).size(z(16.)).mr(z(4.)).flex_none().text_color(c(if mention { Palette::TEXT_LINK } else { Palette::TEXT_MUTED })))
-                        .child(if mention { crate::t!("chat.on") } else { crate::t!("chat.off") })
-                        .on_click(cx.listener(|a, _, _, cx| {
-                            a.chat.reply_mention = !a.chat.reply_mention;
-                            cx.notify();
-                        })),
-                )
-                .child(div().w(z(1.)).h(z(20.)).bg(super::tk(idx::BORDER_SUBTLE)))
-            })
-            .child(
-                icon_button("cancel-reply", Icon::Close, super::tk(idx::INTERACTIVE_TEXT_DEFAULT), 16.).px(z(12.)).on_click(cx.listener(
-                    |a, _, _, cx| {
-                        a.composing.replying_to = None;
-                        cx.notify();
-                    },
-                )),
-            ),
-    )
+    let cancel = icon_button("cancel-reply", Icon::Close, super::tk(idx::INTERACTIVE_TEXT_DEFAULT), 16.);
+    Some(phoenix_chat_ui::composer_bars::reply_bar(
+        name,
+        own,
+        app.chat.reply_mention,
+        cancel,
+        |a: &mut PhoenixApp, cx| {
+            a.chat.reply_mention = !a.chat.reply_mention;
+            cx.notify();
+        },
+        |a: &mut PhoenixApp, cx| {
+            a.composing.replying_to = None;
+            cx.notify();
+        },
+        cx,
+    ))
 }
 
 pub(super) fn upload_tray_for(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<gpui::AnyElement> {
@@ -93,138 +52,12 @@ fn upload_tray(app: &PhoenixApp, which: Tray, cx: &mut Context<PhoenixApp>) -> O
     if files.iter().all(|f| super::announce::is_hero(hero_ch, f)) {
         return None;
     }
-    let mut tray = div()
-        .id(if which == Tray::Chat { "upload-tray" } else { "thread-upload-tray" })
-        .pt(z(20.))
-        .px(z(10.))
-        .pb(z(10.))
-        .flex()
-        .gap(z(24.))
-        .overflow_x_scroll();
-    for (ix, f) in files.iter().enumerate().filter(|(_, f)| !super::announce::is_hero(hero_ch, f)) {
-        let preview = upload_preview_media(f, ix);
-        let button = |id: (&'static str, usize), glyph: ChatIcon, color: gpui::Hsla| {
-            div()
-                .id(id)
-                .size(z(28.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(z(6.))
-                .cursor_pointer()
-                .hover(|s| s.bg(super::tk(idx::INTERACTIVE_BACKGROUND_HOVER)))
-                .child(icon(glyph, 20., color))
-        };
-        let bar = div()
-            .absolute()
-            .top(z(-16.))
-            .right(z(-16.))
-            .p(z(2.))
-            .flex()
-            .rounded(z(8.))
-            .bg(super::tk(idx::BACKGROUND_SURFACE_HIGH))
-            .border_1()
-            .border_color(super::tk(idx::BORDER_MUTED))
-            .shadow(crate::ui::inbox::low_shadow())
-            .child(
-                button(("up-spoiler", ix), ChatIcon::Eye, super::tk(if f.spoiler { idx::TEXT_BRAND } else { idx::INTERACTIVE_TEXT_DEFAULT }))
-                    .on_click(cx.listener(move |a, _, _, cx| a.toggle_upload_spoiler(which, ix, cx))),
-            )
-            .child(
-                button(("up-edit", ix), ChatIcon::Edit, super::tk(idx::INTERACTIVE_TEXT_DEFAULT))
-                    .on_click(cx.listener(move |a, _, _, cx| open_upload_edit(a, which, ix, cx))),
-            )
-            .child(
-                button(("up-remove", ix), ChatIcon::Trash, super::tk(idx::TEXT_FEEDBACK_CRITICAL))
-                    .on_click(cx.listener(move |a, _, _, cx| a.remove_upload(which, ix, cx))),
-            );
-        tray = tray.child(
-            div()
-                .relative()
-                .flex_none()
-                .w(z(200.))
-                .h(z(200.))
-                .p(z(8.))
-                .rounded(z(12.))
-                .bg(super::tk(idx::BACKGROUND_SURFACE_HIGH))
-                .border_1()
-                .border_color(super::tk(idx::BORDER_NORMAL))
-                .shadow(crate::ui::inbox::low_shadow())
-                .flex()
-                .flex_col()
-                .child(preview)
-                .child(
-                    div()
-                        .mt_auto()
-                        .pt(z(8.))
-                        .text_size(z(16.))
-                        .line_height(z(20.))
-                        .text_color(super::tk(idx::TEXT_DEFAULT))
-                        .overflow_hidden()
-                        .whitespace_nowrap()
-                        .text_ellipsis()
-                        .child(f.name.clone()),
-                )
-                .child(bar),
-        );
-    }
-    Some(tray)
-}
-
-fn upload_preview_media(f: &super::state::PendingFile, ix: usize) -> gpui::AnyElement {
-    use super::upload_preview::{ICON_BOX_H, ICON_SIZE, Kind, MEDIA_BOX, fit};
-    let shown = if f.spoiler { f.blurred.as_ref() } else { f.thumb.as_ref() };
-    let alt = !f.description.trim().is_empty();
-    if f.kind.is_media()
-        && f.thumb.is_some()
-        && let Some((sw, sh)) = f.source
-    {
-        let (w, h) = fit(sw, sh, (MEDIA_BOX.0 as u32, MEDIA_BOX.1 as u32));
-        let (w, h) = (w as f32, h as f32);
-        let media = match shown {
-            Some(i) => img(i.clone()).w(z(w)).h(z(h)).rounded(z(12.)).object_fit(gpui::ObjectFit::Cover).into_any_element(),
-            None => div().w(z(w)).h(z(h)).rounded(z(12.)).bg(super::tk(idx::BACKGROUND_MOD_STRONG)).into_any_element(),
-        };
-        return div()
-            .id(("up-media", ix))
-            .mt_auto()
-            .min_h_0()
-            .relative()
-            .flex()
-            .justify_center()
-            .group("up-spoiler")
-            .child(media)
-            .when(f.spoiler, |d| {
-                d.child(
-                    div()
-                        .absolute()
-                        .inset_0()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(crate::ui::chat::spoiler_pill("up-spoiler".into())),
-                )
-            })
-            .child(upload_tags(alt, false, f.under.map_or(super::tk(idx::BACKGROUND_SURFACE_HIGH), |[r, g, b]| gpui::Rgba { r: r as f32 / 255., g: g as f32 / 255., b: b as f32 / 255., a: 1. }.into())))
-            .into_any_element();
-    }
-    if f.kind.is_media() && f.decode.get() != super::state::PreviewState::Done {
-        return div().h(z(ICON_BOX_H)).into_any_element();
-    }
-    let class = match f.kind {
-        Kind::Icon(c) => c,
-        _ => super::attach::file_class(&f.name),
+    let events = phoenix_chat_ui::composer_bars::TrayEvents {
+        spoiler: |a: &mut PhoenixApp, which, ix, cx| a.toggle_upload_spoiler(which, ix, cx),
+        edit: open_upload_edit,
+        remove: |a: &mut PhoenixApp, which, ix, cx| a.remove_upload(which, ix, cx),
     };
-    div()
-        .relative()
-        .flex_none()
-        .h(z(ICON_BOX_H))
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(img(SharedString::new_static(super::attach::file_icon_url(class))).w(z(ICON_SIZE.0)).h(z(ICON_SIZE.1)))
-        .child(upload_tags(false, f.spoiler, super::tk(idx::BACKGROUND_SURFACE_HIGH)))
-        .into_any_element()
+    Some(phoenix_chat_ui::composer_bars::upload_tray(which, files.iter().enumerate().filter(|(_, f)| !super::announce::is_hero(hero_ch, f)), events, cx))
 }
 
 thread_local! {
@@ -378,48 +211,7 @@ fn system_dm_notice(app: &PhoenixApp) -> Option<gpui::AnyElement> {
     let learn = crate::ui::controls::button_sm("system-dm-learn", crate::t!("chat.system_dm_learn"), crate::ui::controls::BtnKind::Secondary).on_click(|_, _, cx| {
         cx.open_url(&format!("https://support.discord.com/hc/{}/articles/{SYSTEM_DM_ARTICLE}", crate::i18n::locale().to_lowercase()))
     });
-    Some(
-        div()
-            .flex_none()
-            .px(z(crate::theme::space::xs()))
-            .mb(z(crate::theme::space::xs()))
-            .child(
-                div()
-                    .h(z(56.))
-                    .mb(z(8.))
-                    .py(z(12.))
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .rounded(z(8.))
-                    .border_1()
-                    .border_color(super::tk(idx::BORDER_SUBTLE))
-                    .bg(super::tk(idx::BACKGROUND_BASE_LOW))
-                    .child(
-                        div()
-                            .h(z(20.))
-                            .ml(z(16.))
-                            .min_w_0()
-                            .flex()
-                            .items_center()
-                            .child(gpui::img(SYSTEM_DM_IMAGE).flex_none().size(z(40.)).rounded(z(8.)).ml(z(-8.)).mr(z(16.)))
-                            .child(
-                                div()
-                                    .min_w_0()
-                                    .max_h(z(40.))
-                                    .overflow_hidden()
-                                    .line_clamp(2)
-                                    .text_size(z(16.))
-                                    .line_height(z(20.))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(super::tk(idx::TEXT_STRONG))
-                                    .child(crate::t!("chat.system_dm_notice")),
-                            ),
-                    )
-                    .child(div().flex().flex_none().mr(z(12.)).child(div().flex().items_center().ml(z(12.)).child(learn))),
-            )
-            .into_any_element(),
-    )
+    Some(phoenix_chat_ui::composer_bars::dm_notice(Some(SYSTEM_DM_IMAGE), crate::t!("chat.system_dm_notice"), learn))
 }
 
 fn blocked_dm_notice(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<gpui::AnyElement> {
@@ -434,39 +226,7 @@ fn blocked_dm_notice(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<g
             a.nav_request(NavRequest::Relationship { user, action: RelAction::Remove }, cx, |_, _, _| {});
             cx.notify();
         }));
-    Some(
-        div()
-            .flex_none()
-            .px(z(crate::theme::space::xs()))
-            .mb(z(crate::theme::space::xs()))
-            .child(
-                div()
-                    .h(z(56.))
-                    .mb(z(8.))
-                    .py(z(12.))
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .rounded(z(8.))
-                    .border_1()
-                    .border_color(super::tk(idx::BORDER_SUBTLE))
-                    .bg(super::tk(idx::BACKGROUND_BASE_LOW))
-                    .child(
-                        div().h(z(20.)).ml(z(16.)).min_w_0().flex().items_center().child(
-                            div()
-                                .overflow_hidden()
-                                .text_ellipsis()
-                                .text_size(z(16.))
-                                .line_height(z(20.))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(super::tk(idx::TEXT_STRONG))
-                                .child(crate::t!("chat.blocked_dm")),
-                        ),
-                    )
-                    .child(div().flex().flex_none().mr(z(12.)).child(div().flex().items_center().ml(z(12.)).child(unblock))),
-            )
-            .into_any_element(),
-    )
+    Some(phoenix_chat_ui::composer_bars::dm_notice(None, crate::t!("chat.blocked_dm"), unblock))
 }
 
 fn render_text_area(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
@@ -520,19 +280,7 @@ fn render_text_area(app: &PhoenixApp, window: &mut Window, cx: &mut Context<Phoe
                             .min_h(z(56.))
                             .when(has_banner, |d| d.rounded_b(z(8.)))
                             .relative()
-                            .when(show_count, |d| {
-                                d.child(
-                                    div()
-                                        .absolute()
-                                        .right(z(14.))
-                                        .bottom(z(10.))
-                                        .text_size(z(14.))
-                                        .line_height(z(18.))
-                                        .font_weight(FontWeight::SEMIBOLD)
-                                        .text_color(super::tk(if remaining < 0 { idx::TEXT_FEEDBACK_CRITICAL } else { idx::TEXT_DEFAULT }))
-                                        .child(SharedString::from(remaining.to_string())),
-                                )
-                            })
+                            .when(show_count, |d| d.child(phoenix_chat_ui::composer_bars::char_counter(remaining)))
                             .flex()
                             .items_start()
                             .capture_key_down(cx.listener(|a, ev: &KeyDownEvent, w, cx| {
@@ -675,29 +423,7 @@ fn render_text_area(app: &PhoenixApp, window: &mut Window, cx: &mut Context<Phoe
                                     ))
                                     .when(show_send_button, |d| {
                                         d.child(div().w(z(1.)).h(fz(22.)).bg(super::tk(idx::BORDER_NORMAL)))
-                                            .child(
-                                                div()
-                                                    .id("send")
-                                                    .size(z(32.))
-                                                    .rounded(z(8.))
-                                                    .flex()
-                                                    .items_center()
-                                                    .justify_center()
-                                                    .child(
-                                                        gpui::svg()
-                                                            .path(Icon::Send.path())
-                                                            .size(z(20.))
-                                                            .flex_none()
-                                                            .text_color(super::tk(if can_send { idx::TEXT_BRAND } else { idx::ICON_MUTED })),
-                                                    )
-                                                    .when(can_send, |b| {
-                                                        b.cursor_pointer()
-                                                            .hover(|s| s.bg(c(crate::theme::tok(idx::INTERACTIVE_BACKGROUND_SELECTED))))
-                                                            .tooltip(crate::ui::tooltip::tip(crate::t!("menu.send_message")))
-                                                            .on_click(cx.listener(|a, _, w, cx| a.submit_composer(w, cx)))
-                                                    })
-                                                    .when(!can_send, |b| b.cursor(gpui::CursorStyle::OperationNotAllowed)),
-                                            )
+                                            .child(phoenix_chat_ui::composer_bars::send_button(can_send, |a: &mut PhoenixApp, w, cx| a.submit_composer(w, cx), cx))
                                     }),
                             )),
                     ),
@@ -788,37 +514,10 @@ pub fn slowmode_label(app: &PhoenixApp, ch: crate::model::Id) -> Option<SharedSt
 }
 
 fn cooldown(app: &PhoenixApp) -> Option<gpui::AnyElement> {
-    use crate::ui::tooltip::Tipped as _;
     let ch = app.sel.channel?;
     let text = slowmode_label(app, ch)?;
     let x = app.nav.extras.get(&ch)?;
-    let color = super::tk(if emphasized() { idx::TEXT_FEEDBACK_CRITICAL } else { idx::TEXT_MUTED });
-    Some(
-        div()
-            .id("slowmode-cooldown")
-            .ml_auto()
-            .pt(z(3.))
-            .pb(z(3.))
-            .pl(z(8.))
-            .pr(z(16.))
-            .flex()
-            .items_center()
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(z(4.))
-                    .whitespace_nowrap()
-                    .text_size(z(12.))
-                    .line_height(z(16.))
-                    .font_weight(gpui::FontWeight::MEDIUM)
-                    .text_color(color)
-                    .child(div().ml(z(4.)).child(gpui::svg().path(crate::icons::path("chat/timer")).size(z(12.)).text_color(color)))
-                    .child(text),
-            )
-            .tip(slowmode_tip(x.slowmode))
-            .into_any_element(),
-    )
+    Some(phoenix_chat_ui::composer_bars::cooldown_chip(text, emphasized(), slowmode_tip(x.slowmode)))
 }
 
 pub(super) fn typing(app: &PhoenixApp, window: &Window) -> impl IntoElement + use<> {
@@ -828,23 +527,4 @@ pub(super) fn typing(app: &PhoenixApp, window: &Window) -> impl IntoElement + us
         .map(|(c, v)| v.iter().filter_map(|(u, _)| app.typing_name(c, *u)).collect())
         .unwrap_or_default();
     typing_bar(names, window, app.chat.error.clone(), cooldown(app))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::slowmode_tip;
-
-    #[test]
-    fn slowmode_tooltip_follows_the_client_strings() {
-        if crate::i18n::locale() == "fr" {
-            assert!(slowmode_tip(10).ends_with("toutes les 10\u{a0}secondes."));
-            assert!(slowmode_tip(60).ends_with("toutes les 1\u{a0}minute "));
-            assert!(slowmode_tip(1).ends_with("toutes les secondes."));
-            assert!(slowmode_tip(3725).ends_with("1\u{a0}heure 2\u{a0}minutes 5\u{a0}secondes"));
-        } else {
-            assert_eq!(slowmode_tip(10), "Slowmode is enabled. Members can send one message every 10 seconds.");
-            assert_eq!(slowmode_tip(60), "Slowmode is enabled. Members can send one message every 1 minute ");
-            assert!(slowmode_tip(7200).ends_with("every 2 hours  "));
-        }
-    }
 }

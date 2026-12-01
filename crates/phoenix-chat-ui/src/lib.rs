@@ -2,6 +2,7 @@ pub mod autocomplete;
 pub mod avatar_color;
 pub mod burst;
 pub mod composer;
+pub mod composer_bars;
 pub mod embed_rules;
 pub mod files;
 pub mod forward;
