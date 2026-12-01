@@ -1,7 +1,11 @@
+pub mod art;
 pub mod billing;
+pub mod boost;
 pub mod devices;
 pub mod emoticons;
+pub mod platforms;
 pub mod profile_activity;
+pub mod rewards;
 pub mod sessions;
 pub mod state;
 pub mod subscriptions;

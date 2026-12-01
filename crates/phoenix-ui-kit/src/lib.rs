@@ -6,6 +6,7 @@ pub mod context_menu;
 pub mod controls;
 pub mod deco;
 pub mod focus_ring;
+pub mod guild_icon;
 pub mod hover;
 pub mod hover_icon;
 pub mod icon;

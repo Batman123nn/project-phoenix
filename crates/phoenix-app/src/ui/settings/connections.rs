@@ -87,49 +87,7 @@ pub fn connect(app: &mut PhoenixApp, kind: &str, cx: &mut Context<PhoenixApp>) {
     .detach();
 }
 
-pub fn platform_label(kind: &str) -> &'static str {
-    match kind {
-        "riotgames" => "Riot Games",
-        "battlenet" => "Battle.net",
-        "bluesky" => "Bluesky",
-        "letterboxd" => "Letterboxd",
-        "paypal" => "PayPal",
-        "reddit" => "Reddit",
-        "steam" => "Steam",
-        "twitter" | "x" => "X",
-        "ebay" => "eBay",
-        "crunchyroll" => "Crunchyroll",
-        "playstation" => "PlayStation Network",
-        "spotify" => "Spotify",
-        "xbox" => "Xbox",
-        "amazonmusic" | "amazon-music" => "Amazon Music",
-        "bungie" => "Bungie.net",
-        "domain" => "Domain",
-        "epicgames" => "Epic Games",
-        "facebook" => "Facebook",
-        "github" => "GitHub",
-        "roblox" => "Roblox",
-        "twitch" => "Twitch",
-        "youtube" => "YouTube",
-        "instagram" => "Instagram",
-        "tiktok" => "TikTok",
-        "leagueoflegends" => "League of Legends",
-        "skype" => "Skype",
-        _ => "Connection",
-    }
-}
-
-pub fn shows_activity(kind: &str) -> bool {
-    matches!(kind, "spotify" | "xbox" | "playstation" | "playstation-stg" | "crunchyroll")
-}
-
-pub fn syncs_friends(kind: &str) -> bool {
-    matches!(kind, "facebook" | "contacts")
-}
-
-pub fn has_metadata(kind: &str) -> bool {
-    matches!(kind, "reddit" | "steam" | "letterboxd" | "bluesky" | "twitter" | "mastodon" | "ebay" | "paypal" | "tiktok")
-}
+pub use phoenix_settings_ui::platforms::{has_metadata, platform_label, shows_activity, syncs_friends};
 
 fn option_row(id: (&'static str, usize), label: SharedString, on: bool, dim: bool) -> gpui::Stateful<gpui::Div> {
     div()
@@ -222,7 +180,8 @@ fn card(acc: &LinkedAccount, ix: usize) -> gpui::Stateful<gpui::Div> {
 
 pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
     let list = linked_list(app, cx);
-    match super::rewards::render(cx) {
+    let has_xbox = get().unwrap_or_default().iter().any(|a| a.kind == "xbox");
+    match super::rewards::render(has_xbox, cx) {
         Some(card) => div().flex().flex_col().child(card).child(list).into_any_element(),
         None => list,
     }

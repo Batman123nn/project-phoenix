@@ -1,13 +1,13 @@
 use crate::theme::z;
 use gpui::{
-    AnyElement, Context, FontWeight, ImageSource, IntoElement, ParentElement, SharedString, Styled, Window, div,
-    img, prelude::*, px,
+    AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div,
+    prelude::*,
 };
 
 use crate::{
     app::PhoenixApp,
-    model::{Id, ImageRef},
-    theme::{DEFAULT_AVATAR, Palette, c, ca},
+    model::Id,
+    theme::{Palette, c, ca},
     ui::home::data::{InviteDialog, InvitePreview, NavReply, NavRequest, Overlay, RelationshipKind, invite_code},
 };
 
@@ -240,23 +240,7 @@ fn footer() -> gpui::Div {
     div().p(z(16.)).bg(c(Palette::BG_SECONDARY)).flex().justify_end().items_center().gap(z(8.))
 }
 
-pub fn guild_icon(icon: Option<&ImageRef>, name: &str, size: f32) -> AnyElement {
-    match icon {
-        Some(ImageRef::Url(u)) => img(ImageSource::from(u.clone())).size(px(size)).rounded(px(size * 0.3)).into_any_element(),
-        _ => div()
-            .size(px(size))
-            .rounded(px(size * 0.3))
-            .bg(c(DEFAULT_AVATAR[0]))
-            .flex()
-            .items_center()
-            .justify_center()
-            .text_color(gpui::white())
-            .text_size(px(size * 0.35))
-            .font_weight(FontWeight::SEMIBOLD)
-            .child(crate::model::acronym(name))
-            .into_any_element(),
-    }
-}
+pub use phoenix_ui_kit::guild_icon::guild_icon;
 
 pub(crate) fn preview_card(p: &InvitePreview) -> gpui::Div {
     let dot = |col: u32| div().size(z(8.)).rounded_full().bg(c(col));

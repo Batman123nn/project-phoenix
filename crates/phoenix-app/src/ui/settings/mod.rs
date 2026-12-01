@@ -1,12 +1,12 @@
 pub mod account;
 pub mod nested;
 pub use phoenix_settings_ui::sessions;
-pub mod art;
+pub use phoenix_settings_ui::art;
 pub mod authorized_apps;
 pub mod connections;
-mod rewards;
+use phoenix_settings_ui::rewards;
 pub use phoenix_settings_ui::billing;
-mod boost;
+use phoenix_settings_ui::boost;
 mod gift;
 mod games;
 mod game_media;
@@ -23,7 +23,7 @@ pub mod collectible_picker;
 pub mod collectibles;
 pub use phoenix_settings_ui::profile_activity;
 pub mod profile_widgets;
-mod view;
+pub(crate) mod view;
 pub(crate) mod voice;
 
 use gpui::{Context, SharedString, actions};
