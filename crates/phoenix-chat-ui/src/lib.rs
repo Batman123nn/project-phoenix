@@ -12,6 +12,7 @@ pub mod embed_rules;
 pub mod files;
 pub mod forward;
 pub mod game_mention;
+pub mod invite_embed;
 pub mod invite_kit;
 pub mod host;
 pub mod icons;
