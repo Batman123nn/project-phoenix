@@ -1,6 +1,5 @@
 use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
 use parking_lot::RwLock;
-use serde_json::Value;
 
 use crate::{
     app::PhoenixApp,
@@ -8,6 +7,7 @@ use crate::{
     ui::controls,
 };
 pub use phoenix_backend::types::connections::{LinkedAccount};
+pub use phoenix_backend::types::connections::{parse};
 
 static LIST: RwLock<Option<Vec<LinkedAccount>>> = RwLock::new(None);
 
@@ -18,33 +18,6 @@ pub fn get() -> Option<Vec<LinkedAccount>> {
 pub fn set(v: Vec<LinkedAccount>) {
     super::account::set_connections(v.len());
     *LIST.write() = Some(v);
-}
-
-pub fn parse(v: &Value) -> Vec<LinkedAccount> {
-    let s = |o: &Value, k: &str| o.get(k).and_then(Value::as_str).unwrap_or_default().to_owned();
-    let b = |o: &Value, k: &str| o.get(k).and_then(Value::as_bool).unwrap_or(false);
-    let u = |o: &Value, k: &str| o.get(k).and_then(Value::as_u64).unwrap_or(0) as u8;
-    v.as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|o| {
-            let kind = s(o, "type");
-            let name = s(o, "name");
-            if kind.is_empty() && name.is_empty() {
-                return None;
-            }
-            Some(LinkedAccount {
-                id: s(o, "id"),
-                kind,
-                name,
-                verified: b(o, "verified"),
-                visibility: u(o, "visibility"),
-                show_activity: b(o, "show_activity"),
-                friend_sync: b(o, "friend_sync"),
-                metadata_visibility: u(o, "metadata_visibility"),
-            })
-        })
-        .collect()
 }
 
 pub fn fetch(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {

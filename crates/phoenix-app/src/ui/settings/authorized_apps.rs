@@ -1,6 +1,5 @@
 use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
 use parking_lot::RwLock;
-use serde_json::Value;
 
 use crate::{
     app::PhoenixApp,
@@ -8,6 +7,7 @@ use crate::{
     ui::controls::{self, BtnKind},
 };
 pub use phoenix_backend::types::authorized_apps::{AuthorizedApp};
+pub use phoenix_backend::types::authorized_apps::{deauth_request, parse};
 
 const SOCIAL_LAYER_INTEGRATION_LIMITED: u64 = 1 << 10;
 const SOCIAL_LAYER_INTEGRATION: u64 = 1 << 27;
@@ -31,10 +31,6 @@ struct Pending {
 
 static APPS: RwLock<Option<Vec<AuthorizedApp>>> = RwLock::new(None);
 static CONFIRM: RwLock<Option<Pending>> = RwLock::new(None);
-
-pub fn deauth_request(token_id: u64) -> (&'static str, String) {
-    ("DELETE", format!("/oauth2/tokens/{token_id}"))
-}
 
 fn deauthorize(app: &PhoenixApp, token_id: u64, cx: &mut Context<PhoenixApp>) {
     let fut = app.backend.deauthorize_app(token_id);
@@ -106,30 +102,6 @@ pub fn get() -> Option<Vec<AuthorizedApp>> {
 pub fn set(mut v: Vec<AuthorizedApp>) {
     v.sort_by_key(|a| std::cmp::Reverse(a.token_id));
     *APPS.write() = Some(v);
-}
-
-pub fn parse(v: &Value) -> Vec<AuthorizedApp> {
-    let id = |v: Option<&Value>| v.and_then(Value::as_str).and_then(|s| s.parse().ok()).unwrap_or(0u64);
-    let s = |v: Option<&Value>| v.and_then(Value::as_str).unwrap_or_default().to_owned();
-    v.as_array()
-        .into_iter()
-        .flatten()
-        .map(|t| {
-            let a = t.get("application");
-            let g = |k: &str| a.and_then(|a| a.get(k));
-            AuthorizedApp {
-                token_id: id(t.get("id")),
-                app_id: id(g("id")),
-                name: s(g("name")),
-                icon: g("icon").and_then(Value::as_str).map(str::to_owned),
-                description: s(g("description")),
-                terms: g("terms_of_service_url").and_then(Value::as_str).is_some_and(|u| !u.is_empty()),
-                privacy: g("privacy_policy_url").and_then(Value::as_str).is_some_and(|u| !u.is_empty()),
-                scopes: t.get("scopes").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect(),
-                flags: g("flags").and_then(Value::as_u64).unwrap_or(0),
-            }
-        })
-        .collect()
 }
 
 pub fn fetch(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) {
