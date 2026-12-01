@@ -3,6 +3,7 @@ use serde_json::Value;
 
 use crate::theme::z;
 pub use phoenix_backend::types::profile_activity::{RecentGame};
+pub use phoenix_backend::types::profile_activity::{apply_icons};
 
 pub fn parse_outbox(v: &Value) -> Vec<RecentGame> {
     v.get("entries")
@@ -30,17 +31,6 @@ pub fn parse_outbox(v: &Value) -> Vec<RecentGame> {
             })
         })
         .collect()
-}
-
-pub fn apply_icons(games: &mut [RecentGame], apps: &Value) {
-    for a in apps.as_array().into_iter().flatten() {
-        let (Some(id), Some(icon)) = (a.get("id").and_then(Value::as_str).and_then(|s| s.parse::<u64>().ok()), a.get("icon").and_then(Value::as_str)) else {
-            continue;
-        };
-        for g in games.iter_mut().filter(|g| g.app_id == id) {
-            g.icon = Some(format!("https://cdn.discordapp.com/app-icons/{id}/{icon}.png?size=128").into());
-        }
-    }
 }
 
 pub fn ago(created: i64, now: i64) -> SharedString {

@@ -2,7 +2,6 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
 use gpui::{Context, SharedString};
-use serde_json::Value;
 
 use crate::app::PhoenixApp;
 pub use phoenix_backend::types::game_mention::{GameHit};

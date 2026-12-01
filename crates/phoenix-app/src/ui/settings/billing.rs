@@ -1,6 +1,7 @@
 use parking_lot::RwLock;
 use serde_json::Value;
 pub use phoenix_backend::types::billing::{Source, ReceiptIcon, Payment, Refund, History, Billing};
+pub use phoenix_backend::types::billing::{FIRST_PAGE, s, parse_sources, source_country, mark_default, parse_history, history_path};
 
 pub const POLICY_GIFT: u64 = 2;
 pub const POLICY_IN_GAME: u64 = 5;
@@ -13,7 +14,6 @@ fn parse_refund(v: &Value) -> Option<Refund> {
     Some(Refund { policy: r.get("policy").and_then(Value::as_u64).unwrap_or(0), eligible: r.get("eligible").and_then(Value::as_bool) == Some(true), window })
 }
 
-pub const FIRST_PAGE: u32 = 30;
 pub const NEXT_PAGE: u32 = 10;
 pub const PER_PAGE: usize = 10;
 
@@ -39,43 +39,6 @@ pub fn fetch(app: &crate::app::PhoenixApp, cx: &mut gpui::Context<crate::app::Ph
         }
     })
     .detach();
-}
-
-fn s(v: &Value, k: &str) -> String {
-    v.get(k).and_then(Value::as_str).unwrap_or_default().to_owned()
-}
-
-pub fn parse_sources(v: &Value) -> Vec<Source> {
-    v.as_array()
-        .into_iter()
-        .flatten()
-        .map(|p| {
-            let ty = p.get("type").and_then(Value::as_u64).unwrap_or(0);
-            let (brand, sub) = if ty == 2 {
-                ("PayPal".to_owned(), s(p, "email"))
-            } else {
-                let mut b = s(p, "brand");
-                if let Some(f) = b.get(0..1) {
-                    b = f.to_uppercase() + &b[1..];
-                }
-                (b, format!("•••• {}", s(p, "last_4")))
-            };
-            Source { brand, sub, default: p.get("default").and_then(Value::as_bool).unwrap_or(false) }
-        })
-        .collect()
-}
-
-pub fn source_country(v: &Value, fallback: Option<String>) -> Option<String> {
-    let arr = v.as_array()?;
-    let pick = arr.iter().find(|p| p.get("default").and_then(Value::as_bool) == Some(true)).or(arr.first());
-    pick.and_then(|p| p.get("billing_address")?.get("country")?.as_str().map(str::to_owned)).or(fallback)
-}
-
-pub fn mark_default(mut v: Vec<Source>) -> Vec<Source> {
-    if v.len() == 1 {
-        v[0].default = true;
-    }
-    v
 }
 
 fn group(n: u64) -> String {
@@ -159,21 +122,8 @@ pub fn parse_receipt(p: &Value) -> Payment {
     }
 }
 
-pub fn parse_history(v: &Value) -> History {
-    let receipts = v.get("receipts").and_then(Value::as_array).or_else(|| v.as_array()).into_iter().flatten().map(parse_receipt).collect();
-    let cursor = v.get("cursor").and_then(Value::as_str).map(str::to_owned);
-    History { receipts, cursor }
-}
-
 pub fn parse_payments(v: &Value) -> Vec<Payment> {
     parse_history(v).receipts
-}
-
-pub fn history_path(before: Option<&str>, limit: u32) -> String {
-    match before {
-        Some(c) => format!("/users/@me/billing/history?before={c}&limit={limit}"),
-        None => format!("/users/@me/billing/history?limit={limit}"),
-    }
 }
 
 pub fn num_pages(n: usize) -> usize {

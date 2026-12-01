@@ -2,8 +2,8 @@ use parking_lot::RwLock;
 use serde_json::Value;
 
 pub use phoenix_backend::types::subscriptions::{Member, Squad, Credit, Subs, Subscription};
+pub use phoenix_backend::types::subscriptions::{NITRO_APP, parse_credits};
 
-pub const NITRO_APP: &str = "521842831262875670";
 pub(super) const DISCORD_SUBSCRIPTIONS: &str = "https://discord.com/settings/subscriptions";
 pub(super) const DISCORD_BILLING: &str = "https://discord.com/settings/billing";
 
@@ -60,23 +60,6 @@ fn plan(id: &str) -> Option<(&'static str, u8, u32)> {
         "511651885459963904" => ("sp.su.plan_nitro_year", 2, 12),
         _ => return None,
     })
-}
-
-pub fn parse_credits(v: &Value) -> Vec<Credit> {
-    let mut out: Vec<Credit> = Vec::new();
-    for e in v.as_array().into_iter().flatten() {
-        if e.get("consumed").and_then(Value::as_bool) == Some(true) || e.get("deleted").and_then(Value::as_bool) == Some(true) {
-            continue;
-        }
-        let Some((key, tier, months)) = e.get("subscription_plan").and_then(|p| p.get("id")).and_then(Value::as_str).and_then(plan) else {
-            continue;
-        };
-        match out.iter_mut().find(|c| c.plan == key) {
-            Some(c) => c.months += months,
-            None => out.push(Credit { plan: key, tier, months }),
-        }
-    }
-    out
 }
 
 pub fn parse_members(v: &Value, me: u64) -> Squad {
