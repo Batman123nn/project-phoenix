@@ -8,6 +8,8 @@ Desktop platform glue. App state is reached only through the `DesktopHost` trait
 - `tts.rs`: text to speech engine (gating, formatting, spd-say, recording for tests). The per-message glue reading app state stays in the app.
 - `shortcuts.rs`: shortcut table, zoom steps, history, navigation helpers and the keyboard shortcuts help card.
 - `keymap.rs`: the shortcut actions, `bind_keys` for a key context, `bind_quit::<H>` wired to `DesktopHost::quit`, and the help, history, last server and main window state. The action handlers that act on app state stay in the app.
+- `keybinds.rs`: custom keybinds behind `KeybindHost`: recording, held keys, the Linux portal and Windows hotkey sync, global events and `stroke_string`. What each action does stays in the app.
+- `message_keys.rs`: focused message state, read aloud, message stepping, composer pass-through keys, server digits and `dispatch_global`.
 - `tray.rs`: StatusNotifierItem D-Bus item, menu, icons, and the state feed and command dispatch generic over `H: DesktopHost`.
 - `updater.rs`, `local_update.rs`: release check, install and changelog, with GPUI spawn helpers generic over the view type.
 - `deeplink/`, `autostart.rs`, `activation.rs`, `sound_assets.rs`: `discord://` links, login autostart, window activation, sound files from the local install.

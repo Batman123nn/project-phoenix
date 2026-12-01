@@ -1,12 +1,13 @@
 use std::cell::{Cell, RefCell};
 
-use gpui::{Context, KeyDownEvent, KeyUpEvent, Keystroke};
+use gpui::{Context, KeyDownEvent, KeyUpEvent};
 
 use super::VoiceControl;
 use super::prefs::{InputMode, prefs, update};
 use crate::app::PhoenixApp;
 
 pub use phoenix_voice_session::ptt::{base_key, label};
+pub(crate) use phoenix_desktop::keybinds::stroke_string;
 
 thread_local! {
     static RECORDING: Cell<bool> = const { Cell::new(false) };
@@ -19,24 +20,6 @@ pub fn is_recording() -> bool {
 
 pub fn set_recording(on: bool) {
     RECORDING.with(|r| r.set(on));
-}
-
-pub(crate) fn stroke_string(k: &Keystroke) -> String {
-    let mut parts = Vec::new();
-    if k.modifiers.control {
-        parts.push("ctrl");
-    }
-    if k.modifiers.alt {
-        parts.push("alt");
-    }
-    if k.modifiers.shift {
-        parts.push("shift");
-    }
-    if k.modifiers.platform {
-        parts.push("super");
-    }
-    parts.push(k.key.as_str());
-    parts.join("-")
 }
 
 pub fn on_key_down(app: &mut PhoenixApp, ev: &KeyDownEvent, cx: &mut Context<PhoenixApp>) {
@@ -88,7 +71,7 @@ mod tests {
 
     #[test]
     fn keystrokes_become_bindings() {
-        let k = Keystroke::parse("ctrl-a").unwrap();
+        let k = gpui::Keystroke::parse("ctrl-a").unwrap();
         assert_eq!(stroke_string(&k), "ctrl-a");
     }
 }
