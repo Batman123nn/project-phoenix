@@ -29,6 +29,7 @@ pub mod poll_view;
 pub mod popout_host;
 pub mod reactions;
 pub mod reply;
+pub mod rich_body;
 pub mod rich_input;
 pub mod row;
 pub mod safety_notice;
