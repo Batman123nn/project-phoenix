@@ -28,6 +28,7 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 phoenix-api = { path = "../phoenix-api" }
 phoenix-backend = { path = "../phoenix-backend" }
 phoenix-chat-ui = { path = "../phoenix-chat-ui" }
+phoenix-discord = { path = "../phoenix-discord" }
 phoenix-base = { path = "../phoenix-base" }
 phoenix-host = { path = "../phoenix-host" }
 phoenix-home-ui = { path = "../phoenix-home-ui" }

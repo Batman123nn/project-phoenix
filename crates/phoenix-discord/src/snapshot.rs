@@ -13,11 +13,10 @@ use phoenix_api::{
     gateway::{RawDispatchHook, RawPayload, ResumeState, events::Ready, expand, parse_dispatch},
 };
 
-use crate::{
-    backend::{AppEvent, ReadyData},
-    model::Id,
-    ui::home::data::NavEvent,
-};
+use phoenix_backend::backend::AppEvent;
+use phoenix_backend::backend::ReadyData;
+use phoenix_model::Id;
+use phoenix_backend::types::home::NavEvent;
 
 use super::{
     convert::{self, Adapter},
@@ -30,7 +29,7 @@ const JOURNAL_CAP: u64 = 48 * 1024 * 1024;
 const COMPACT_AT: usize = 8192;
 
 pub fn dir() -> Option<PathBuf> {
-    Some(crate::paths::cache_dir()?.join("session"))
+    Some(phoenix_base::paths::cache_dir()?.join("session"))
 }
 
 fn file(name: &str) -> Option<PathBuf> {
@@ -207,9 +206,9 @@ type Ui = (ReadyData, Vec<AppEvent>);
 fn load() -> Option<(Ui, Core)> {
     let t0 = std::time::Instant::now();
     let raw = fs::read_to_string(file("READY")?).ok()?;
-    crate::perf::span("snapshot_read", t0);
+    phoenix_base::perf::span("snapshot_read", t0);
     let GatewayEvent::Ready(ready) = parse_dispatch("READY", &raw) else { return None };
-    crate::perf::span("snapshot_parsed", t0);
+    phoenix_base::perf::span("snapshot_parsed", t0);
     drop(raw);
     let cache = Cache::default();
     let ev = GatewayEvent::Ready(ready);
@@ -228,9 +227,9 @@ fn load() -> Option<(Ui, Core)> {
     }
     let (last_seq, fresh) = replay(&cache, &mut adapter, &mut people, me);
     compact_people(&mut people, me);
-    crate::perf::span("snapshot_replayed", t0);
+    phoenix_base::perf::span("snapshot_replayed", t0);
     let data = convert::build_ready(&cache, &ready, &adapter.prefs);
-    crate::perf::span("snapshot_built", t0);
+    phoenix_base::perf::span("snapshot_built", t0);
     let mut events: Vec<AppEvent> = convert::self_activities(&ready).into_iter().collect();
     events.extend(convert::self_status(&ready));
     phoenix_api::rest::experiments::set_apex(ready.apex_experiments.as_ref());
@@ -363,7 +362,7 @@ mod tests {
 
     #[test]
     fn replayed_presence_keeps_only_the_last_state_per_user() {
-        use crate::model::Presence;
+        use phoenix_model::Presence;
         let me = Id(1);
         let pu = |u: u64, presence| AppEvent::PresenceUpdate { user: Id(u), presence };
         let acts = |u: u64| AppEvent::Activities { user: Id(u), activities: Vec::new() };

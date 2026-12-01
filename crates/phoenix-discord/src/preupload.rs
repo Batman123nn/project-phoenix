@@ -18,7 +18,7 @@ use phoenix_api::{
 };
 use tokio::sync::watch;
 
-use crate::backend::UploadProgress;
+use phoenix_backend::backend::UploadProgress;
 
 pub struct Pre {
     pub sent: Arc<AtomicU64>,

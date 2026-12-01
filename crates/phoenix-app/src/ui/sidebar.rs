@@ -15,6 +15,7 @@ use crate::{
     theme::{Palette, c, generated::idx, m, space, tok, z},
     ui::{badge, icon},
 };
+pub use crate::discord_backend::sidebar_rules::{keep_hidden_muted_category};
 
 fn t(i: usize) -> gpui::Hsla {
     c(tok(i))
@@ -39,10 +40,6 @@ pub fn drop_empty_categories(rows: &[SidebarRow], collapsed: &std::collections::
         })
         .map(|(_, r)| *r)
         .collect()
-}
-
-pub fn keep_hidden_muted_category(followed_by_channel: bool, collapsed: bool, children_muted: &[bool]) -> bool {
-    followed_by_channel || children_muted.is_empty() || (collapsed && children_muted.iter().any(|m| !m))
 }
 
 pub fn build_rows(app: &mut PhoenixApp) {

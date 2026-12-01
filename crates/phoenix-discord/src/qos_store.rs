@@ -22,7 +22,7 @@ fn update(map: &mut BTreeMap<String, String>, user: u64, data: Option<&str>) -> 
 }
 
 fn read() -> BTreeMap<String, String> {
-    crate::paths::config_file(FILE).and_then(|p| std::fs::read(p).ok()).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    phoenix_base::paths::config_file(FILE).and_then(|p| std::fs::read(p).ok()).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
 }
 
 pub(super) fn load(token: &str) -> Option<String> {
@@ -34,7 +34,7 @@ pub(super) fn save(user: u64, data: Option<&str>) {
     if !update(&mut map, user, data) {
         return;
     }
-    let Some(path) = crate::paths::config_file(FILE) else { return };
+    let Some(path) = phoenix_base::paths::config_file(FILE) else { return };
     let Ok(bytes) = serde_json::to_vec(&map) else { return };
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);

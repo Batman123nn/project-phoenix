@@ -2,11 +2,13 @@ use phoenix_api::{Cache, models as api};
 use serde_json::Value;
 
 use super::convert::{Prefs, id, sf};
-use crate::{
-    model::Id,
-    notifications::{Level, NotifyPrefs},
-    ui::inbox_unreads::{self as iu, Candidate, Entry, Kind, Notify},
-};
+use phoenix_model::Id;
+use phoenix_backend::types::notify_prefs::Level;
+use phoenix_backend::types::notify_prefs::NotifyPrefs;
+use phoenix_inbox_ui::inbox_unreads::Candidate;
+use phoenix_inbox_ui::inbox_unreads::Entry;
+use phoenix_inbox_ui::inbox_unreads::Kind;
+use phoenix_inbox_ui::inbox_unreads::Notify;
 
 const FAVORITED: u64 = 2048;
 const CH_UNREADS_ALL: u64 = 1024;
@@ -29,7 +31,7 @@ pub fn new_notifications(v: Option<&Value>) -> bool {
 }
 
 impl Ctx<'_> {
-    fn channel_pref(&self, g: u64, c: u64) -> Option<crate::notifications::ChannelPrefs> {
+    fn channel_pref(&self, g: u64, c: u64) -> Option<phoenix_backend::types::notify_prefs::ChannelPrefs> {
         self.notify.guilds.get(&g).and_then(|p| p.channels.get(&c)).copied()
     }
 
@@ -88,7 +90,7 @@ impl Ctx<'_> {
     fn joined(&self, g: u64) -> Option<u64> {
         let at = self.cache.guild(api::Snowflake(g))?.joined_at.clone()?;
         let ms = chrono::DateTime::parse_from_rfc3339(&at).ok()?.timestamp_millis();
-        Some(iu::snowflake_from_ms(ms.max(0) as u64))
+        Some(phoenix_inbox_ui::inbox_unreads::snowflake_from_ms(ms.max(0) as u64))
     }
 
     fn candidate(&self, c: &api::Channel) -> Candidate {
@@ -99,7 +101,7 @@ impl Ctx<'_> {
         let thread = c.kind.is_thread();
         let member = c.member.as_ref();
         let muted = match g {
-            Some(_) if thread => member.is_some_and(crate::notifications::mute_now),
+            Some(_) if thread => member.is_some_and(phoenix_backend::types::notify_prefs::mute_now),
             _ => self.notify.is_guild_or_category_or_channel_muted(g, c.id.0, c.parent_id.map(|p| p.0)),
         };
         let notify = match (g, thread) {
@@ -147,7 +149,7 @@ impl Ctx<'_> {
                 .collect();
             threads.sort_by_key(|t| t.id.0);
             for ch in super::convert::guild_channels(self.cache, sf(*g), &rc) {
-                if ch.kind == crate::model::ChannelKind::Category {
+                if ch.kind == phoenix_model::ChannelKind::Category {
                     continue;
                 }
                 let Some(c) = self.cache.channel(sf(ch.id)) else { continue };
@@ -157,6 +159,6 @@ impl Ctx<'_> {
                 }
             }
         }
-        iu::build(cands, now_ms)
+        phoenix_inbox_ui::inbox_unreads::build(cands, now_ms)
     }
 }

@@ -2,9 +2,11 @@ use reqwest::Method;
 use serde_json::{Map, Value, json};
 
 use super::{DiscordBackend, api_err, convert::sf};
-use crate::{backend::BoxFuture, model::Id, ui::settings::profile_editor::ProfilePatch};
+use phoenix_backend::backend::BoxFuture;
+use phoenix_model::Id;
+use phoenix_backend::types::profile_editor::ProfilePatch;
 
-pub(crate) fn bodies(guild: bool, p: &ProfilePatch) -> (Map<String, Value>, Map<String, Value>) {
+pub fn bodies(guild: bool, p: &ProfilePatch) -> (Map<String, Value>, Map<String, Value>) {
     let mut acct = Map::new();
     let mut prof = Map::new();
     if let Some(n) = &p.display_name {

@@ -10,14 +10,20 @@ use reqwest::Method;
 use serde_json::{Value, json};
 
 use super::convert::{self, id, sf};
-use crate::{
-    backend::{AppEvent, BackendError},
-    model::{self, Id, ImageRef},
-    ui::home::data::{
-        ChannelExtra, GuildFolder, InviteKind, InvitePreview, NavEvent, NavReply, NavRequest, RelAction, Relationship,
-        RelationshipKind,
-    },
-};
+use phoenix_backend::backend::AppEvent;
+use phoenix_backend::backend::BackendError;
+use phoenix_model::Id;
+use phoenix_model::ImageRef;
+use phoenix_backend::types::home::ChannelExtra;
+use phoenix_backend::types::home::GuildFolder;
+use phoenix_backend::types::home::InviteKind;
+use phoenix_backend::types::home::InvitePreview;
+use phoenix_backend::types::home::NavEvent;
+use phoenix_backend::types::home::NavReply;
+use phoenix_backend::types::home::NavRequest;
+use phoenix_backend::types::home::RelAction;
+use phoenix_backend::types::home::Relationship;
+use phoenix_backend::types::home::RelationshipKind;
 
 fn rel_kind(k: RelationshipType) -> Option<RelationshipKind> {
     Some(match k {
@@ -39,7 +45,7 @@ fn relationship(r: &api::Relationship) -> Option<Relationship> {
         user: id(r.user.as_ref().map(|u| u.id).or(r.user_id).unwrap_or(r.id)),
         kind,
         nickname: r.nickname.clone().filter(|n| !n.is_empty()).map(Into::into),
-        since: r.since.as_deref().and_then(crate::presence::iso_to_unix),
+        since: r.since.as_deref().and_then(crate::presence_parse::iso_to_unix),
         ignored: r.user_ignored,
         spam: r.is_spam_request,
         note: r.note.clone().filter(|n| !n.is_empty()).map(Into::into),
@@ -59,7 +65,7 @@ fn varint(b: &[u8], i: &mut usize) -> Option<u64> {
     None
 }
 
-pub(crate) fn fields(b: &[u8]) -> Vec<(u64, u8, &[u8], u64)> {
+pub fn fields(b: &[u8]) -> Vec<(u64, u8, &[u8], u64)> {
     let mut out = Vec::new();
     let mut i = 0;
     while i < b.len() {
@@ -129,19 +135,19 @@ pub fn sounds_dismissed(proto: &[u8]) -> HashMap<u64, u64> {
 pub fn quest_onboarding_dismissed(proto: &[u8]) -> bool {
     let Some(uc) = fields(proto).into_iter().find(|f| f.0 == 4 && f.1 == 2).map(|f| f.2) else { return false };
     let contents = fields(uc).into_iter().find(|f| f.0 == 1 && f.1 == 2).map(|f| f.2).unwrap_or_default();
-    crate::ui::quests_page::dismissed(contents, crate::ui::quests_page::QUEST_HOME_ENTRYPOINT_ONBOARDING)
+    phoenix_backend::rest::quests::dismissed(contents, phoenix_backend::rest::quests::QUEST_HOME_ENTRYPOINT_ONBOARDING)
 }
 
 pub fn sounds_seen(cache: &Cache, proto: &[u8]) -> Vec<(Id, u64)> {
     let dismissed = sounds_dismissed(proto);
-    let since = crate::ui::inbox_unreads::snowflake_from_ms(NEW_SOUNDS_SINCE_MS);
+    let since = phoenix_inbox_ui::inbox_unreads::snowflake_from_ms(NEW_SOUNDS_SINCE_MS);
     cache
         .guilds()
         .iter()
         .filter_map(|g| {
             let at = g.joined_at.as_deref()?;
             let ms = chrono::DateTime::parse_from_rfc3339(at).ok()?.timestamp_millis().max(0) as u64;
-            let joined = crate::ui::inbox_unreads::snowflake_from_ms(ms);
+            let joined = phoenix_inbox_ui::inbox_unreads::snowflake_from_ms(ms);
             Some((id(g.id), since.max(joined).max(dismissed.get(&g.id.0).copied().unwrap_or(0))))
         })
         .collect()
@@ -222,17 +228,17 @@ fn thread_member_muted(c: &api::Channel) -> bool {
     thread_member_mute(c).0
 }
 
-fn thread(c: &api::Channel) -> Option<model::Channel> {
+fn thread(c: &api::Channel) -> Option<phoenix_model::Channel> {
     if !c.kind.is_thread() || c.thread_metadata.as_ref().is_some_and(|m| m.archived) {
         return None;
     }
-    Some(model::Channel {
+    Some(phoenix_model::Channel {
         id: id(c.id),
         guild: c.guild_id.map(id),
         parent: c.parent_id.map(id),
         name: c.display_name().into(),
         topic: None,
-        kind: model::ChannelKind::Text,
+        kind: phoenix_model::ChannelKind::Text,
         position: 0,
         unread: false,
         muted: thread_member_muted(c),
@@ -241,7 +247,7 @@ fn thread(c: &api::Channel) -> Option<model::Channel> {
     })
 }
 
-pub(crate) fn is_everyone_denied(
+pub fn is_everyone_denied(
     kind: ChannelType,
     everyone_base: api::Permissions,
     everyone_ow: Option<&api::PermissionOverwrite>,
@@ -300,9 +306,9 @@ fn extra(cache: &Cache, c: &api::Channel) -> ChannelExtra {
     }
 }
 
-fn recent_of(m: &api::Message) -> crate::thread_recent::Recent {
+fn recent_of(m: &api::Message) -> phoenix_model::thread_recent::Recent {
     let name = m.member.as_ref().and_then(|mb| mb.nick.as_deref()).filter(|n| !n.is_empty()).unwrap_or(m.author.display_name());
-    crate::thread_recent::Recent {
+    phoenix_model::thread_recent::Recent {
         author: id(m.author.id),
         name: convert::collapse_ws(name).into(),
         avatar: convert::user(&m.author).avatar,
@@ -434,12 +440,12 @@ pub fn on_gateway(cache: &Cache, ev: &GatewayEvent) -> Vec<AppEvent> {
             }
         }
         GatewayEvent::MessageCreate(m) if cache.channel(m.channel_id).is_some_and(|c| c.kind.is_thread()) => {
-            crate::thread_recent::set(id(m.channel_id), recent_of(m));
+            phoenix_model::thread_recent::set(id(m.channel_id), recent_of(m));
         }
         GatewayEvent::Unknown { name, data } if name == "THREAD_LIST_SYNC" => {
             for m in data.get("most_recent_messages").and_then(Value::as_array).into_iter().flatten() {
                 if let Ok(m) = serde_json::from_value::<api::Message>(m.clone()) {
-                    crate::thread_recent::set(id(m.channel_id), recent_of(&m));
+                    phoenix_model::thread_recent::set(id(m.channel_id), recent_of(&m));
                 }
             }
             let joined: Vec<u64> =
@@ -568,7 +574,7 @@ fn invite_preview(v: &Value) -> InvitePreview {
             .and_then(Value::as_array)
             .map(|a| a.iter().filter_map(|f| f.as_str().map(str::to_owned)).collect())
             .unwrap_or_default(),
-        profile: v.get("profile").filter(|p| p.is_object()).map(crate::commands::guide::parse_profile),
+        profile: v.get("profile").filter(|p| p.is_object()).map(phoenix_backend::types::guide::parse_profile),
         splash,
         inviter_id: inviter_id.map(Id),
         inviter_username: s(u.and_then(|u| u.get("username"))).map(Into::into),
@@ -577,17 +583,17 @@ fn invite_preview(v: &Value) -> InvitePreview {
         recipients,
         event_name: s(v.get("guild_scheduled_event").and_then(|e| e.get("name"))).map(Into::into),
         recipient_users,
-        event: ev.and_then(crate::commands::parse_event),
+        event: ev.and_then(phoenix_backend::reducers::parse::parse_event),
         event_creator: ev.and_then(|e| e.get("creator")).filter(|c| c.is_object()).map(invite_user),
         target_type: v.get("target_type").and_then(Value::as_u64).map(|t| t as u8),
         target_user: v.get("target_user").filter(|u| u.is_object()).map(invite_user),
     }
 }
 
-fn invite_user(u: &Value) -> crate::ui::home::data::InviteUser {
+fn invite_user(u: &Value) -> phoenix_backend::types::home::InviteUser {
     let s = |k: &str| u.get(k).and_then(Value::as_str).filter(|x| !x.is_empty()).map(str::to_owned);
     let uid = u.get("id").and_then(snowflake);
-    crate::ui::home::data::InviteUser {
+    phoenix_backend::types::home::InviteUser {
         id: uid.map(Id),
         name: s("global_name").or_else(|| s("username")).unwrap_or_default().into(),
         avatar: match (uid, s("avatar")) {
@@ -630,7 +636,7 @@ pub async fn request(rest: RestClient, req: NavRequest) -> Result<NavReply, Back
                         fetched.extend(a);
                     }
                 }
-                crate::commands::guide::apply_games(&mut prof.games, &Value::Array(fetched));
+                phoenix_backend::types::guide::apply_games(&mut prof.games, &Value::Array(fetched));
             }
             NavReply::Invite(Box::new(p))
         }
@@ -652,20 +658,20 @@ pub async fn request(rest: RestClient, req: NavRequest) -> Result<NavReply, Back
             NavReply::Done
         }
         NavRequest::CreateGuild { name, icon, template, community } => {
-            let body = crate::ui::add_server::create_guild_body(&name, icon.as_deref(), template.as_deref(), community);
+            let body = phoenix_backend::rest::add_server::create_guild_body(&name, icon.as_deref(), template.as_deref(), community);
             match rest.request_json(Method::POST, "/guilds", Some(body)).await {
                 Ok(guild) => NavReply::Json(guild),
                 Err(e) if template_refused(&e) => {
-                    let plain = crate::ui::add_server::plain_create_guild_body(&name, icon.as_deref());
+                    let plain = phoenix_backend::rest::add_server::plain_create_guild_body(&name, icon.as_deref());
                     NavReply::Json(call(Method::POST, "/guilds".into(), Some(plain)).await?)
                 }
                 Err(e) => return Err(api_err(e)),
             }
         }
-        NavRequest::ResolveTemplate(code) => NavReply::Json(call(Method::GET, crate::ui::guild_template::resolve_path(&code), None).await?),
+        NavRequest::ResolveTemplate(code) => NavReply::Json(call(Method::GET, phoenix_backend::rest::guild_template::resolve_path(&code), None).await?),
         NavRequest::CreateFromTemplate { code, name, icon } => {
-            let body = crate::ui::guild_template::accept_body(&name, icon.as_deref());
-            NavReply::Json(call(Method::POST, crate::ui::guild_template::resolve_path(&code), Some(body)).await?)
+            let body = phoenix_backend::rest::guild_template::accept_body(&name, icon.as_deref());
+            NavReply::Json(call(Method::POST, phoenix_backend::rest::guild_template::resolve_path(&code), Some(body)).await?)
         }
         NavRequest::FetchOnboarding(g) => {
             let v = call(Method::GET, format!("/guilds/{}/onboarding", sf(g)), None).await?;
@@ -681,7 +687,7 @@ pub async fn request(rest: RestClient, req: NavRequest) -> Result<NavReply, Back
                 .duration_since(std::time::UNIX_EPOCH)
                 .map(|d| d.as_secs())
                 .unwrap_or(0);
-            let body = crate::ui::join_flow::onboarding_response_body(&options, &prompts, now);
+            let body = phoenix_backend::rest::join_flow::onboarding_response_body(&options, &prompts, now);
             call(Method::POST, format!("/guilds/{}/onboarding-responses", sf(guild)), Some(body)).await?;
             NavReply::Done
         }
@@ -690,7 +696,7 @@ pub async fn request(rest: RestClient, req: NavRequest) -> Result<NavReply, Back
             NavReply::Json(v)
         }
         NavRequest::SubmitMemberVerification { guild, version, rules } => {
-            let body = crate::ui::join_flow::member_verification_submit_body(&version, &rules);
+            let body = phoenix_backend::rest::join_flow::member_verification_submit_body(&version, &rules);
             call(Method::PUT, format!("/guilds/{}/requests/@me", sf(guild)), Some(body)).await?;
             NavReply::Done
         }
@@ -740,13 +746,13 @@ pub async fn request(rest: RestClient, req: NavRequest) -> Result<NavReply, Back
         }
         NavRequest::OpenDm(user) => {
             let c = rest.create_dm(sf(user)).await.map_err(api_err)?;
-            NavReply::Channel(model::Channel {
+            NavReply::Channel(phoenix_model::Channel {
                 id: id(c.id),
                 guild: None,
                 parent: None,
                 name: c.display_name().into(),
                 topic: None,
-                kind: model::ChannelKind::Text,
+                kind: phoenix_model::ChannelKind::Text,
                 position: 0,
                 unread: false,
                 muted: false,
@@ -805,9 +811,9 @@ pub async fn request(rest: RestClient, req: NavRequest) -> Result<NavReply, Back
     })
 }
 
-pub(crate) const BULK_ACK_BATCH: usize = 100;
+pub const BULK_ACK_BATCH: usize = 100;
 
-pub(crate) fn guild_read_states(cache: &Cache, reads: &convert::ReadCtx<'_>, guild: api::Snowflake, now_ms: u64) -> Vec<(u64, u64, u64)> {
+pub fn guild_read_states(cache: &Cache, reads: &convert::ReadCtx<'_>, guild: api::Snowflake, now_ms: u64) -> Vec<(u64, u64, u64)> {
     let event = cache.guild(guild).and_then(|g| reads.events.unread(&g)).map(|e| (guild.0, e, convert::READ_STATE_GUILD_EVENT));
     cache
         .guild_channels(guild)
@@ -816,7 +822,7 @@ pub(crate) fn guild_read_states(cache: &Cache, reads: &convert::ReadCtx<'_>, gui
         .filter(|c| super::ack_allowed(c.id.0))
         .filter_map(|c| {
             if matches!(c.kind, ChannelType::GuildForum | ChannelType::GuildMedia) {
-                return Some((c.id.0, crate::ui::inbox_unreads::snowflake_from_ms(now_ms), 0));
+                return Some((c.id.0, phoenix_inbox_ui::inbox_unreads::snowflake_from_ms(now_ms), 0));
             }
             let (unread, mentions) = reads.unread(c);
             (unread || mentions > 0).then_some((c.id.0, c.last_message_id?.0, 0))
@@ -825,7 +831,7 @@ pub(crate) fn guild_read_states(cache: &Cache, reads: &convert::ReadCtx<'_>, gui
         .collect()
 }
 
-pub(crate) fn bulk_ack_bodies(entries: &[(u64, u64, u64)]) -> Vec<Value> {
+pub fn bulk_ack_bodies(entries: &[(u64, u64, u64)]) -> Vec<Value> {
     entries
         .chunks(BULK_ACK_BATCH)
         .map(|c| {
@@ -838,7 +844,7 @@ pub(crate) fn bulk_ack_bodies(entries: &[(u64, u64, u64)]) -> Vec<Value> {
         .collect()
 }
 
-pub(crate) async fn bulk_ack(rest: &RestClient, entries: &[(u64, u64, u64)]) {
+pub async fn bulk_ack(rest: &RestClient, entries: &[(u64, u64, u64)]) {
     for body in bulk_ack_bodies(entries) {
         if rest.request_json(Method::POST, "/read-states/ack-bulk", Some(body)).await.is_err() {
             return;
@@ -847,7 +853,7 @@ pub(crate) async fn bulk_ack(rest: &RestClient, entries: &[(u64, u64, u64)]) {
     }
 }
 
-pub(crate) fn rel_request(user: u64, action: &RelAction) -> (Method, String, Option<Value>) {
+pub fn rel_request(user: u64, action: &RelAction) -> (Method, String, Option<Value>) {
     let one = format!("/users/@me/relationships/{user}");
     let all = "/users/@me/relationships".to_owned();
     match action {
@@ -858,16 +864,16 @@ pub(crate) fn rel_request(user: u64, action: &RelAction) -> (Method, String, Opt
         RelAction::Ignore => (Method::PUT, format!("/users/@me/relationships/{user}/ignore"), None),
         RelAction::ClearPending => (Method::DELETE, format!("{all}?relationship_type=3"), None),
         RelAction::ClearSpamAndIgnored => (Method::DELETE, format!("{all}?relationship_type=3"), Some(json!({ "filters": [1, 2] }))),
-        RelAction::AddByTag { tag, note } => (Method::POST, all, Some(crate::ui::home::add_friend::request_body(tag, note.as_deref()))),
+        RelAction::AddByTag { tag, note } => (Method::POST, all, Some(phoenix_home_ui::add_friend::request_body(tag, note.as_deref()))),
     }
 }
 
-pub(crate) fn message_request_call(channel: u64, accept: bool) -> (Method, String, Option<Value>) {
+pub fn message_request_call(channel: u64, accept: bool) -> (Method, String, Option<Value>) {
     let path = format!("/channels/{channel}/recipients/@me");
     if accept { (Method::PUT, path, Some(json!({ "consent_status": 2 }))) } else { (Method::DELETE, path, None) }
 }
 
-pub(crate) fn reject_batches(ids: &[Id]) -> Vec<(Method, String, Option<Value>)> {
+pub fn reject_batches(ids: &[Id]) -> Vec<(Method, String, Option<Value>)> {
     ids.chunks(50)
         .map(|c| {
             let ids: Vec<String> = c.iter().map(|i| i.0.to_string()).collect();
@@ -876,7 +882,7 @@ pub(crate) fn reject_batches(ids: &[Id]) -> Vec<(Method, String, Option<Value>)>
         .collect()
 }
 
-pub(crate) fn rel_context(action: &RelAction) -> Vec<(&'static str, String)> {
+pub fn rel_context(action: &RelAction) -> Vec<(&'static str, String)> {
     let location = match action {
         RelAction::AddByTag { .. } => "Add Friend",
         _ => "Friends",
@@ -909,8 +915,8 @@ async fn send_with_captcha(
     rest.request_json_with(m, path, body, &extra).await
 }
 
-fn add_friend_failure(e: &phoenix_api::Error) -> crate::ui::home::add_friend::Failure {
-    use crate::ui::home::add_friend::Failure;
+fn add_friend_failure(e: &phoenix_api::Error) -> phoenix_home_ui::add_friend::Failure {
+    use phoenix_home_ui::add_friend::Failure;
     match e {
         phoenix_api::Error::Api { status, body, raw } => Failure {
             status: *status,
@@ -918,7 +924,7 @@ fn add_friend_failure(e: &phoenix_api::Error) -> crate::ui::home::add_friend::Fa
             note_rejected: serde_json::from_str::<Value>(raw).ok().is_some_and(|v| v.get("note").is_some_and(|n| !n.is_null())),
         },
         phoenix_api::Error::RateLimited { .. } => Failure { status: 429, code: None, note_rejected: false },
-        phoenix_api::Error::CaptchaRequired { .. } => Failure { status: 400, code: Some(crate::ui::home::add_friend::CAPTCHA_FAILED), note_rejected: false },
+        phoenix_api::Error::CaptchaRequired { .. } => Failure { status: 400, code: Some(phoenix_home_ui::add_friend::CAPTCHA_FAILED), note_rejected: false },
         _ => Failure { status: 0, code: None, note_rejected: false },
     }
 }
@@ -1004,7 +1010,7 @@ mod rel_tests {
         let e = phoenix_api::Error::Api { status: 400, body: Box::default(), raw: r#"{"note":["bad"]}"#.into() };
         assert!(add_friend_failure(&e).note_rejected);
         let e = phoenix_api::Error::CaptchaRequired { sitekey: None, body: Box::default() };
-        assert_eq!(add_friend_failure(&e).code, Some(crate::ui::home::add_friend::CAPTCHA_FAILED));
+        assert_eq!(add_friend_failure(&e).code, Some(phoenix_home_ui::add_friend::CAPTCHA_FAILED));
     }
 
     #[test]

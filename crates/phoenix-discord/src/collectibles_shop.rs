@@ -1,5 +1,10 @@
 use super::{DiscordBackend, api_err};
-use crate::{backend::BoxFuture, ui::settings::collectibles::{Collectible, ShopCatalog, parse_product, parse_shop, promote}};
+use phoenix_backend::backend::BoxFuture;
+use phoenix_backend::types::collectibles::Collectible;
+use phoenix_backend::types::collectibles::ShopCatalog;
+use phoenix_backend::types::collectibles::parse_product;
+use phoenix_backend::types::collectibles::parse_shop;
+use phoenix_backend::types::collectibles::promote;
 
 impl DiscordBackend {
     pub(super) fn collectibles_shop_impl(&self) -> BoxFuture<ShopCatalog> {

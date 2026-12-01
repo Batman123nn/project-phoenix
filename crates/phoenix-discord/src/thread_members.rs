@@ -5,13 +5,14 @@ use serde_json::Value;
 use tokio::sync::oneshot;
 
 use super::{DiscordBackend, convert};
-use crate::{
-    backend::{AppEvent, BackendError, BoxFuture},
-    model::{Id, Member},
-};
+use phoenix_backend::backend::AppEvent;
+use phoenix_backend::backend::BackendError;
+use phoenix_backend::backend::BoxFuture;
+use phoenix_model::Id;
+use phoenix_model::Member;
 use convert::{id, sf};
 
-type Reply = (Vec<Member>, Vec<crate::model::User>);
+type Reply = (Vec<Member>, Vec<phoenix_model::User>);
 static PENDING: Mutex<Option<HashMap<u64, oneshot::Sender<Reply>>>> = Mutex::new(None);
 
 fn parse(data: &Value) -> Option<(u64, Reply)> {

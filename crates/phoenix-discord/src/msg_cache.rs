@@ -72,7 +72,7 @@ pub fn has_fresh(channel: u64) -> bool {
 
 fn urls_expired(msgs: &[api::Message]) -> bool {
     let now = chrono::Utc::now().timestamp();
-    let exp = |u: &str| crate::media::signed_url_expired(u, now);
+    let exp = |u: &str| phoenix_media::signed_url_expired(u, now);
     msgs.iter().any(|m| {
         m.attachments.iter().any(|a| exp(&a.url) || exp(&a.proxy_url))
             || m.embeds.iter().any(|e| {

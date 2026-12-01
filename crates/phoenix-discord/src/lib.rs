@@ -1,28 +1,34 @@
+pub mod actions_exec;
+pub mod commands_exec;
 pub mod convert;
-mod account;
-mod expressions;
+pub mod dave_key;
+pub mod message_store;
+pub mod presence_parse;
+pub mod sidebar_rules;
+pub mod squad;
+pub mod account;
+pub mod expressions;
 pub mod http;
-mod nav;
-mod people;
-mod profile_edit;
-mod profile_widgets;
-pub(crate) mod profile_games;
-mod collectibles_shop;
-mod thread_members;
-mod pins;
+pub mod nav;
+pub mod people;
+pub mod profile_edit;
+pub mod profile_widgets;
+pub mod profile_games;
+pub mod collectibles_shop;
+pub mod thread_members;
+pub mod pins;
 pub mod forum_unreads;
-mod member_list_id;
-mod history;
-mod inbox;
-mod msg_cache;
-mod snapshot;
-mod preupload;
-mod self_presence;
-mod qos_store;
-mod network;
-mod subscriptions;
-#[cfg(test)]
-pub(crate) use profile_edit::bodies as profile_edit_bodies;
+pub mod member_list_id;
+pub mod history;
+pub mod inbox;
+pub mod msg_cache;
+pub mod snapshot;
+pub mod preupload;
+pub mod self_presence;
+pub mod qos_store;
+pub mod network;
+pub mod subscriptions;
+pub use profile_edit::bodies as profile_edit_bodies;
 pub mod store;
 
 use std::{
@@ -40,10 +46,16 @@ use phoenix_api::{
 use phoenix_api::gateway::events as api_ready;
 use tokio::sync::mpsc::UnboundedReceiver;
 
-use crate::{
-    backend::{AccountStatus, AppEvent, Backend, BackendError, BoxFuture, Credentials, EventSink, ReadyData},
-    model::{Id, Message},
-};
+use phoenix_backend::backend::AccountStatus;
+use phoenix_backend::backend::AppEvent;
+use phoenix_backend::backend::Backend;
+use phoenix_backend::backend::BackendError;
+use phoenix_backend::backend::BoxFuture;
+use phoenix_backend::backend::Credentials;
+use phoenix_backend::backend::EventSink;
+use phoenix_backend::backend::ReadyData;
+use phoenix_model::Id;
+use phoenix_model::Message;
 use convert::{Adapter, Prefs, sf};
 use store::{KeyringStore, Secret, TokenStore};
 
@@ -67,18 +79,18 @@ fn first_field_error(v: &serde_json::Value) -> Option<String> {
 
 fn api_err(e: ApiError) -> BackendError {
     match &e {
-        ApiError::CaptchaRequired { .. } => err(crate::t!("login.captcha_failed").to_string()),
+        ApiError::CaptchaRequired { .. } => err(phoenix_i18n::t!("login.captcha_failed").to_string()),
         ApiError::Api { body, .. } if body.code == 50035 => err(
             body.errors.as_ref().and_then(first_field_error).filter(|m| !m.is_empty()).unwrap_or_else(|| {
-                if body.message.is_empty() { crate::t!("login.invalid").to_string() } else { body.message.clone() }
+                if body.message.is_empty() { phoenix_i18n::t!("login.invalid").to_string() } else { body.message.clone() }
             }),
         ),
         ApiError::Api { body, .. } if e.is_unauthorized() => {
-            err(if body.message.is_empty() { crate::t!("login.invalid").to_string() } else { body.message.clone() })
+            err(if body.message.is_empty() { phoenix_i18n::t!("login.invalid").to_string() } else { body.message.clone() })
         }
         _ if e.is_unauthorized() => err("Invalid token."),
         ApiError::RateLimited { retry_after, .. } => {
-            err(crate::t!("login.rate_limited", secs = retry_after.as_secs().max(1)).to_string())
+            err(phoenix_i18n::t!("login.rate_limited", secs = retry_after.as_secs().max(1)).to_string())
         }
         _ => err(e.to_string()),
     }
@@ -105,7 +117,7 @@ fn login_err(e: ApiError) -> BackendError {
         return BackendError::account(status);
     }
     if matches!(e, ApiError::Http(_)) {
-        return err(crate::t!("login.network_error").to_string());
+        return err(phoenix_i18n::t!("login.network_error").to_string());
     }
     api_err(e)
 }
@@ -119,7 +131,7 @@ struct Session {
     pending_acks: Mutex<HashSet<u64>>,
     subs: subscriptions::Subscriptions,
     last_typing: Mutex<Option<(u64, Instant)>>,
-    notify: Mutex<crate::notifications::NotifyPrefs>,
+    notify: Mutex<phoenix_backend::types::notify_prefs::NotifyPrefs>,
     new_notifications: bool,
     presence: Mutex<self_presence::Local>,
 }
@@ -130,7 +142,7 @@ struct Inner {
     session: Mutex<Option<Arc<Session>>>,
     mfa_ticket: Mutex<Option<Secret>>,
     mfa_instance: Mutex<Option<String>>,
-    mfa_opts: Mutex<crate::auth::MfaOptions>,
+    mfa_opts: Mutex<phoenix_backend::types::auth::MfaOptions>,
     suspended_token: Mutex<Option<Secret>>,
     remote_auth: Mutex<Option<tokio::task::AbortHandle>>,
     pre_rest: Mutex<Option<RestClient>>,
@@ -173,7 +185,6 @@ impl std::fmt::Debug for DiscordBackend {
 
 impl DiscordBackend {
     pub fn new() -> Self {
-        crate::voice::call::install_hooks();
         Self::with_store(Arc::new(KeyringStore))
     }
 
@@ -252,7 +263,7 @@ async fn store_op<T: Send + 'static>(
 async fn connect(inner: Arc<Inner>, token: Secret, remember: bool) -> Result<ReadyData, BackendError> {
     let adding = inner.session.lock().is_some();
     let t0 = Instant::now();
-    crate::perf::mark("connect_start");
+    phoenix_base::perf::mark("connect_start");
     let rest = RestClient::new(token.expose(), inner.props.clone());
     let mut cfg = GatewayConfig::new(token.expose());
     cfg.properties = inner.props.clone();
@@ -263,17 +274,17 @@ async fn connect(inner: Arc<Inner>, token: Secret, remember: bool) -> Result<Rea
     let core = if remember || adding { None } else { tokio::task::spawn_blocking(snapshot::take_core).await.ok().flatten() };
     if let Some(c) = &core {
         cfg.resume = c.resume.clone();
-        crate::perf::mark("gateway_resume_attempt");
+        phoenix_base::perf::mark("gateway_resume_attempt");
     }
     let (gateway, mut rx) = Gateway::spawn(cfg);
     if let Err(e) = rest.get_me().await {
         gateway.shutdown();
         return Err(api_err(e));
     }
-    crate::perf::span("rest_get_me", t0);
+    phoenix_base::perf::span("rest_get_me", t0);
     if let Some(snapshot::Core { cache, ready, adapter, .. }) = core {
         let data = convert::build_ready(&cache, &ready, &adapter.prefs);
-        crate::perf::span("resume_session_built", t0);
+        phoenix_base::perf::span("resume_session_built", t0);
         return Ok(start_session(&inner, rest, gateway, cache, &ready, adapter, rx, data));
     }
     let cache = Cache::default();
@@ -283,7 +294,7 @@ async fn connect(inner: Arc<Inner>, token: Secret, remember: bool) -> Result<Rea
             cache.apply(&ev);
             match ev {
                 GatewayEvent::Ready(r) => {
-                    crate::perf::span("gateway_ready", t0);
+                    phoenix_base::perf::span("gateway_ready", t0);
                     return Ok(r);
                 }
                 GatewayEvent::Fatal { code, reason } => return Err(err(convert::fatal_message(code, &reason))),
@@ -307,7 +318,7 @@ async fn connect(inner: Arc<Inner>, token: Secret, remember: bool) -> Result<Rea
         replace_session(&inner).await;
     }
     let uid = ready.user.id.0;
-    let acct = crate::saved_accounts::SavedAccount {
+    let acct = phoenix_model::saved_accounts::SavedAccount {
         id: uid,
         username: ready.user.username.clone(),
         global_name: ready.user.global_name.clone(),
@@ -322,13 +333,13 @@ async fn connect(inner: Arc<Inner>, token: Secret, remember: bool) -> Result<Rea
         if let Err(e) = store_op(&store, move |s| s.save_account(uid, &account_token)).await {
             tracing_warn(&format!("could not save the account to the keyring: {e}"));
         }
-        let _ = tokio::task::spawn_blocking(move || crate::saved_accounts::remember(acct)).await;
+        let _ = tokio::task::spawn_blocking(move || phoenix_model::saved_accounts::remember(acct)).await;
     });
 
     qos_store::save(ready.user.id.0, ready.qos_token.as_deref());
     let prefs = Prefs::from_ready(&ready);
     let data = convert::build_ready(&cache, &ready, &prefs);
-    crate::perf::span("ready_built", t0);
+    phoenix_base::perf::span("ready_built", t0);
     let adapter = Adapter::new(ready.user.id, prefs);
     let data = start_session(&inner, rest, gateway, cache, &ready, adapter, rx, data);
     if let Some(s) = inner.session.lock().clone() {
@@ -360,7 +371,7 @@ fn start_session(
     rx: UnboundedReceiver<GatewayEvent>,
     data: ReadyData,
 ) -> ReadyData {
-    crate::commands::set_session_id(&ready.session_id);
+    phoenix_backend::session::set_session_id(&ready.session_id);
     let adapter = Arc::new(Mutex::new(adapter));
     let session = Arc::new(Session {
         rest,
@@ -371,9 +382,9 @@ fn start_session(
         pending_acks: Mutex::new(HashSet::new()),
         subs: Default::default(),
         last_typing: Mutex::new(None),
-        notify: Mutex::new(crate::notifications::NotifyPrefs::from_ready_with_defaults(
+        notify: Mutex::new(phoenix_backend::types::notify_prefs::NotifyPrefs::from_ready_with_defaults(
             ready.user_guild_settings.as_ref(),
-            ready.guilds.iter().map(|g| (g.id.0, crate::notifications::Level::from_default(g.properties.default_message_notifications))).collect(),
+            ready.guilds.iter().map(|g| (g.id.0, phoenix_backend::types::notify_prefs::Level::from_default(g.properties.default_message_notifications))).collect(),
         )),
         new_notifications: inbox::new_notifications(ready.notification_settings.as_ref()),
         presence: Mutex::new(self_presence::Local::from_base64(ready.user_settings_proto.as_deref())),
@@ -475,9 +486,9 @@ async fn pump(inner: Arc<Inner>, s: Arc<Session>, mut rx: UnboundedReceiver<Gate
                 None => return,
             },
         };
-        let t0 = crate::perf::stamp();
+        let t0 = phoenix_base::perf::stamp();
         if let GatewayEvent::HeartbeatAck { latency } = &ev {
-            crate::perf::sample("gateway_heartbeat_ack", latency.as_secs_f64() * 1000.0, 10);
+            phoenix_base::perf::sample("gateway_heartbeat_ack", latency.as_secs_f64() * 1000.0, 10);
         }
         if !inner.session.lock().as_ref().is_some_and(|cur| Arc::ptr_eq(cur, &s)) {
             return;
@@ -523,13 +534,13 @@ async fn pump(inner: Arc<Inner>, s: Arc<Session>, mut rx: UnboundedReceiver<Gate
             *s.presence.lock() = self_presence::Local::from_base64(r.user_settings_proto.as_deref());
             self_presence::send(&s);
             pins::init(&s.cache);
-            let run_id = crate::notifications::reminders::restart();
+            let run_id = phoenix_backend::saved_reminders::restart();
             let (rest, cache) = (s.rest.clone(), s.cache.clone());
             tokio::spawn(async move {
-                crate::notifications::reminders::set(&rest.get_reminders().await.unwrap_or_default());
-                crate::notifications::reminders::run(cache, run_id).await;
+                phoenix_backend::saved_reminders::set(&rest.get_reminders().await.unwrap_or_default());
+                phoenix_backend::saved_reminders::run(cache, run_id).await;
             });
-            crate::commands::set_session_id(&r.session_id);
+            phoenix_backend::session::set_session_id(&r.session_id);
             qos_store::save(r.user.id.0, r.qos_token.as_deref());
             let prefs = Prefs::from_ready(r);
             let data = convert::build_ready(&s.cache, r, &prefs);
@@ -543,18 +554,18 @@ async fn pump(inner: Arc<Inner>, s: Arc<Session>, mut rx: UnboundedReceiver<Gate
             let selected_guild = selected.and_then(|c| s.cache.channel(c)).and_then(|c| c.guild_id);
             s.subs.new_session(&s.gateway, selected_guild);
             inner.emit(AppEvent::Connection(true));
-            inner.emit(AppEvent::Resync(crate::commands::Resync(data)));
+            inner.emit(AppEvent::Resync(phoenix_backend::types::commands::Resync(data)));
             nav::snapshot(&s.cache, r).into_iter().for_each(|e| inner.emit(e));
             for (g, mut ids) in authors {
                 ids.drain(..ids.len().saturating_sub(100));
                 ensure_authors(&inner, &s, api::Snowflake(g), ids);
             }
             if let Some(t0) = t0 {
-                crate::perf::span("gateway_pump_ready", t0);
+                phoenix_base::perf::span("gateway_pump_ready", t0);
             }
             continue;
         }
-        if let Some(e) = crate::commands::from_gateway(&ev) {
+        if let Some(e) = state::from_gateway(&ev) {
             inner.emit(AppEvent::Parity(e));
         }
         nav::on_gateway(&s.cache, &ev).into_iter().for_each(|e| inner.emit(e));
@@ -581,7 +592,7 @@ async fn pump(inner: Arc<Inner>, s: Arc<Session>, mut rx: UnboundedReceiver<Gate
             return;
         }
         if let Some(t0) = t0 {
-            crate::perf::sample("gateway_pump_event", t0.elapsed().as_secs_f64() * 1000.0, 500);
+            phoenix_base::perf::sample("gateway_pump_event", t0.elapsed().as_secs_f64() * 1000.0, 500);
         }
     }
 }
@@ -651,7 +662,7 @@ fn schedule_ack(s: &Arc<Session>, channel: api::Snowflake, msg: api::Snowflake) 
 }
 
 impl Backend for DiscordBackend {
-    fn notify_prefs(&self) -> Option<crate::notifications::NotifyPrefs> {
+    fn notify_prefs(&self) -> Option<phoenix_backend::types::notify_prefs::NotifyPrefs> {
         Some(self.inner.session.lock().as_ref()?.notify.lock().clone())
     }
 
@@ -679,7 +690,7 @@ impl Backend for DiscordBackend {
                     match res.map_err(login_err)? {
                         LoginResponse::Token { token, .. } => connect(inner, Secret::new(token), true).await,
                         LoginResponse::MfaRequired { ticket, totp, sms, backup, webauthn, login_instance_id, .. } => {
-                            account::mfa_required(&inner, ticket, login_instance_id, crate::auth::MfaOptions { totp, sms, backup, webauthn })
+                            account::mfa_required(&inner, ticket, login_instance_id, phoenix_backend::types::auth::MfaOptions { totp, sms, backup, webauthn })
                         }
                     }
                 }
@@ -694,7 +705,7 @@ impl Backend for DiscordBackend {
                 err("")
             })?;
             let Some(tok) = tok else { return Err(err("")) };
-            crate::perf::mark("keyring_loaded");
+            phoenix_base::perf::mark("keyring_loaded");
             *inner.pre_rest.lock() = Some(RestClient::new(tok.expose(), inner.props.clone()));
             let res = connect(inner.clone(), tok, false).await;
             if let Err(e) = &res
@@ -706,11 +717,11 @@ impl Backend for DiscordBackend {
         }))
     }
 
-    fn mfa_options(&self) -> crate::auth::MfaOptions {
+    fn mfa_options(&self) -> phoenix_backend::types::auth::MfaOptions {
         self.mfa_options_impl()
     }
 
-    fn login_mfa(&self, method: crate::auth::MfaMethod, code: String) -> BoxFuture<ReadyData> {
+    fn login_mfa(&self, method: phoenix_backend::types::auth::MfaMethod, code: String) -> BoxFuture<ReadyData> {
         self.login_mfa_impl(method, code)
     }
 
@@ -739,7 +750,7 @@ impl Backend for DiscordBackend {
         self.resend_phone_code_impl(login)
     }
 
-    fn suspended_hub(&self) -> BoxFuture<crate::backend::SuspendedHub> {
+    fn suspended_hub(&self) -> BoxFuture<phoenix_backend::backend::SuspendedHub> {
         self.suspended_hub_impl()
     }
 
@@ -757,11 +768,11 @@ impl Backend for DiscordBackend {
         }
     }
 
-    fn load_settings(&self) -> BoxFuture<crate::ui::settings::SyncedSettings> {
+    fn load_settings(&self) -> BoxFuture<phoenix_backend::types::synced::SyncedSettings> {
         self.load_settings_impl()
     }
 
-    fn save_settings(&self, patch: crate::ui::settings::SettingsPatch) -> BoxFuture<crate::ui::settings::SyncedSettings> {
+    fn save_settings(&self, patch: phoenix_backend::types::synced::SettingsPatch) -> BoxFuture<phoenix_backend::types::synced::SyncedSettings> {
         self.save_settings_impl(patch)
     }
 
@@ -769,17 +780,17 @@ impl Backend for DiscordBackend {
         self.inner.mfa_ticket.lock().is_some()
     }
 
-    fn parity(&self, req: crate::commands::ParityRequest) -> BoxFuture<crate::commands::ParityReply> {
+    fn parity(&self, req: phoenix_backend::types::commands::ParityRequest) -> BoxFuture<phoenix_backend::types::commands::ParityReply> {
         let posts_in = match &req {
-            crate::commands::ParityRequest::ArchivedThreads { channel } => Some(*channel),
-            crate::commands::ParityRequest::ForumPosts { forum, .. } => Some(*forum),
+            phoenix_backend::types::commands::ParityRequest::ArchivedThreads { channel } => Some(*channel),
+            phoenix_backend::types::commands::ParityRequest::ForumPosts { forum, .. } => Some(*forum),
             _ => None,
         };
         self.with_session(move |inner, s| async move {
             let sink = inner.clone();
-            let emit: crate::backend::EventSink = Arc::new(move |e| sink.emit(e));
-            let reply = crate::commands::exec::request(s.rest.clone(), req, emit).await?;
-            if let crate::commands::ParityReply::ForumPosts { ref posts, .. } = reply
+            let emit: phoenix_backend::backend::EventSink = Arc::new(move |e| sink.emit(e));
+            let reply = crate::commands_exec::request(s.rest.clone(), req, emit).await?;
+            if let phoenix_backend::types::commands::ParityReply::ForumPosts { ref posts, .. } = reply
                 && let Some(g) = posts_in.and_then(|c| s.cache.channel(sf(c))).and_then(|c| c.guild_id)
             {
                 let mut ids: Vec<api::Snowflake> = Vec::new();
@@ -813,7 +824,7 @@ impl Backend for DiscordBackend {
                     }
                 }
             }
-            if let crate::commands::ParityReply::Messages(ref msgs) = reply {
+            if let phoenix_backend::types::commands::ParityReply::Messages(ref msgs) = reply {
                 let mut by_guild: std::collections::HashMap<api::Snowflake, Vec<api::Snowflake>> = std::collections::HashMap::new();
                 for m in msgs {
                     if let Some(g) = s.cache.channel(sf(m.channel)).and_then(|c| c.guild_id) {
@@ -832,9 +843,9 @@ impl Backend for DiscordBackend {
         })
     }
 
-    fn action(&self, req: crate::actions::ActionRequest) -> BoxFuture<crate::actions::ActionReply> {
+    fn action(&self, req: phoenix_backend::types::actions::ActionRequest) -> BoxFuture<phoenix_backend::types::actions::ActionReply> {
         self.with_session(move |inner, s| async move {
-            use crate::actions::ActionRequest;
+            use phoenix_backend::types::actions::ActionRequest;
             use phoenix_api::rest::{guild_manage::AdminCall, guild_server::ServerCall};
 
             if let ActionRequest::Admin(AdminCall::Server(ServerCall::DeleteGuild { guild }))
@@ -843,11 +854,11 @@ impl Backend for DiscordBackend {
                 let owner = s.cache.guild(*guild).and_then(|g| g.owner_id());
                 let current_user = s.cache.current_user().map(|user| user.id);
                 if current_user.is_none() || owner != current_user {
-                    return Err(err(crate::t!("gs2.delete_owner_only").to_string()));
+                    return Err(err(phoenix_i18n::t!("gs2.delete_owner_only").to_string()));
                 }
             }
-            let emit: crate::backend::EventSink = Arc::new(move |e| inner.emit(e));
-            crate::actions::exec::request(s.rest.clone(), req, emit).await
+            let emit: phoenix_backend::backend::EventSink = Arc::new(move |e| inner.emit(e));
+            crate::actions_exec::request(s.rest.clone(), req, emit).await
         })
     }
 
@@ -861,7 +872,7 @@ impl Backend for DiscordBackend {
         Some(s.adapter.lock().prefs.mutes.opted_in.contains(&channel.0))
     }
 
-    fn inbox_unreads(&self, guild_order: &[Id]) -> Vec<crate::ui::inbox_unreads::Entry> {
+    fn inbox_unreads(&self, guild_order: &[Id]) -> Vec<phoenix_inbox_ui::inbox_unreads::Entry> {
         let Ok(s) = self.inner.session() else { return Vec::new() };
         let notify = s.notify.lock().clone();
         let adapter = s.adapter.lock();
@@ -912,7 +923,7 @@ impl Backend for DiscordBackend {
         s.cache.channel(sf(channel)).is_some_and(|c| c.member.is_some())
     }
 
-    fn thread_info(&self, thread: Id) -> Option<crate::model::ThreadInfo> {
+    fn thread_info(&self, thread: Id) -> Option<phoenix_model::ThreadInfo> {
         let s = self.inner.session().ok()?;
         let c = s.cache.channel(sf(thread))?;
         if !c.kind.is_thread() {
@@ -928,7 +939,7 @@ impl Backend for DiscordBackend {
         let md = c.thread_metadata.clone().unwrap_or_default();
         let member = c.member.as_ref();
         let mute = nav::thread_member_mute(&c);
-        Some(crate::model::ThreadInfo {
+        Some(phoenix_model::ThreadInfo {
             parent: c.parent_id.map(|p| Id(p.0)),
             owner: c.owner_id.map(|u| Id(u.0)),
             private: c.kind == api::ChannelType::PrivateThread,
@@ -1054,19 +1065,19 @@ impl Backend for DiscordBackend {
         g.member_count.is_some_and(|n| n < 10_000)
     }
 
-    fn forum_settings(&self, forum: Id) -> Option<crate::commands::ForumSettings> {
+    fn forum_settings(&self, forum: Id) -> Option<phoenix_backend::types::commands::ForumSettings> {
         let s = self.inner.session().ok()?;
-        s.cache.channel(sf(forum)).map(|c| crate::commands::ForumSettings::from_channel(&c))
+        s.cache.channel(sf(forum)).map(|c| phoenix_backend::types::commands::ForumSettings::from_channel(&c))
     }
 
-    fn forum_tags(&self, forum: Id) -> Vec<crate::commands::ForumTag> {
+    fn forum_tags(&self, forum: Id) -> Vec<phoenix_backend::types::commands::ForumTag> {
         let Ok(s) = self.inner.session() else { return Vec::new() };
         s.cache.channel(sf(forum)).map(|c| convert::forum_tags(&c)).unwrap_or_default()
     }
 
-    fn nav(&self, req: crate::ui::home::data::NavRequest) -> BoxFuture<crate::ui::home::data::NavReply> {
+    fn nav(&self, req: phoenix_backend::types::home::NavRequest) -> BoxFuture<phoenix_backend::types::home::NavReply> {
         self.with_session(move |_, s| async move {
-            if let crate::ui::home::data::NavRequest::AckGuilds(guilds) = &req
+            if let phoenix_backend::types::home::NavRequest::AckGuilds(guilds) = &req
                 && !acks_disabled()
             {
                 let now = chrono::Utc::now().timestamp_millis().max(0) as u64;
@@ -1084,7 +1095,7 @@ impl Backend for DiscordBackend {
                     entries
                 };
                 nav::bulk_ack(&s.rest, &entries).await;
-                return Ok(crate::ui::home::data::NavReply::Done);
+                return Ok(phoenix_backend::types::home::NavReply::Done);
             }
             nav::request(s.rest.clone(), req).await
         })
@@ -1112,8 +1123,8 @@ impl Backend for DiscordBackend {
         self.spawn(move |inner| async move {
             let tok = store_op(&inner.store, move |s| s.load_account(id)).await.map_err(err)?;
             let Some(tok) = tok else {
-                let _ = tokio::task::spawn_blocking(move || crate::saved_accounts::forget(id)).await;
-                return Err(err(crate::t!("accounts.switch_failed").to_string()));
+                let _ = tokio::task::spawn_blocking(move || phoenix_model::saved_accounts::forget(id)).await;
+                return Err(err(phoenix_i18n::t!("accounts.switch_failed").to_string()));
             };
             if let Some(s) = inner.session.lock().take() {
                 s.gateway.shutdown();
@@ -1128,7 +1139,7 @@ impl Backend for DiscordBackend {
                 && e.0 == "Invalid token."
             {
                 let _ = store_op(&inner.store, move |s| s.clear_account(id)).await;
-                let _ = tokio::task::spawn_blocking(move || crate::saved_accounts::forget(id)).await;
+                let _ = tokio::task::spawn_blocking(move || phoenix_model::saved_accounts::forget(id)).await;
             }
             res
         })
@@ -1151,7 +1162,7 @@ impl Backend for DiscordBackend {
 
     fn forget_account(&self, id: u64) -> BoxFuture<()> {
         self.spawn(move |inner| async move {
-            let _ = tokio::task::spawn_blocking(move || crate::saved_accounts::forget(id)).await;
+            let _ = tokio::task::spawn_blocking(move || phoenix_model::saved_accounts::forget(id)).await;
             store_op(&inner.store, move |s| s.clear_account(id)).await.map_err(err)
         })
     }
@@ -1199,7 +1210,7 @@ impl Backend for DiscordBackend {
         self.load_messages_impl(channel, before, limit)
     }
 
-    fn load_messages_at(&self, channel: Id, at: crate::backend::HistoryAt, limit: u32) -> BoxFuture<Vec<Message>> {
+    fn load_messages_at(&self, channel: Id, at: phoenix_backend::backend::HistoryAt, limit: u32) -> BoxFuture<Vec<Message>> {
         self.load_messages_at_impl(channel, at, limit)
     }
 
@@ -1223,7 +1234,7 @@ impl Backend for DiscordBackend {
             let t0 = Instant::now();
             let loaded = tokio::task::spawn_blocking(snapshot::take).await.ok().flatten();
             let (data, events) = loaded.ok_or_else(|| err(""))?;
-            crate::perf::span("snapshot_loaded", t0);
+            phoenix_base::perf::span("snapshot_loaded", t0);
             if inner.session.lock().is_none() {
                 events.into_iter().for_each(|e| inner.emit(e));
             }
@@ -1247,7 +1258,7 @@ impl Backend for DiscordBackend {
         self.with_session(move |_, s| async move {
             let mut msg = CreateMessage::text(content);
             msg.tts = true;
-            msg.nonce = Some(crate::ui::chat::pending::make_nonce().to_string());
+            msg.nonce = Some(phoenix_backend::rest::messages::make_nonce().to_string());
             let m = s.rest.send_message(sf(channel), msg).await.map_err(api_err)?;
             s.adapter.lock().mark_read(m.channel_id.0, m.id.0);
             Ok(convert::message(&m))
@@ -1261,9 +1272,9 @@ impl Backend for DiscordBackend {
         })
     }
 
-    fn patch_attachments(&self, channel: Id, msg: Id, attachments: Vec<crate::backend::AttachmentPatch>) -> BoxFuture<Message> {
+    fn patch_attachments(&self, channel: Id, msg: Id, attachments: Vec<phoenix_backend::backend::AttachmentPatch>) -> BoxFuture<Message> {
         self.with_session(move |_, s| async move {
-            let body = crate::backend::attachment_patch_body(&attachments);
+            let body = phoenix_backend::backend::attachment_patch_body(&attachments);
             let m = s.rest.patch_message_attachments(sf(channel), sf(msg), body).await.map_err(api_err)?;
             Ok(convert::message(&m))
         })
@@ -1291,9 +1302,9 @@ impl Backend for DiscordBackend {
         channel: Id,
         content: String,
         reply: Option<(Id, bool)>,
-        files: Vec<crate::backend::Upload>,
+        files: Vec<phoenix_backend::backend::Upload>,
         nonce: u64,
-        progress: Option<crate::backend::UploadProgress>,
+        progress: Option<phoenix_backend::backend::UploadProgress>,
     ) -> BoxFuture<Message> {
         self.with_session(move |_, s| async move {
             let mut msg = CreateMessage::text(content);
@@ -1372,7 +1383,7 @@ impl Backend for DiscordBackend {
         preupload::drop_key(key);
     }
 
-    fn send_voice_message(&self, channel: Id, voice: crate::backend::VoiceUpload, reply: Option<(Id, bool)>, nonce: u64) -> BoxFuture<Message> {
+    fn send_voice_message(&self, channel: Id, voice: phoenix_backend::backend::VoiceUpload, reply: Option<(Id, bool)>, nonce: u64) -> BoxFuture<Message> {
         use phoenix_voice::audio::voice_message as vm;
         self.with_session(move |_, s| async move {
             let mut msg = CreateMessage::text(String::new());
@@ -1402,7 +1413,7 @@ impl Backend for DiscordBackend {
         })
     }
 
-    fn guild_emojis(&self, guild: Id) -> Vec<crate::ui::pickers::types::GuildEmoji> {
+    fn guild_emojis(&self, guild: Id) -> Vec<phoenix_backend::types::pickers::GuildEmoji> {
         self.inner.session().map(|s| expressions::guild_emojis(&s, guild)).unwrap_or_default()
     }
     fn max_upload_size(&self, channel: Id) -> u64 {
@@ -1428,10 +1439,10 @@ impl Backend for DiscordBackend {
     fn has_premium(&self) -> bool {
         self.inner.session().ok().and_then(|s| s.cache.current_user()).is_none_or(|u| u.premium_type.unwrap_or(0) > 0)
     }
-    fn guild_stickers(&self, guild: Id) -> Vec<crate::ui::pickers::types::StickerData> {
+    fn guild_stickers(&self, guild: Id) -> Vec<phoenix_backend::types::pickers::StickerData> {
         self.inner.session().map(|s| expressions::guild_stickers(&s, guild)).unwrap_or_default()
     }
-    fn sticker_packs(&self) -> BoxFuture<Vec<crate::ui::pickers::types::StickerPackData>> {
+    fn sticker_packs(&self) -> BoxFuture<Vec<phoenix_backend::types::pickers::StickerPackData>> {
         self.with_session(|_, s| expressions::sticker_packs(s))
     }
     fn stop_ringing(&self, channel: Id) -> BoxFuture<()> {
@@ -1450,27 +1461,27 @@ impl Backend for DiscordBackend {
     fn greet_wave(&self, channel: Id, sticker: Id) -> BoxFuture<()> {
         self.with_session(move |_, s| expressions::greet_wave(s, channel, sticker))
     }
-    fn gif_trending(&self) -> BoxFuture<crate::ui::pickers::types::GifHome> {
+    fn gif_trending(&self) -> BoxFuture<phoenix_backend::types::pickers::GifHome> {
         self.with_session(|_, s| expressions::gif_trending(s))
     }
-    fn gif_trending_gifs(&self) -> BoxFuture<Vec<crate::ui::pickers::types::GifItem>> {
+    fn gif_trending_gifs(&self) -> BoxFuture<Vec<phoenix_backend::types::pickers::GifItem>> {
         self.with_session(|_, s| expressions::gif_trending_gifs(s))
     }
-    fn expression_frecency(&self) -> BoxFuture<crate::ui::pickers::types::Frecency> {
+    fn expression_frecency(&self) -> BoxFuture<phoenix_backend::types::pickers::Frecency> {
         self.with_session(|_, s| expressions::frecency(s))
     }
-    fn gif_search(&self, query: String) -> BoxFuture<Vec<crate::ui::pickers::types::GifItem>> {
+    fn gif_search(&self, query: String) -> BoxFuture<Vec<phoenix_backend::types::pickers::GifItem>> {
         self.with_session(move |_, s| expressions::gif_search(s, query))
     }
-    fn search_messages(&self, req: crate::ui::search::SearchRequest) -> BoxFuture<crate::ui::search::SearchPage> {
+    fn search_messages(&self, req: phoenix_backend::types::search::SearchRequest) -> BoxFuture<phoenix_backend::types::search::SearchPage> {
         self.with_session(move |inner, s| expressions::search(inner, s, req))
     }
 
-    fn set_reaction(&self, channel: Id, msg: Id, emoji: crate::model::Reaction, add: bool) -> BoxFuture<()> {
+    fn set_reaction(&self, channel: Id, msg: Id, emoji: phoenix_model::Reaction, add: bool) -> BoxFuture<()> {
         self.with_session(move |_, s| async move {
             let e = api::ReactionEmoji {
                 id: emoji.emoji_id.map(sf),
-                name: Some(crate::ui::chat::state::reaction_name(&emoji.emoji)),
+                name: Some(phoenix_backend::rest::messages::reaction_name(&emoji.emoji)),
                 animated: false,
             };
             if add {
@@ -1540,7 +1551,7 @@ impl Backend for DiscordBackend {
         })
     }
 
-    fn voice_control(&self, control: crate::voice::VoiceControl) -> BoxFuture<()> {
+    fn voice_control(&self, control: phoenix_backend::types::voice::VoiceControl) -> BoxFuture<()> {
         let s = self.inner.session.lock().clone();
         if let Some(v) = phoenix_backend::hooks::voice() {
             v.apply_control(s.as_ref().map(|s| &s.gateway), control);
@@ -1572,19 +1583,19 @@ impl Backend for DiscordBackend {
             s.subs.channel(&s.gateway, g, ch, vec![subscriptions::FIRST_RANGE], true);
         }
     }
-    fn thread_members(&self, thread: Id) -> BoxFuture<Vec<crate::model::Member>> {
+    fn thread_members(&self, thread: Id) -> BoxFuture<Vec<phoenix_model::Member>> {
         self.thread_members_impl(thread)
     }
-    fn user_profile(&self, user: Id, guild: Option<Id>) -> BoxFuture<crate::presence::Profile> {
+    fn user_profile(&self, user: Id, guild: Option<Id>) -> BoxFuture<phoenix_backend::types::presence::Profile> {
         self.people_profile(user, guild, true)
     }
-    fn user_profile_without_note(&self, user: Id, guild: Option<Id>) -> BoxFuture<crate::presence::Profile> {
+    fn user_profile_without_note(&self, user: Id, guild: Option<Id>) -> BoxFuture<phoenix_backend::types::presence::Profile> {
         self.people_profile(user, guild, false)
     }
-    fn guild_profile(&self, guild: Id) -> BoxFuture<crate::commands::guide::GuildProfile> {
+    fn guild_profile(&self, guild: Id) -> BoxFuture<phoenix_backend::types::guide::GuildProfile> {
         self.with_session(move |_, s| async move {
             let v = s.rest.guild_profile(sf(guild)).await.map_err(api_err)?;
-            let mut profile = crate::commands::guide::parse_profile(&v);
+            let mut profile = phoenix_backend::types::guide::parse_profile(&v);
             if profile.banner_hash.is_none() {
                 profile.banner_hash = s.cache.guild(sf(guild)).and_then(|g| g.properties.banner.clone());
             }
@@ -1599,28 +1610,28 @@ impl Backend for DiscordBackend {
     fn set_note(&self, user: Id, note: String) -> BoxFuture<()> {
         self.people_note(user, note)
     }
-    fn wishlist(&self, user: Id) -> BoxFuture<Vec<crate::ui::profile_wishlist::WishItem>> {
+    fn wishlist(&self, user: Id) -> BoxFuture<Vec<phoenix_backend::types::wishlist::WishItem>> {
         self.wishlist_impl(user)
     }
-    fn game_widgets(&self, user: Id) -> BoxFuture<Vec<crate::ui::profile_games::GameWidget>> {
+    fn game_widgets(&self, user: Id) -> BoxFuture<Vec<phoenix_backend::types::profile_games::GameWidget>> {
         self.game_widgets_impl(user)
     }
     fn wishlist_acked(&self, user: Id) -> BoxFuture<Option<i64>> {
         self.wishlist_acked_impl(user)
     }
-    fn games(&self, ids: Vec<u64>) -> BoxFuture<Vec<crate::ui::profile_games::Game>> {
+    fn games(&self, ids: Vec<u64>) -> BoxFuture<Vec<phoenix_backend::types::profile_games::Game>> {
         self.games_impl(ids)
     }
-    fn games_autocomplete(&self, query: String) -> BoxFuture<Vec<crate::ui::game_mention::GameHit>> {
+    fn games_autocomplete(&self, query: String) -> BoxFuture<Vec<phoenix_backend::types::game_mention::GameHit>> {
         self.games_autocomplete_impl(query)
     }
-    fn recent_activity(&self, user: Id) -> BoxFuture<Vec<crate::ui::settings::profile_activity::RecentGame>> {
+    fn recent_activity(&self, user: Id) -> BoxFuture<Vec<phoenix_settings_ui::profile_activity::RecentGame>> {
         self.recent_activity_impl(user)
     }
-    fn owned_collectibles(&self) -> BoxFuture<Vec<crate::ui::settings::collectibles::Collectible>> {
+    fn owned_collectibles(&self) -> BoxFuture<Vec<phoenix_backend::types::collectibles::Collectible>> {
         self.owned_collectibles_impl()
     }
-    fn collectibles_shop(&self) -> BoxFuture<crate::ui::settings::collectibles::ShopCatalog> {
+    fn collectibles_shop(&self) -> BoxFuture<phoenix_backend::types::collectibles::ShopCatalog> {
         self.collectibles_shop_impl()
     }
     fn shop_storefront(&self) -> BoxFuture<serde_json::Value> {
@@ -1636,14 +1647,14 @@ impl Backend for DiscordBackend {
         self.with_session(move |_, s| async move { s.rest.request_json(reqwest::Method::GET, "/quests/@me", None).await.map_err(api_err) })
     }
     fn quest_decision(&self) -> BoxFuture<serde_json::Value> {
-        self.with_session(move |_, s| async move { s.rest.request_json(reqwest::Method::GET, crate::ui::quest_bar::DECISION_PATH, None).await.map_err(api_err) })
+        self.with_session(move |_, s| async move { s.rest.request_json(reqwest::Method::GET, phoenix_backend::rest::quests::DECISION_PATH, None).await.map_err(api_err) })
     }
     fn quest_home_hero(&self) -> BoxFuture<serde_json::Value> {
-        let path = crate::ui::quests_page::home_hero_path();
+        let path = phoenix_backend::rest::quests::home_hero_path();
         self.with_session(move |_, s| async move { s.rest.request_json(reqwest::Method::GET, &path, None).await.map_err(api_err) })
     }
     fn discoverable_guilds(&self, category: Option<u32>, offset: u32) -> BoxFuture<serde_json::Value> {
-        let path = crate::ui::discovery::featured_path(category, offset);
+        let path = phoenix_backend::rest::discovery::featured_path(category, offset);
         self.with_session(move |_, s| async move { s.rest.request_json(reqwest::Method::GET, &path, None).await.map_err(api_err) })
     }
     fn discovery_categories(&self, locale: String) -> BoxFuture<serde_json::Value> {
@@ -1669,7 +1680,7 @@ impl Backend for DiscordBackend {
     }
     fn directory_get(&self, path: String) -> BoxFuture<serde_json::Value> {
         self.with_session(move |_, s| async move {
-            if !crate::ui::discovery::directory_path_allowed(&path) {
+            if !phoenix_backend::rest::discovery::directory_path_allowed(&path) {
                 return Err(BackendError(format!("directory_get refused: {path}")));
             }
             s.rest.request_json(reqwest::Method::GET, &path, None).await.map_err(api_err)
@@ -1690,14 +1701,14 @@ impl Backend for DiscordBackend {
     }
     fn lurk_guild(&self, guild: Id) -> BoxFuture<()> {
         self.with_session(move |_, s| async move {
-            let path = crate::ui::discovery::lurk_path(guild.0, &crate::commands::session_id());
+            let path = phoenix_backend::rest::discovery::lurk_path(guild.0, &phoenix_backend::session::session_id());
             s.rest.request_json(reqwest::Method::PUT, &path, Some(serde_json::json!({}))).await.map_err(api_err).map(|_| ())
         })
     }
     fn orbs_balance(&self) -> BoxFuture<Option<u64>> {
         self.orbs_balance_impl()
     }
-    fn collectible_product(&self, sku: u64) -> BoxFuture<Option<crate::ui::settings::collectibles::Collectible>> {
+    fn collectible_product(&self, sku: u64) -> BoxFuture<Option<phoenix_backend::types::collectibles::Collectible>> {
         self.collectible_product_impl(sku)
     }
     fn storefront_skus(&self, skus: Vec<u64>) -> BoxFuture<Vec<phoenix_api::rest::collectibles::LookSku>> {
@@ -1712,7 +1723,7 @@ impl Backend for DiscordBackend {
     fn game_shops(&self) -> BoxFuture<serde_json::Value> {
         self.with_session(move |_, s| async move {
             let cfg = s.rest.get_storefront_config().await.map_err(api_err)?;
-            let ids = crate::ui::shop_page::game_shop_ids(&cfg);
+            let ids = phoenix_backend::rest::shop::game_shop_ids(&cfg);
             if ids.is_empty() {
                 return Ok(serde_json::Value::Null);
             }
@@ -1723,22 +1734,22 @@ impl Backend for DiscordBackend {
     fn shop_search(&self, query: String) -> BoxFuture<serde_json::Value> {
         self.with_session(move |_, s| async move { s.rest.get_shop_search(&query).await.map_err(api_err) })
     }
-    fn authorized_apps(&self) -> BoxFuture<Option<Vec<crate::ui::settings::authorized_apps::AuthorizedApp>>> {
+    fn authorized_apps(&self) -> BoxFuture<Option<Vec<phoenix_backend::types::authorized_apps::AuthorizedApp>>> {
         self.authorized_apps_impl()
     }
-    fn user_connections(&self) -> BoxFuture<Option<Vec<crate::ui::settings::connections::LinkedAccount>>> {
+    fn user_connections(&self) -> BoxFuture<Option<Vec<phoenix_backend::types::connections::LinkedAccount>>> {
         self.user_connections_impl()
     }
     fn connection_authorize(&self, path: String) -> BoxFuture<Option<String>> {
         self.connection_authorize_impl(path)
     }
-    fn billing(&self) -> BoxFuture<Option<crate::ui::settings::billing::Billing>> {
+    fn billing(&self) -> BoxFuture<Option<phoenix_settings_ui::billing::Billing>> {
         self.billing_impl()
     }
-    fn billing_history(&self, before: Option<String>, limit: u32) -> BoxFuture<Option<crate::ui::settings::billing::History>> {
+    fn billing_history(&self, before: Option<String>, limit: u32) -> BoxFuture<Option<phoenix_settings_ui::billing::History>> {
         self.billing_history_impl(before, limit)
     }
-    fn subscriptions(&self) -> BoxFuture<Option<crate::ui::settings::subscriptions::Subs>> {
+    fn subscriptions(&self) -> BoxFuture<Option<phoenix_settings_ui::subscriptions::Subs>> {
         self.subscriptions_impl()
     }
     fn deauthorize_app(&self, token_id: u64) -> BoxFuture<()> {
@@ -1747,45 +1758,45 @@ impl Backend for DiscordBackend {
     fn account_standing(&self) -> BoxFuture<Option<u64>> {
         self.account_standing_impl()
     }
-    fn guild_affinities(&self) -> BoxFuture<Vec<crate::model::Id>> {
+    fn guild_affinities(&self) -> BoxFuture<Vec<phoenix_model::Id>> {
         self.guild_affinities_impl()
     }
-    fn user_affinities(&self) -> BoxFuture<Vec<crate::ui::home::friends::Affinity>> {
+    fn user_affinities(&self) -> BoxFuture<Vec<phoenix_backend::types::friends::Affinity>> {
         self.user_affinities_impl()
     }
-    fn guarded_write(&self, w: crate::actions::guard::GuardedWrite) -> BoxFuture<()> {
+    fn guarded_write(&self, w: phoenix_backend::guard::GuardedWrite) -> BoxFuture<()> {
         self.with_session(move |_, s| async move {
             s.rest.guarded_write(&w).await.map_err(api_err)?;
             Ok(())
         })
     }
-    fn auth_sessions(&self) -> BoxFuture<Option<Vec<crate::ui::settings::sessions::Session>>> {
+    fn auth_sessions(&self) -> BoxFuture<Option<Vec<phoenix_settings_ui::sessions::Session>>> {
         self.auth_sessions_impl()
     }
     fn logout_sessions(&self, hashes: Vec<String>) -> BoxFuture<()> {
         self.logout_sessions_impl(hashes)
     }
-    fn profile_widgets(&self, user: Id) -> BoxFuture<Vec<crate::ui::settings::profile_widgets::AppWidget>> {
+    fn profile_widgets(&self, user: Id) -> BoxFuture<Vec<phoenix_backend::types::profile_widgets::AppWidget>> {
         self.profile_widgets_impl(user)
     }
-    fn update_profile(&self, guild: Option<Id>, patch: crate::ui::settings::profile_editor::ProfilePatch) -> BoxFuture<()> {
+    fn update_profile(&self, guild: Option<Id>, patch: phoenix_backend::types::profile_editor::ProfilePatch) -> BoxFuture<()> {
         self.profile_update_impl(guild, patch)
     }
-    fn set_status(&self, status: crate::model::Presence, custom: Option<String>) -> BoxFuture<()> {
+    fn set_status(&self, status: phoenix_model::Presence, custom: Option<String>) -> BoxFuture<()> {
         self.people_status(status, custom)
     }
-    fn save_custom_status(&self, status: crate::model::Presence, draft: Option<crate::ui::modals::custom_status::StatusDraft>) -> BoxFuture<()> {
+    fn save_custom_status(&self, status: phoenix_model::Presence, draft: Option<phoenix_backend::types::status::StatusDraft>) -> BoxFuture<()> {
         self.people_custom_status(status, draft)
     }
     fn open_dm(&self, user: Id) -> BoxFuture<Id> {
         self.people_open_dm(user)
     }
-    fn soundboard_default_sounds(&self) -> BoxFuture<Vec<crate::model::SoundboardSound>> {
+    fn soundboard_default_sounds(&self) -> BoxFuture<Vec<phoenix_model::SoundboardSound>> {
         self.with_session(move |_, s| async move {
             let sounds = s.rest.soundboard_default_sounds().await.map_err(api_err)?;
             Ok(sounds
                 .into_iter()
-                .map(|x| crate::model::SoundboardSound {
+                .map(|x| phoenix_model::SoundboardSound {
                     id: Id(x.sound_id.0),
                     guild: x.guild_id.map(|g| Id(g.0)),
                     name: Some(x.name.into()),
@@ -1825,7 +1836,7 @@ impl Backend for DiscordBackend {
         self.with_session(move |_, s| async move { s.rest.play_entrance_sound(sf(channel)).await.map_err(api_err) })
     }
 
-    fn send_soundboard_sound(&self, channel: Id, sound: crate::model::SoundboardSound) -> BoxFuture<()> {
+    fn send_soundboard_sound(&self, channel: Id, sound: phoenix_model::SoundboardSound) -> BoxFuture<()> {
         self.with_session(move |_, s| async move {
             s.rest
                 .send_soundboard_sound(

@@ -2,11 +2,9 @@ use reqwest::Method;
 use serde_json::Value;
 
 use super::{DiscordBackend, api_err};
-use crate::{
-    backend::BoxFuture,
-    model::Id,
-    ui::settings::profile_widgets::{self as w, AppWidget},
-};
+use phoenix_backend::backend::BoxFuture;
+use phoenix_model::Id;
+use phoenix_backend::types::profile_widgets::AppWidget;
 
 impl DiscordBackend {
     pub(super) fn profile_widgets_impl(&self, user: Id) -> BoxFuture<Vec<AppWidget>> {
@@ -14,7 +12,7 @@ impl DiscordBackend {
             let uid = user.0;
             let prof = s.rest.request_json(Method::GET, &format!("/users/{uid}/profile"), None).await.map_err(api_err)?;
             let widgets = prof.get("widgets").and_then(Value::as_array).cloned().unwrap_or_default();
-            let apps = w::app_ids(&widgets);
+            let apps = phoenix_backend::types::profile_widgets::app_ids(&widgets);
             if apps.is_empty() {
                 return Ok(Vec::new());
             }
@@ -29,9 +27,9 @@ impl DiscordBackend {
                     continue;
                 };
                 if std::env::var_os("PHX_DEBUG_WIDGETS").is_some() {
-                    eprintln!("widget config shape {}", crate::discord_backend::profile_games::shape_of(&cfg));
+                    eprintln!("widget config shape {}", crate::profile_games::shape_of(&cfg));
                 }
-                if let Some(card) = w::build(app, &cfg, &w::identity_data(&ident, app)) {
+                if let Some(card) = phoenix_backend::types::profile_widgets::build(app, &cfg, &phoenix_backend::types::profile_widgets::identity_data(&ident, app)) {
                     out.push(AppWidget { order, ..card });
                 }
             }
@@ -39,19 +37,19 @@ impl DiscordBackend {
         })
     }
 
-    pub(super) fn owned_collectibles_impl(&self) -> BoxFuture<Vec<crate::ui::settings::collectibles::Collectible>> {
+    pub(super) fn owned_collectibles_impl(&self) -> BoxFuture<Vec<phoenix_backend::types::collectibles::Collectible>> {
         self.with_session(move |_, s| async move {
             let v = s
                 .rest
                 .request_json(Method::GET, "/users/@me/collectibles-purchases?variants_return_style=2", None)
                 .await
                 .map_err(api_err)?;
-            Ok(crate::ui::settings::collectibles::parse_purchases(&v))
+            Ok(phoenix_backend::types::collectibles::parse_purchases(&v))
         })
     }
 
-    pub(super) fn recent_activity_impl(&self, user: Id) -> BoxFuture<Vec<crate::ui::settings::profile_activity::RecentGame>> {
-        use crate::ui::settings::profile_activity as pa;
+    pub(super) fn recent_activity_impl(&self, user: Id) -> BoxFuture<Vec<phoenix_settings_ui::profile_activity::RecentGame>> {
+        use phoenix_settings_ui::profile_activity as pa;
         self.with_session(move |_, s| async move {
             let v = s
                 .rest

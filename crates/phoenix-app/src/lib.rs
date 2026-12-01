@@ -10,7 +10,7 @@ pub mod commands;
 pub mod deeplink;
 pub mod diagnostics;
 pub use phoenix_base::discord_cache;
-pub mod discord_backend;
+pub use phoenix_discord as discord_backend;
 pub use phoenix_model::grouping;
 pub use phoenix_model::guild_live;
 pub mod host;
@@ -148,6 +148,7 @@ pub fn init_deferred(cx: &mut App) {
 }
 
 fn init_base(cx: &mut App) {
+    voice::call::install_hooks();
     memory::init();
     gpui_component::init(cx);
     gpui::set_smooth_wheel_scroll(std::env::var_os("PHX_INSTANT_WHEEL").is_none());

@@ -142,7 +142,7 @@ fn late_sync_of_the_previous_channel_is_not_shown() {
     let rows_of = |out: &[AppEvent]| {
         out.iter().find_map(|x| match x {
             AppEvent::MemberListRows { rows, .. } => Some(rows.iter().filter_map(|r| match r {
-                crate::presence::ListEntry::Member(m, _) => Some(m.user.0),
+                phoenix_backend::types::presence::ListEntry::Member(m, _) => Some(m.user.0),
                 _ => None,
             }).collect::<Vec<_>>()),
             _ => None,
@@ -291,7 +291,7 @@ fn empty_categories_follow_the_client_rule() {
 
 #[test]
 fn hide_muted_keeps_the_client_category_headers() {
-    use crate::ui::sidebar::keep_hidden_muted_category as keep;
+    use crate::sidebar_rules::keep_hidden_muted_category as keep;
     assert!(keep(true, false, &[false]));
     assert!(keep(false, false, &[]));
     assert!(keep(false, true, &[]));

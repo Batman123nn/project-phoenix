@@ -4,11 +4,13 @@ use phoenix_api::{
 };
 
 use super::*;
-use crate::theme::Density;
-use crate::{
-    auth::{MfaMethod, MfaOptions, RemoteAuthUpdate},
-    ui::settings::{AppTheme, SettingsPatch, SyncedSettings},
-};
+use phoenix_theme::Density;
+use phoenix_backend::types::auth::MfaMethod;
+use phoenix_backend::types::auth::MfaOptions;
+use phoenix_backend::types::auth::RemoteAuthUpdate;
+use phoenix_theme::AppTheme;
+use phoenix_backend::types::synced::SettingsPatch;
+use phoenix_backend::types::synced::SyncedSettings;
 
 pub(super) fn mfa_required(inner: &Inner, ticket: String, login_instance_id: Option<String>, opts: MfaOptions) -> Result<ReadyData, BackendError> {
     *inner.mfa_ticket.lock() = Some(Secret::new(ticket));
@@ -31,11 +33,11 @@ pub(super) fn open_browser(url: &str) {
 
 fn captcha_text() -> phoenix_api::captcha::PageText {
     phoenix_api::captcha::PageText {
-        lang: crate::i18n::locale().split(['-', '_']).next().unwrap_or("en").to_owned(),
-        title: crate::t!("captcha.title").to_string(),
-        subtitle: crate::t!("captcha.subtitle").to_string(),
-        done: crate::t!("captcha.done").to_string(),
-        cancel: crate::t!("common.cancel").to_string(),
+        lang: phoenix_i18n::locale().split(['-', '_']).next().unwrap_or("en").to_owned(),
+        title: phoenix_i18n::t!("captcha.title").to_string(),
+        subtitle: phoenix_i18n::t!("captcha.subtitle").to_string(),
+        done: phoenix_i18n::t!("captcha.done").to_string(),
+        cancel: phoenix_i18n::t!("common.cancel").to_string(),
     }
 }
 
@@ -74,8 +76,8 @@ fn phone_err(e: ApiError) -> BackendError {
     }
 }
 
-pub(super) fn violation(c: phoenix_api::rest::auth::SafetyClassification) -> Option<crate::backend::Violation> {
-    Some(crate::backend::Violation {
+pub(super) fn violation(c: phoenix_api::rest::auth::SafetyClassification) -> Option<phoenix_backend::backend::Violation> {
+    Some(phoenix_backend::backend::Violation {
         id: c.id.parse().ok()?,
         description: c.description,
         expires: c
@@ -91,24 +93,24 @@ pub(super) fn violation(c: phoenix_api::rest::auth::SafetyClassification) -> Opt
     })
 }
 
-fn flagged(f: phoenix_api::rest::auth::SafetyFlaggedContent) -> Option<crate::backend::FlaggedMessage> {
-    let attachments: Vec<String> = f.attachments.into_iter().map(|a| a.filename).filter(|n| crate::backend::flagged_media(n)).collect();
+fn flagged(f: phoenix_api::rest::auth::SafetyFlaggedContent) -> Option<phoenix_backend::backend::FlaggedMessage> {
+    let attachments: Vec<String> = f.attachments.into_iter().map(|a| a.filename).filter(|n| phoenix_backend::backend::flagged_media(n)).collect();
     if f.kind != "message" || (f.content.is_empty() && attachments.is_empty()) {
         return None;
     }
-    Some(crate::backend::FlaggedMessage { content: f.content, attachments })
+    Some(phoenix_backend::backend::FlaggedMessage { content: f.content, attachments })
 }
 
 fn review_err(e: ApiError) -> BackendError {
     match &e {
-        ApiError::Api { body, .. } if body.code == crate::backend::DSA_APPEAL_REQUEST_DEFLECTION => err(crate::t!("login.appeal.not_eligible").to_string()),
-        _ => err(crate::t!("login.appeal.error").to_string()),
+        ApiError::Api { body, .. } if body.code == phoenix_backend::backend::DSA_APPEAL_REQUEST_DEFLECTION => err(phoenix_i18n::t!("login.appeal.not_eligible").to_string()),
+        _ => err(phoenix_i18n::t!("login.appeal.error").to_string()),
     }
 }
 
 pub(super) fn hub_err(e: ApiError) -> BackendError {
     match &e {
-        ApiError::Api { status: 400, body, .. } if body.code == 20087 => err(crate::backend::SUSPENDED_EXPIRED),
+        ApiError::Api { status: 400, body, .. } if body.code == 20087 => err(phoenix_backend::backend::SUSPENDED_EXPIRED),
         _ => err(String::new()),
     }
 }
@@ -117,7 +119,7 @@ fn mfa_err(e: ApiError) -> BackendError {
     match &e {
         ApiError::CaptchaRequired { .. } | ApiError::RateLimited { .. } => api_err(e),
         ApiError::Api { body, .. } if !body.message.is_empty() => err(body.message.clone()),
-        _ => err(crate::t!("login_mfa.error_generic").to_string()),
+        _ => err(phoenix_i18n::t!("login_mfa.error_generic").to_string()),
     }
 }
 
@@ -128,7 +130,7 @@ impl DiscordBackend {
 
     pub(super) fn login_mfa_impl(&self, method: MfaMethod, code: String) -> BoxFuture<ReadyData> {
         self.spawn(move |inner| async move {
-            let ticket = inner.mfa_ticket.lock().clone().ok_or_else(|| err(crate::t!("login_mfa.error_generic").to_string()))?;
+            let ticket = inner.mfa_ticket.lock().clone().ok_or_else(|| err(phoenix_i18n::t!("login_mfa.error_generic").to_string()))?;
             let instance = inner.mfa_instance.lock().clone();
             let rest = RestClient::unauthenticated(inner.props.clone());
             let token = rest
@@ -137,7 +139,7 @@ impl DiscordBackend {
                 .map_err(|e| keep_suspended(&inner, e))
                 .map_err(|e| match &e {
                     ApiError::Api { body, .. } if body.suspended_user_token.is_some() => {
-                        crate::backend::BackendError::account(crate::backend::AccountStatus::Suspended)
+                        phoenix_backend::backend::BackendError::account(phoenix_backend::backend::AccountStatus::Suspended)
                     }
                     _ => mfa_err(e),
                 })?;
@@ -164,14 +166,14 @@ impl DiscordBackend {
         })
     }
 
-    pub(super) fn suspended_hub_impl(&self) -> BoxFuture<crate::backend::SuspendedHub> {
+    pub(super) fn suspended_hub_impl(&self) -> BoxFuture<phoenix_backend::backend::SuspendedHub> {
         self.spawn(move |inner| async move {
-            let token = inner.suspended_token.lock().clone().ok_or_else(|| err(crate::backend::SUSPENDED_EXPIRED))?;
+            let token = inner.suspended_token.lock().clone().ok_or_else(|| err(phoenix_backend::backend::SUSPENDED_EXPIRED))?;
             let rest = RestClient::unauthenticated(inner.props.clone());
             let hub = rest.suspended_safety_hub(token.expose()).await.map_err(hub_err)?;
             let violations = hub.classifications.into_iter().chain(hub.guild_classifications.unwrap_or_default()).filter_map(violation).collect();
             let eligibility = hub.appeal_eligibility.unwrap_or_default();
-            Ok(crate::backend::SuspendedHub {
+            Ok(phoenix_backend::backend::SuspendedHub {
                 state: hub.account_standing.state,
                 violations,
                 appeal_eligible: hub.is_appeal_eligible,
@@ -185,7 +187,7 @@ impl DiscordBackend {
 
     pub(super) fn request_suspended_review_impl(&self, violation: u64, signal: Option<u8>, note: String) -> BoxFuture<()> {
         self.spawn(move |inner| async move {
-            let token = inner.suspended_token.lock().clone().ok_or_else(|| err(crate::backend::SUSPENDED_EXPIRED))?;
+            let token = inner.suspended_token.lock().clone().ok_or_else(|| err(phoenix_backend::backend::SUSPENDED_EXPIRED))?;
             let rest = RestClient::unauthenticated(inner.props.clone());
             rest.request_suspended_review(token.expose(), &violation.to_string(), signal, &note).await.map_err(review_err)
         })
@@ -193,7 +195,7 @@ impl DiscordBackend {
 
     pub(super) fn send_mfa_sms_impl(&self) -> BoxFuture<String> {
         self.spawn(move |inner| async move {
-            let ticket = inner.mfa_ticket.lock().clone().ok_or_else(|| err(crate::t!("login_mfa.error_generic").to_string()))?;
+            let ticket = inner.mfa_ticket.lock().clone().ok_or_else(|| err(phoenix_i18n::t!("login_mfa.error_generic").to_string()))?;
             let rest = RestClient::unauthenticated(inner.props.clone());
             rest.login_mfa_sms_send(ticket.expose()).await.map_err(mfa_err)
         })
@@ -217,7 +219,7 @@ impl DiscordBackend {
                 match ev {
                     RemoteAuthEvent::Qr(url) => inner.emit(AppEvent::RemoteAuth(RemoteAuthUpdate::Qr(url))),
                     RemoteAuthEvent::Scanned { user_id, avatar, username, .. } => {
-                        let avatar = crate::auth::scanned_avatar(&user_id, avatar.as_deref());
+                        let avatar = phoenix_backend::session::scanned_avatar(&user_id, avatar.as_deref());
                         inner.emit(AppEvent::RemoteAuth(RemoteAuthUpdate::Scanned { username, avatar }))
                     }
                     RemoteAuthEvent::Token(t) => {
@@ -228,10 +230,10 @@ impl DiscordBackend {
                 }
             }
             match task.await {
-                Ok(Err(e)) if e.captcha().is_some() => Err(err(crate::t!("login.captcha_failed").to_string())),
+                Ok(Err(e)) if e.captcha().is_some() => Err(err(phoenix_i18n::t!("login.captcha_failed").to_string())),
                 Ok(Err(e)) => {
                     tracing_warn(&format!("remote auth failed: {}", short(&e)));
-                    Err(err(crate::t!("login.qr_error").to_string()))
+                    Err(err(phoenix_i18n::t!("login.qr_error").to_string()))
                 }
                 _ => Err(err("")),
             }
@@ -250,7 +252,7 @@ impl DiscordBackend {
             s.rest.set_locale(&out.locale);
             let consent = s.rest.get_consent().await.ok();
             let email = s.rest.get_email_settings().await.ok();
-            out.rest = crate::ui::settings::synced_map::read_rest(consent.as_ref(), email.as_ref());
+            out.rest = phoenix_backend::types::synced_map::read_rest(consent.as_ref(), email.as_ref());
             Ok(out)
         })
     }
@@ -258,7 +260,8 @@ impl DiscordBackend {
     pub(super) fn save_settings_impl(&self, patch: SettingsPatch) -> BoxFuture<SyncedSettings> {
         self.with_session(move |_, s| async move {
             if let SettingsPatch::Rest(id, v) = &patch {
-                use crate::ui::settings::synced_map::{Rest, rest};
+                use phoenix_backend::types::synced_map::Rest;
+                use phoenix_backend::types::synced_map::rest;
                 match rest(id).map(|r| r.0) {
                     Some(Rest::Consent(k)) => s.rest.set_consent(k, *v).await.map_err(api_err)?,
                     Some(Rest::Email(k)) => s.rest.patch_email_setting(k, *v).await.map(|_| ()).map_err(api_err)?,
@@ -270,7 +273,8 @@ impl DiscordBackend {
                 return Ok(out);
             }
             if patch == SettingsPatch::UnsubscribeMarketing {
-                use crate::ui::settings::synced_map::{MARKETING_EMAILS, marketing_categories};
+                use phoenix_backend::types::synced_map::MARKETING_EMAILS;
+                use phoenix_backend::types::synced_map::marketing_categories;
                 s.rest.unsubscribe_marketing_emails(&marketing_categories()).await.map_err(api_err)?;
                 let raw = s.rest.get_settings_proto_raw().await.map_err(api_err)?;
                 let mut out = synced_raw(&raw)?;
@@ -299,7 +303,7 @@ impl DiscordBackend {
                 SettingsPatch::AllowServerDms(b) => SettingChange::DefaultGuildsRestricted(!*b),
                 SettingsPatch::Rest(..) | SettingsPatch::UnsubscribeMarketing | SettingsPatch::Favorites(..) | SettingsPatch::RaidAlerts(..) | SettingsPatch::JoinSound(..) => unreachable!("handled above"),
                 SettingsPatch::Proto(id, v) => {
-                    crate::ui::settings::synced_map::change(id, *v).ok_or_else(|| err(format!("unknown setting {id}")))?
+                    phoenix_backend::types::synced_map::change(id, *v).ok_or_else(|| err(format!("unknown setting {id}")))?
                 }
                 SettingsPatch::Density(d) => SettingChange::UiDensity(density_to_proto(*d)),
             };
@@ -327,24 +331,24 @@ fn theme_to_api(t: AppTheme) -> Theme {
     }
 }
 
-fn synced_raw(raw: &[u8]) -> Result<SyncedSettings, crate::backend::BackendError> {
+fn synced_raw(raw: &[u8]) -> Result<SyncedSettings, phoenix_backend::backend::BackendError> {
     let p = PreloadedUserSettings::decode_raw(raw).map_err(api_err)?;
     let mut s = synced(&p);
-    s.proto = crate::ui::settings::synced_map::read_all(raw);
+    s.proto = phoenix_backend::types::synced_map::read_all(raw);
     if let Some(e) = phoenix_api::rest::settings::custom_status_expires_ms(raw) {
-        s.proto.insert(crate::ui::modals::custom_status::EXPIRES_KEY, e);
+        s.proto.insert(phoenix_backend::types::status::EXPIRES_KEY, e);
     }
     s.favorites = phoenix_api::rest::favorites::Favorites::from_settings(raw);
     s.join_sounds = api_settings::guild_join_sounds(raw);
     s.raid_alerts = phoenix_api::rest::settings::guild_raid_alerts(raw);
-    s.custom_theme = phoenix_api::rest::settings::custom_user_theme(raw).and_then(|t| crate::theme::client_theme::CustomTheme::parse(&t.colors, t.angle, t.base_mix));
+    s.custom_theme = phoenix_api::rest::settings::custom_user_theme(raw).and_then(|t| phoenix_theme::client_theme::CustomTheme::parse(&t.colors, t.angle, t.base_mix));
     Ok(s)
 }
 
 pub fn synced(p: &PreloadedUserSettings) -> SyncedSettings {
     let d = SyncedSettings::default();
-    crate::ui::settings::account::set_activity_restricted(p.privacy.as_ref().map(|x| x.activity_restricted_guild_ids.clone()).unwrap_or_default());
-    crate::ui::settings::account::set_dm_restricted(p.privacy.as_ref().map(|x| x.restricted_guild_ids.clone()).unwrap_or_default());
+    phoenix_backend::types::account::set_activity_restricted(p.privacy.as_ref().map(|x| x.activity_restricted_guild_ids.clone()).unwrap_or_default());
+    phoenix_backend::types::account::set_dm_restricted(p.privacy.as_ref().map(|x| x.restricted_guild_ids.clone()).unwrap_or_default());
     SyncedSettings {
         theme: match p.theme() {
             Theme::Dark => AppTheme::Dark,
@@ -388,7 +392,7 @@ pub(super) fn on_gateway(s: &Session, ev: &GatewayEvent) {
     if let GatewayEvent::Unknown { name, data } = ev
         && (name.starts_with("STAGE_INSTANCE_") || name.starts_with("GUILD_SCHEDULED_EVENT_") || name == "EMBEDDED_ACTIVITY_UPDATE_V2")
     {
-        crate::guild_live::on_event(name, data);
+        phoenix_model::guild_live::on_event(name, data);
     }
     let me = s.adapter.lock().me;
     phoenix_backend::hooks::on_gateway(&s.notify.lock(), &s.cache, me, ev);
@@ -396,21 +400,21 @@ pub(super) fn on_gateway(s: &Session, ev: &GatewayEvent) {
         GatewayEvent::Unknown { name, data } if name == "USER_GUILD_SETTINGS_UPDATE" => s.notify.lock().update(data),
         GatewayEvent::Ready(_) => {
             for g in s.cache.guilds() {
-                crate::guild_live::load(g.id.0, &g.stage_instances, &g.guild_scheduled_events, &g.activity_instances);
+                phoenix_model::guild_live::load(g.id.0, &g.stage_instances, &g.guild_scheduled_events, &g.activity_instances);
             }
         }
         GatewayEvent::ReadySupplemental(r) => {
             for g in &r.guilds {
-                crate::guild_live::load_activities(g.id.0, &g.activity_instances);
+                phoenix_model::guild_live::load_activities(g.id.0, &g.activity_instances);
             }
         }
-        GatewayEvent::GuildDelete(g) => crate::guild_live::forget(g.id.0),
+        GatewayEvent::GuildDelete(g) => phoenix_model::guild_live::forget(g.id.0),
         GatewayEvent::GuildCreate(g) | GatewayEvent::GuildUpdate(g) => {
             if matches!(ev, GatewayEvent::GuildCreate(_)) {
-                crate::guild_live::load(g.id.0, &g.stage_instances, &g.guild_scheduled_events, &g.activity_instances);
+                phoenix_model::guild_live::load(g.id.0, &g.stage_instances, &g.guild_scheduled_events, &g.activity_instances);
             }
             if let Some(d) = g.properties.default_message_notifications {
-                s.notify.lock().set_default(g.id.0, crate::notifications::Level::from_default(Some(d)));
+                s.notify.lock().set_default(g.id.0, phoenix_backend::types::notify_prefs::Level::from_default(Some(d)));
             }
         }
         _ => {}
@@ -418,16 +422,16 @@ pub(super) fn on_gateway(s: &Session, ev: &GatewayEvent) {
 }
 
 impl DiscordBackend {
-    pub(super) fn auth_sessions_impl(&self) -> BoxFuture<Option<Vec<crate::ui::settings::sessions::Session>>> {
+    pub(super) fn auth_sessions_impl(&self) -> BoxFuture<Option<Vec<phoenix_settings_ui::sessions::Session>>> {
         self.with_session(move |_, s| async move {
             let v = s.rest.request_json(reqwest::Method::GET, "/auth/sessions", None).await.map_err(api_err)?;
-            Ok(v.get("user_sessions").is_some().then(|| crate::ui::settings::sessions::parse(&v)))
+            Ok(v.get("user_sessions").is_some().then(|| phoenix_settings_ui::sessions::parse(&v)))
         })
     }
 
     pub(super) fn deauthorize_app_impl(&self, token_id: u64) -> BoxFuture<()> {
         self.with_session(move |_, s| async move {
-            let (_, path) = crate::ui::settings::authorized_apps::deauth_request(token_id);
+            let (_, path) = phoenix_backend::types::authorized_apps::deauth_request(token_id);
             s.rest.request_json(reqwest::Method::DELETE, &path, None).await.map_err(api_err)?;
             Ok(())
         })
@@ -442,7 +446,7 @@ impl DiscordBackend {
 
     pub(super) fn logout_sessions_impl(&self, hashes: Vec<String>) -> BoxFuture<()> {
         self.with_session(move |_, s| async move {
-            let Some((_, path, body)) = crate::ui::settings::sessions::logout_request(&hashes) else { return Ok(()) };
+            let Some((_, path, body)) = phoenix_settings_ui::sessions::logout_request(&hashes) else { return Ok(()) };
             s.rest.request_json(reqwest::Method::POST, path, Some(body)).await.map_err(api_err)?;
             Ok(())
         })
@@ -450,8 +454,8 @@ impl DiscordBackend {
 }
 
 impl DiscordBackend {
-    pub(super) fn billing_impl(&self) -> BoxFuture<Option<crate::ui::settings::billing::Billing>> {
-        use crate::ui::settings::billing as b;
+    pub(super) fn billing_impl(&self) -> BoxFuture<Option<phoenix_settings_ui::billing::Billing>> {
+        use phoenix_settings_ui::billing as b;
         self.with_session(move |_, s| async move {
             let get = |p: String| {
                 let rest = s.rest.clone();
@@ -470,16 +474,16 @@ impl DiscordBackend {
         })
     }
 
-    pub(super) fn billing_history_impl(&self, before: Option<String>, limit: u32) -> BoxFuture<Option<crate::ui::settings::billing::History>> {
-        use crate::ui::settings::billing as b;
+    pub(super) fn billing_history_impl(&self, before: Option<String>, limit: u32) -> BoxFuture<Option<phoenix_settings_ui::billing::History>> {
+        use phoenix_settings_ui::billing as b;
         self.with_session(move |_, s| async move {
             let v = s.rest.request_json(reqwest::Method::GET, &b::history_path(before.as_deref(), limit), None).await.map_err(api_err)?;
             Ok(Some(b::parse_history(&v)))
         })
     }
 
-    pub(super) fn subscriptions_impl(&self) -> BoxFuture<Option<crate::ui::settings::subscriptions::Subs>> {
-        use crate::ui::settings::subscriptions as sub;
+    pub(super) fn subscriptions_impl(&self) -> BoxFuture<Option<phoenix_settings_ui::subscriptions::Subs>> {
+        
         self.with_session(move |_, s| async move {
             let get = |p: String| {
                 let rest = s.rest.clone();
@@ -491,48 +495,48 @@ impl DiscordBackend {
                 && let Some(id) = m.get("subscription_id").and_then(serde_json::Value::as_str)
                 && let Some(v) = get(format!("/users/@me/billing/subscriptions/{id}/members")).await
             {
-                squad = Some(sub::parse_members(&v, me));
+                squad = Some(crate::squad::parse_members(&v, me));
             }
-            let credits = get(format!("/users/@me/applications/{}/entitlements?exclude_consumed=true", sub::NITRO_APP))
+            let credits = get(format!("/users/@me/applications/{}/entitlements?exclude_consumed=true", phoenix_settings_ui::subscriptions::NITRO_APP))
                 .await
-                .map(|v| sub::parse_credits(&v))
+                .map(|v| phoenix_settings_ui::subscriptions::parse_credits(&v))
                 .unwrap_or_default();
             let personal = get("/users/@me/billing/subscriptions".into()).await
-                .and_then(|value| sub::parse_subscriptions(&value));
-            Ok(Some(sub::Subs { squad, credits, personal }))
+                .and_then(|value| phoenix_settings_ui::subscriptions::parse_subscriptions(&value));
+            Ok(Some(phoenix_settings_ui::subscriptions::Subs { squad, credits, personal }))
         })
     }
 }
 
 impl DiscordBackend {
-    pub(super) fn guild_affinities_impl(&self) -> BoxFuture<Vec<crate::model::Id>> {
+    pub(super) fn guild_affinities_impl(&self) -> BoxFuture<Vec<phoenix_model::Id>> {
         self.with_session(move |_, s| async move {
             let v = s.rest.request_json(reqwest::Method::GET, "/users/@me/affinities/guilds", None).await.map_err(api_err)?;
             Ok(parse_guild_affinities(&v))
         })
     }
 
-    pub(super) fn user_affinities_impl(&self) -> BoxFuture<Vec<crate::ui::home::friends::Affinity>> {
+    pub(super) fn user_affinities_impl(&self) -> BoxFuture<Vec<phoenix_backend::types::friends::Affinity>> {
         self.with_session(move |_, s| async move {
             let consent = s.rest.get_consent().await.map_err(api_err)?;
-            if !crate::ui::home::friends::personalization_consented(&consent) {
+            if !phoenix_backend::types::friends::personalization_consented(&consent) {
                 return Ok(Vec::new());
             }
             let v = s.rest.request_json(reqwest::Method::GET, "/users/@me/affinities/v2/users", None).await.map_err(api_err)?;
-            Ok(crate::ui::home::friends::parse_affinities(&v))
+            Ok(phoenix_backend::types::friends::parse_affinities(&v))
         })
     }
 
-    pub(super) fn authorized_apps_impl(&self) -> BoxFuture<Option<Vec<crate::ui::settings::authorized_apps::AuthorizedApp>>> {
+    pub(super) fn authorized_apps_impl(&self) -> BoxFuture<Option<Vec<phoenix_backend::types::authorized_apps::AuthorizedApp>>> {
         self.with_session(move |_, s| async move {
             let v = s.rest.request_json(reqwest::Method::GET, "/oauth2/tokens", None).await.map_err(api_err)?;
-            Ok(Some(crate::ui::settings::authorized_apps::parse(&v)))
+            Ok(Some(phoenix_backend::types::authorized_apps::parse(&v)))
         })
     }
-    pub(super) fn user_connections_impl(&self) -> BoxFuture<Option<Vec<crate::ui::settings::connections::LinkedAccount>>> {
+    pub(super) fn user_connections_impl(&self) -> BoxFuture<Option<Vec<phoenix_backend::types::connections::LinkedAccount>>> {
         self.with_session(move |_, s| async move {
             let v = s.rest.request_json(reqwest::Method::GET, "/users/@me/connections", None).await.map_err(api_err)?;
-            Ok(Some(crate::ui::settings::connections::parse(&v)))
+            Ok(Some(phoenix_backend::types::connections::parse(&v)))
         })
     }
 
@@ -544,10 +548,10 @@ impl DiscordBackend {
     }
 }
 
-pub(crate) fn parse_guild_affinities(v: &serde_json::Value) -> Vec<crate::model::Id> {
+pub fn parse_guild_affinities(v: &serde_json::Value) -> Vec<phoenix_model::Id> {
     v.get("guild_affinities")
         .and_then(serde_json::Value::as_array)
-        .map(|a| a.iter().filter_map(|e| e.get("guild_id")?.as_str()?.parse().ok().map(crate::model::Id)).collect())
+        .map(|a| a.iter().filter_map(|e| e.get("guild_id")?.as_str()?.parse().ok().map(phoenix_model::Id)).collect())
         .unwrap_or_default()
 }
 
@@ -556,7 +560,7 @@ mod affinity_tests {
     #[test]
     fn keeps_the_server_order() {
         let v = serde_json::json!({"guild_affinities": [{"guild_id": "30", "affinity": 1.5}, {"guild_id": "10", "affinity": 9.0}, {"affinity": 2.0}]});
-        assert_eq!(super::parse_guild_affinities(&v), vec![crate::model::Id(30), crate::model::Id(10)]);
+        assert_eq!(super::parse_guild_affinities(&v), vec![phoenix_model::Id(30), phoenix_model::Id(10)]);
     }
 }
 
@@ -573,7 +577,7 @@ mod mfa_tests {
     fn login_mfa_errors_show_what_the_client_shows() {
         assert_eq!(mfa_err(api(400, 60008, "Invalid two-factor code")).0, "Invalid two-factor code");
         assert_eq!(mfa_err(api(400, 60006, "Invalid two-factor auth ticket")).0, "Invalid two-factor auth ticket");
-        assert_eq!(mfa_err(api(401, 0, "")).0, crate::t!("login_mfa.error_generic").to_string());
+        assert_eq!(mfa_err(api(401, 0, "")).0, phoenix_i18n::t!("login_mfa.error_generic").to_string());
         let limited = mfa_err(ApiError::RateLimited { retry_after: std::time::Duration::from_secs(30), global: false });
         assert!(limited.0.contains("30"));
         let captcha = mfa_err(ApiError::CaptchaRequired { sitekey: None, body: Box::default() });
@@ -605,7 +609,7 @@ mod mfa_tests {
 
     #[test]
     fn login_states_follow_the_client() {
-        use crate::backend::AccountStatus;
+        use phoenix_backend::backend::AccountStatus;
         assert_eq!(super::super::login_err(api(400, 20013, "Account disabled")).account_status(), Some(AccountStatus::Disabled));
         assert_eq!(
             super::super::login_err(api(400, 20011, "Account scheduled for deletion")).account_status(),

@@ -7,10 +7,11 @@ use phoenix_api::{RestClient, models as api, rest::MessageQuery};
 use tokio::sync::Semaphore;
 
 use super::{DiscordBackend, Inner, Session, api_err, convert, convert::sf, msg_cache};
-use crate::{
-    backend::{AppEvent, BackendError, BoxFuture},
-    model::{Id, Message},
-};
+use phoenix_backend::backend::AppEvent;
+use phoenix_backend::backend::BackendError;
+use phoenix_backend::backend::BoxFuture;
+use phoenix_model::Id;
+use phoenix_model::Message;
 
 const PAGE: u32 = 50;
 static BG: LazyLock<Semaphore> = LazyLock::new(|| Semaphore::new(2));
@@ -23,7 +24,7 @@ async fn fetch(rest: &RestClient, channel: Id, before: Option<Id>, limit: u32) -
         None => MessageQuery::latest(limit),
     };
     let mut msgs = rest.get_messages(sf(channel), q).await.map_err(api_err)?;
-    crate::perf::span(if before.is_none() { "rest_messages_latest" } else { "rest_messages_older" }, t0);
+    phoenix_base::perf::span(if before.is_none() { "rest_messages_latest" } else { "rest_messages_older" }, t0);
     msgs.sort_by_key(|m| m.id);
     Ok(msgs)
 }
@@ -93,7 +94,7 @@ pub(super) fn warm_recent(inner: &Arc<Inner>, s: &Arc<Session>) {
                 todo.push(c);
             }
         }
-        crate::perf::mark(&format!("warm_channels {}", todo.len()));
+        phoenix_base::perf::mark(&format!("warm_channels {}", todo.len()));
         for c in todo {
             if s.cache.channel(api::Snowflake(c)).is_some() && !msg_cache::has_fresh(c) {
                 refresh(inner.clone(), s.clone(), Id(c)).await;
@@ -119,7 +120,7 @@ async fn pre_session(inner: &Arc<Inner>, channel: Id, before: Option<Id>, limit:
         None => inner.session().ok()?.rest.clone(),
     };
     let msgs = fetch(&rest, channel, before, limit).await.ok()?;
-    crate::perf::mark("messages_pre_session");
+    phoenix_base::perf::mark("messages_pre_session");
     emit_users(inner, &msgs);
     inner.note_pre_session(&msgs);
     if before.is_none() && limit == PAGE {
@@ -136,7 +137,7 @@ impl DiscordBackend {
                 let c = channel.0;
                 let cached = tokio::task::spawn_blocking(move || msg_cache::get(c)).await.ok().flatten();
                 if let Some((msgs, fresh)) = cached {
-                    crate::perf::span(if fresh { "messages_cache_fresh" } else { "messages_cache_stale" }, t0);
+                    phoenix_base::perf::span(if fresh { "messages_cache_fresh" } else { "messages_cache_stale" }, t0);
                     match inner.session() {
                         Ok(s) => {
                             after_page(&inner, &s, channel, &msgs, true);
@@ -167,13 +168,13 @@ impl DiscordBackend {
         })
     }
 
-    pub(super) fn load_messages_at_impl(&self, channel: Id, at: crate::backend::HistoryAt, limit: u32) -> BoxFuture<Vec<Message>> {
+    pub(super) fn load_messages_at_impl(&self, channel: Id, at: phoenix_backend::backend::HistoryAt, limit: u32) -> BoxFuture<Vec<Message>> {
         self.spawn(move |inner| async move {
             let s = inner.session()?;
             let limit = limit.clamp(1, 100) as u8;
             let q = match at {
-                crate::backend::HistoryAt::Around(m) => MessageQuery::around(sf(m), limit),
-                crate::backend::HistoryAt::After(m) => MessageQuery::after(sf(m), limit),
+                phoenix_backend::backend::HistoryAt::Around(m) => MessageQuery::around(sf(m), limit),
+                phoenix_backend::backend::HistoryAt::After(m) => MessageQuery::after(sf(m), limit),
             };
             let mut msgs = s.rest.get_messages(sf(channel), q).await.map_err(api_err)?;
             msgs.sort_by_key(|m| m.id);

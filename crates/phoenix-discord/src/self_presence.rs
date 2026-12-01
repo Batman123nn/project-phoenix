@@ -15,14 +15,14 @@ use std::time::{Duration, Instant};
 use super::nav::fields;
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct Custom {
+pub struct Custom {
     pub proto: CustomStatusProto,
     pub label: Option<String>,
     pub animated: Option<bool>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct Local {
+pub struct Local {
     pub status: Option<String>,
     pub custom: Option<Custom>,
     pub afk_timeout: Option<u32>,
@@ -30,7 +30,7 @@ pub(crate) struct Local {
     pub afk: bool,
 }
 
-pub(crate) const IDLE_MS: u32 = 600_000;
+pub const IDLE_MS: u32 = 600_000;
 const AFK_DEFAULT_S: u32 = 60;
 
 static IDLE_SINCE: AtomicU64 = AtomicU64::new(0);
@@ -227,21 +227,21 @@ fn send_with(s: &Arc<super::Session>, force: bool) {
     }
 }
 
-pub(crate) fn afk_ms(afk_timeout: Option<u32>) -> Option<u32> {
+pub fn afk_ms(afk_timeout: Option<u32>) -> Option<u32> {
     match afk_timeout.unwrap_or(AFK_DEFAULT_S) {
         0 => None,
         t => Some(t.saturating_mul(1000).min(IDLE_MS)),
     }
 }
 
-pub(crate) fn effective_idle(idle_since: u64, afk: bool, locked_since: u64) -> (u64, bool) {
+pub fn effective_idle(idle_since: u64, afk: bool, locked_since: u64) -> (u64, bool) {
     let locked = locked_since != 0;
     (if idle_since == 0 && locked { locked_since } else { idle_since }, afk || locked)
 }
 
-pub(crate) fn on_idle(which: usize, idle: bool, now: u64) -> bool {
+pub fn on_idle(which: usize, idle: bool, now: u64) -> bool {
     match which {
-        crate::idle::LOCK => {
+        phoenix_base::idle::LOCK => {
             let since = if idle { now.max(1) } else { 0 };
             (LOCKED_SINCE.swap(since, Ordering::Relaxed) != 0) != idle
         }
@@ -261,7 +261,7 @@ pub(super) fn watch_idle(inner: &Arc<super::Inner>, afk_timeout: Option<u32>) {
             None => AFK.store(true, Ordering::Relaxed),
         }
         let inner = inner.clone();
-        crate::idle::spawn(
+        phoenix_base::idle::spawn(
             timeouts,
             Box::new(move |which: usize, idle: bool| {
                 if on_idle(which, idle, now_ms())

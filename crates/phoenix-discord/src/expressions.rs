@@ -5,15 +5,19 @@ use phoenix_api::rest::search::{
 };
 
 use super::{Inner, Session, api_err, convert, sf};
-use crate::{
-    backend::{AppEvent, BackendError},
-    media::StickerFormat,
-    model::Id,
-    ui::{
-        pickers::types::{GifCategoryTile, GifHome, GifItem, GuildEmoji, StickerData, StickerPackData},
-        search::{SearchPage, SearchRequest, SortOrder},
-    },
-};
+use phoenix_backend::backend::AppEvent;
+use phoenix_backend::backend::BackendError;
+use phoenix_media::StickerFormat;
+use phoenix_model::Id;
+use phoenix_backend::types::pickers::GifCategoryTile;
+use phoenix_backend::types::pickers::GifHome;
+use phoenix_backend::types::pickers::GifItem;
+use phoenix_backend::types::pickers::GuildEmoji;
+use phoenix_backend::types::pickers::StickerData;
+use phoenix_backend::types::pickers::StickerPackData;
+use phoenix_backend::types::search::SearchPage;
+use phoenix_backend::types::search::SearchRequest;
+use phoenix_backend::types::search::SortOrder;
 
 pub(super) fn guild_emojis(s: &Session, guild: Id) -> Vec<GuildEmoji> {
     let Some(g) = s.cache.guild(sf(guild)) else { return Vec::new() };
@@ -81,12 +85,12 @@ pub(super) async fn sticker_packs(s: Arc<Session>) -> Result<Vec<StickerPackData
 }
 
 fn gif(g: &Gif) -> GifItem {
-    let preview = if crate::media::is_animated(&g.src) {
+    let preview = if phoenix_media::is_animated(&g.src) {
         g.src.clone().into()
     } else if !g.gif_src.is_empty() {
         g.gif_src.clone().into()
     } else {
-        crate::media::gifv_animated(&g.src, 200.).unwrap_or_else(|| g.src.clone().into())
+        phoenix_media::gifv_animated(&g.src, 200.).unwrap_or_else(|| g.src.clone().into())
     };
     GifItem { url: g.url.clone().into(), preview, width: g.width, height: g.height }
 }
@@ -118,10 +122,10 @@ fn tenor_still(src: &str) -> String {
     src.to_owned()
 }
 
-pub(super) async fn frecency(s: Arc<Session>) -> Result<crate::ui::pickers::types::Frecency, BackendError> {
+pub(super) async fn frecency(s: Arc<Session>) -> Result<phoenix_backend::types::pickers::Frecency, BackendError> {
     let (f, order) = s.rest.get_frecency_settings_ordered().await.map_err(api_err)?;
     let now = chrono::Utc::now().timestamp_millis();
-    Ok(crate::ui::pickers::types::Frecency {
+    Ok(phoenix_backend::types::pickers::Frecency {
         emojis: f.emojis_ranked_at(&order, now).into_iter().map(Into::into).collect(),
         reactions: f.reactions_ranked_at(&order, now).into_iter().map(Into::into).collect(),
         favorite_emojis: f.favorite_emoji_keys().into_iter().map(Into::into).collect(),
@@ -194,10 +198,10 @@ pub(super) async fn search(inner: Arc<Inner>, s: Arc<Session>, req: SearchReques
     let q = query_of(&req);
     for _ in 0..4 {
         let out = match (req.guild, req.channel) {
-            _ if req.all_dms => s.rest.search_dms_tabs(&q, crate::ui::search::PAGE).await,
+            _ if req.all_dms => s.rest.search_dms_tabs(&q, phoenix_backend::rest::search::PAGE).await,
             (Some(g), _) => s.rest.search_guild_messages(sf(g), &q).await,
             (None, Some(c)) => s.rest.search_channel_messages(sf(c), &q).await,
-            (None, None) => return Err(BackendError(crate::t!("search.nothing").to_string())),
+            (None, None) => return Err(BackendError(phoenix_i18n::t!("search.nothing").to_string())),
         }
         .map_err(api_err)?;
         match out {
@@ -216,17 +220,17 @@ pub(super) async fn search(inner: Arc<Inner>, s: Arc<Session>, req: SearchReques
             SearchOutcome::Indexing { retry_after } => tokio::time::sleep(Duration::from_secs_f64(retry_after)).await,
         }
     }
-    Err(BackendError(crate::t!("search.indexing").to_string()))
+    Err(BackendError(phoenix_i18n::t!("search.indexing").to_string()))
 }
 
-fn search_thread(c: &phoenix_api::models::Channel) -> Option<crate::model::Channel> {
-    c.kind.is_thread().then(|| crate::model::Channel {
+fn search_thread(c: &phoenix_api::models::Channel) -> Option<phoenix_model::Channel> {
+    c.kind.is_thread().then(|| phoenix_model::Channel {
         id: convert::id(c.id),
         guild: c.guild_id.map(convert::id),
         parent: c.parent_id.map(convert::id),
         name: c.display_name().into(),
         topic: None,
-        kind: crate::model::ChannelKind::Text,
+        kind: phoenix_model::ChannelKind::Text,
         position: 0,
         unread: false,
         muted: false,

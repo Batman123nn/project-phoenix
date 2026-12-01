@@ -9,10 +9,9 @@ use phoenix_api::{
 };
 use serde_json::Value;
 
-use crate::{
-    backend::{AppEvent, ReadyData},
-    model::{self, Id},
-};
+use phoenix_backend::backend::AppEvent;
+use phoenix_backend::backend::ReadyData;
+use phoenix_model::Id;
 
 pub const AVATAR_SIZE: u32 = 128;
 pub const ICON_SIZE: u32 = 96;
@@ -25,18 +24,18 @@ pub fn sf(i: Id) -> api::Snowflake {
     api::Snowflake(i.0)
 }
 
-pub fn user(u: &api::User) -> model::User {
+pub fn user(u: &api::User) -> phoenix_model::User {
     let avatar = if u.avatar.is_some() {
-        model::ImageRef::Url(u.avatar_url(AVATAR_SIZE).into())
+        phoenix_model::ImageRef::Url(u.avatar_url(AVATAR_SIZE).into())
     } else {
         let idx = if u.discriminator.is_empty() || u.discriminator == "0" {
             (u.id.0 >> 22) % 6
         } else {
             u.discriminator.parse::<u64>().unwrap_or(0) % 5
         };
-        model::ImageRef::Default(idx as u8)
+        phoenix_model::ImageRef::Default(idx as u8)
     };
-    model::User {
+    phoenix_model::User {
         id: id(u.id),
         name: u.username.clone().into(),
         display_name: collapse_ws(u.display_name()).into(),
@@ -45,15 +44,15 @@ pub fn user(u: &api::User) -> model::User {
         verified_bot: u.system || u.public_flags.is_some_and(|f| f & (1 << 16) != 0),
         tag: u.primary_guild.as_ref().and_then(|p| Some((p.shown_tag()?.to_owned().into(), p.badge_url().map(Into::into)))),
         tag_guild: u.primary_guild.as_ref().and_then(|p| p.shown_tag().and(p.identity_guild_id).map(id)),
-        nameplate: u.nameplate().map(|(url, pal)| (url.into(), pal.as_deref().and_then(crate::ui::nameplate::palette_dark))),
+        nameplate: u.nameplate().map(|(url, pal)| (url.into(), pal.as_deref().and_then(phoenix_backend::rest::nameplate::palette_dark))),
         name_style: u.display_name_styles.as_ref().map(|s| (s.font_id, s.effect_id, s.colors.clone())),
         decoration: decoration_url(u),
-        flags: u.flags.unwrap_or(0) | if u.system { model::User::SYSTEM_USER } else { 0 },
+        flags: u.flags.unwrap_or(0) | if u.system { phoenix_model::User::SYSTEM_USER } else { 0 },
     }
 }
 
 pub fn decoration_url(u: &api::User) -> Option<SharedString> {
-    crate::ui::avatar_deco::url(u.avatar_decoration_data.as_ref()?)
+    phoenix_ui_kit::deco::url(u.avatar_decoration_data.as_ref()?)
 }
 
 pub fn member_avatar_url(g: api::GuildId, u: api::UserId, m: &api::Member) -> Option<SharedString> {
@@ -63,15 +62,15 @@ pub fn member_avatar_url(g: api::GuildId, u: api::UserId, m: &api::Member) -> Op
 }
 
 pub fn member_decoration_url(m: &api::Member) -> Option<SharedString> {
-    crate::ui::avatar_deco::url(m.avatar_decoration_data.as_ref()?)
+    phoenix_ui_kit::deco::url(m.avatar_decoration_data.as_ref()?)
 }
 
 pub fn member_nameplate(m: &api::Member) -> Option<(SharedString, Option<u32>)> {
-    m.nameplate().map(|(url, pal)| (url.into(), pal.as_deref().and_then(crate::ui::nameplate::palette_dark)))
+    m.nameplate().map(|(url, pal)| (url.into(), pal.as_deref().and_then(phoenix_backend::rest::nameplate::palette_dark)))
 }
 
-fn live_sound(x: &api::SoundboardSound, guild: api::GuildId) -> model::SoundboardSound {
-    model::SoundboardSound {
+fn live_sound(x: &api::SoundboardSound, guild: api::GuildId) -> phoenix_model::SoundboardSound {
+    phoenix_model::SoundboardSound {
         id: Id(x.sound_id.0),
         guild: Some(Id(x.guild_id.unwrap_or(guild).0)),
         name: Some(x.name.clone().into()),
@@ -83,12 +82,12 @@ fn live_sound(x: &api::SoundboardSound, guild: api::GuildId) -> model::Soundboar
     }
 }
 
-pub fn presence(status: &str) -> model::Presence {
+pub fn presence(status: &str) -> phoenix_model::Presence {
     match status {
-        "online" => model::Presence::Online,
-        "idle" => model::Presence::Idle,
-        "dnd" => model::Presence::Dnd,
-        _ => model::Presence::Offline,
+        "online" => phoenix_model::Presence::Online,
+        "idle" => phoenix_model::Presence::Idle,
+        "dnd" => phoenix_model::Presence::Dnd,
+        _ => phoenix_model::Presence::Offline,
     }
 }
 
@@ -98,16 +97,16 @@ pub fn activity(activities: &[Value]) -> Option<SharedString> {
     let name = a.get("name").and_then(Value::as_str).unwrap_or_default();
     let text = match kind {
         4 => a.get("state").and_then(Value::as_str).unwrap_or_default().to_owned(),
-        1 => crate::t!("activity.streaming_n", n = name).to_string(),
-        2 => crate::t!("activity.listening_n", n = name).to_string(),
-        3 => crate::t!("activity.watching_n", n = name).to_string(),
-        5 => crate::t!("activity.competing_n", n = name).to_string(),
-        _ => crate::t!("activity.playing_n", n = name).to_string(),
+        1 => phoenix_i18n::t!("activity.streaming_n", n = name).to_string(),
+        2 => phoenix_i18n::t!("activity.listening_n", n = name).to_string(),
+        3 => phoenix_i18n::t!("activity.watching_n", n = name).to_string(),
+        5 => phoenix_i18n::t!("activity.competing_n", n = name).to_string(),
+        _ => phoenix_i18n::t!("activity.playing_n", n = name).to_string(),
     };
     (!text.trim().is_empty()).then(|| text.into())
 }
 
-fn embed_media(m: &Option<api::EmbedMedia>, atts: &[api::Attachment]) -> Option<model::EmbedMedia> {
+fn embed_media(m: &Option<api::EmbedMedia>, atts: &[api::Attachment]) -> Option<phoenix_model::EmbedMedia> {
     let m = m.as_ref()?;
     let url = m.proxy_url.clone().filter(|u| u.starts_with("https://")).or_else(|| m.url.clone())?;
     let (mut w, mut h) = (m.width.unwrap_or(0), m.height.unwrap_or(0));
@@ -118,10 +117,10 @@ fn embed_media(m: &Option<api::EmbedMedia>, atts: &[api::Attachment]) -> Option<
             (w, h) = (a.width.unwrap_or(0), a.height.unwrap_or(0));
         }
     }
-    Some(model::EmbedMedia { url: url.into(), width: w, height: h })
+    Some(phoenix_model::EmbedMedia { url: url.into(), width: w, height: h })
 }
 
-fn forward_snapshot(m: &api::Message) -> Option<(api::Message, model::Forward)> {
+fn forward_snapshot(m: &api::Message) -> Option<(api::Message, phoenix_model::Forward)> {
     let snap = m.message_snapshots.as_ref()?.get(0)?.get("message")?;
     let mut v = serde_json::to_value(m).ok()?;
     let o = v.as_object_mut()?;
@@ -148,7 +147,7 @@ fn forward_snapshot(m: &api::Message) -> Option<(api::Message, model::Forward)> 
         .map(|t| t.timestamp())
         .or_else(|| r.and_then(|r| r.message_id).map(|i| (i.timestamp_ms() / 1000) as i64))
         .unwrap_or(0);
-    let f = model::Forward {
+    let f = phoenix_model::Forward {
         guild: r.and_then(|r| r.guild_id).map(id),
         channel: r.and_then(|r| r.channel_id).map(id).unwrap_or(id(m.channel_id)),
         timestamp: ts,
@@ -156,7 +155,7 @@ fn forward_snapshot(m: &api::Message) -> Option<(api::Message, model::Forward)> 
     Some((inner, f))
 }
 
-pub fn message(m: &api::Message) -> model::Message {
+pub fn message(m: &api::Message) -> phoenix_model::Message {
     if m.kind == api::MessageType::ThreadStarterMessage
         && let Some(r) = &m.referenced_message
     {
@@ -170,14 +169,14 @@ pub fn message(m: &api::Message) -> model::Message {
         out.forward = Some(f);
         return out;
     }
-    crate::commands::store::record(m);
+    crate::message_store::record(m);
     let reply_to = m
         .message_reference
         .as_ref()
         .filter(|_| m.is_reply())
         .and_then(|r| r.message_id)
         .map(id);
-    model::Message {
+    phoenix_model::Message {
         id: id(m.id),
         channel: id(m.channel_id),
         author: id(m.author.id),
@@ -198,11 +197,11 @@ pub fn message(m: &api::Message) -> model::Message {
         reply_ref: m.referenced_message.as_ref().filter(|_| reply_to.is_some()).map(|r| Box::new(message(r))),
         forward: None,
         author_nick: m.member.as_ref().and_then(|mb| mb.nick.as_deref()).filter(|n| !n.is_empty()).map(|n| collapse_ws(n).into()),
-        embeds: model::merge_embeds_on_url(m
+        embeds: phoenix_model::merge_embeds_on_url(m
             .embeds
             .iter()
             .filter(|e| e.title.is_some() || e.description.is_some() || e.image.is_some() || e.thumbnail.is_some() || e.author.is_some() || !e.fields.is_empty())
-            .map(|e| model::Embed {
+            .map(|e| phoenix_model::Embed {
                 color: e.color,
                 provider: e.provider.as_ref().and_then(|p| p.name.clone()).map(Into::into),
                 provider_url: e.provider.as_ref().and_then(|p| p.url.clone()).filter(|u| u.starts_with("http")).map(Into::into),
@@ -214,7 +213,7 @@ pub fn message(m: &api::Message) -> model::Message {
                 image: embed_media(&e.image, &m.attachments),
                 images: Vec::new(),
                 video: embed_media(&e.video, &m.attachments),
-                author: e.author.as_ref().map(|a| model::EmbedAuthor {
+                author: e.author.as_ref().map(|a| phoenix_model::EmbedAuthor {
                     name: a.name.clone().into(),
                     url: a.url.clone().map(Into::into),
                     icon: a.proxy_icon_url.clone().or_else(|| a.icon_url.clone()).map(Into::into),
@@ -222,9 +221,9 @@ pub fn message(m: &api::Message) -> model::Message {
                 fields: e
                     .fields
                     .iter()
-                    .map(|f| model::EmbedField { name: f.name.clone().into(), value: f.value.clone().into(), inline: f.inline })
+                    .map(|f| phoenix_model::EmbedField { name: f.name.clone().into(), value: f.value.clone().into(), inline: f.inline })
                     .collect(),
-                footer: e.footer.as_ref().map(|f| model::EmbedFooter {
+                footer: e.footer.as_ref().map(|f| phoenix_model::EmbedFooter {
                     text: f.text.clone().into(),
                     icon: f.proxy_icon_url.clone().or_else(|| f.icon_url.clone()).map(Into::into),
                 }),
@@ -233,7 +232,7 @@ pub fn message(m: &api::Message) -> model::Message {
                     .as_deref()
                     .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
                     .map(|d| d.timestamp()),
-                harm: model::Attachment::harm_from_flags(e.flags),
+                harm: phoenix_model::Attachment::harm_from_flags(e.flags),
                 unscanned: embed_unscanned(e, m.author.bot),
             })
             .collect()),
@@ -244,55 +243,55 @@ pub fn message(m: &api::Message) -> model::Message {
                 let ct = a.content_type.as_deref().unwrap_or("");
                 let sized = a.width.is_some() && a.height.is_some();
                 let kind = if ct.starts_with("image/") && sized {
-                    model::AttachmentKind::Image
+                    phoenix_model::AttachmentKind::Image
                 } else if ct.starts_with("video/") && sized {
-                    model::AttachmentKind::Video
+                    phoenix_model::AttachmentKind::Video
                 } else if ct.starts_with("audio/") {
-                    model::AttachmentKind::Audio
+                    phoenix_model::AttachmentKind::Audio
                 } else {
-                    model::AttachmentKind::File
+                    phoenix_model::AttachmentKind::File
                 };
                 let proxy = if a.proxy_url.starts_with("https://") { &a.proxy_url } else { &a.url };
-                model::Attachment {
+                phoenix_model::Attachment {
                     id: id(a.id),
                     filename: a.filename.clone().into(),
-                    url: if matches!(kind, model::AttachmentKind::File | model::AttachmentKind::Audio) { a.url.clone() } else { proxy.clone() }.into(),
+                    url: if matches!(kind, phoenix_model::AttachmentKind::File | phoenix_model::AttachmentKind::Audio) { a.url.clone() } else { proxy.clone() }.into(),
                     width: a.width.unwrap_or(0),
                     height: a.height.unwrap_or(0),
-                    is_image: kind == model::AttachmentKind::Image,
+                    is_image: kind == phoenix_model::AttachmentKind::Image,
                     size: a.size,
                     kind,
                     original: a.url.clone().into(),
                     spoiler: a.flags & 8 != 0 || a.filename.starts_with("SPOILER_"),
-                    harm: model::Attachment::harm_from_flags(a.flags),
-                    unscanned: crate::ui::settings::effects::unscanned_from_version(a.content_scan_version),
+                    harm: phoenix_model::Attachment::harm_from_flags(a.flags),
+                    unscanned: phoenix_base::prefs::unscanned_from_version(a.content_scan_version),
                     description: a.description.clone().filter(|d| !d.is_empty()).map(Into::into),
-                    voice: (kind == model::AttachmentKind::Audio && (m.flags & phoenix_voice::audio::voice_message::FLAG_IS_VOICE_MESSAGE != 0 || a.waveform.is_some()))
-                        .then(|| model::VoiceMeta {
+                    voice: (kind == phoenix_model::AttachmentKind::Audio && (m.flags & phoenix_voice::audio::voice_message::FLAG_IS_VOICE_MESSAGE != 0 || a.waveform.is_some()))
+                        .then(|| phoenix_model::VoiceMeta {
                             duration_secs: a.duration_secs.unwrap_or(0.),
                             waveform: a.waveform.clone().unwrap_or_default().into(),
                         }),
                 }
             })
             .chain(m.sticker_items.iter().map(|st| {
-                use crate::media::StickerFormat as F;
+                use phoenix_media::StickerFormat as F;
                 let format = match st.format_type {
                     api::StickerFormat::Apng => F::Apng,
                     api::StickerFormat::Lottie => F::Lottie,
                     api::StickerFormat::Gif => F::Gif,
                     _ => F::Png,
                 };
-                model::Attachment {
+                phoenix_model::Attachment {
                     filename: st.name.clone().into(),
-                    url: crate::media::sticker_play_url(st.id.0, format).unwrap_or_else(|| crate::media::lottie::url(st.id.0)),
+                    url: phoenix_media::sticker_play_url(st.id.0, format).unwrap_or_else(|| phoenix_media::lottie::url(st.id.0)),
                     width: 160,
                     height: 160,
-                    kind: model::AttachmentKind::Sticker(format),
+                    kind: phoenix_model::AttachmentKind::Sticker(format),
                     ..Default::default()
                 }
             }))
             .collect(),
-        soundboard_sounds: m.soundboard_sounds.iter().map(|s| model::SoundboardSound {
+        soundboard_sounds: m.soundboard_sounds.iter().map(|s| phoenix_model::SoundboardSound {
             id: id(s.sound_id),
             guild: s.guild_id.map(id),
             name: s.name.clone().filter(|n| !n.is_empty()).map(Into::into),
@@ -305,7 +304,7 @@ pub fn message(m: &api::Message) -> model::Message {
         reactions: m
             .reactions
             .iter()
-            .map(|r| model::Reaction {
+            .map(|r| phoenix_model::Reaction {
                 emoji: match (&r.emoji.id, &r.emoji.name) {
                     (Some(eid), Some(n)) => {
                         format!("<{}:{n}:{}>", if r.emoji.animated { "a" } else { "" }, eid.0).into()
@@ -322,14 +321,14 @@ pub fn message(m: &api::Message) -> model::Message {
             })
             .collect(),
         kind: match message_kind(m.kind) {
-            model::MessageKind::RecipientAdd(_) => model::MessageKind::RecipientAdd(m.mentions.first().map(|x| id(x.user.id))),
-            model::MessageKind::RecipientRemove(_) => model::MessageKind::RecipientRemove(m.mentions.first().map(|x| id(x.user.id))),
-            model::MessageKind::PollResult(_) => model::MessageKind::PollResult(m.message_reference.as_ref().and_then(|r| r.message_id).map(id)),
+            phoenix_model::MessageKind::RecipientAdd(_) => phoenix_model::MessageKind::RecipientAdd(m.mentions.first().map(|x| id(x.user.id))),
+            phoenix_model::MessageKind::RecipientRemove(_) => phoenix_model::MessageKind::RecipientRemove(m.mentions.first().map(|x| id(x.user.id))),
+            phoenix_model::MessageKind::PollResult(_) => phoenix_model::MessageKind::PollResult(m.message_reference.as_ref().and_then(|r| r.message_id).map(id)),
             k => k,
         },
         pinned: m.pinned,
         mention_everyone: m.mention_everyone,
-        thread: m.thread.as_ref().map(|t| model::ThreadRef {
+        thread: m.thread.as_ref().map(|t| phoenix_model::ThreadRef {
             id: id(t.id),
             name: t.name.clone().unwrap_or_default().into(),
             message_count: t.message_count.unwrap_or(0),
@@ -338,7 +337,7 @@ pub fn message(m: &api::Message) -> model::Message {
             api::Nonce::Int(i) => u64::try_from(*i).ok(),
             api::Nonce::Str(s) => s.parse().ok(),
         }),
-        send_state: model::SendState::Sent,
+        send_state: phoenix_model::SendState::Sent,
         flags: m.flags,
         type_id: m.kind.value(),
         webhook_name: m.webhook_id.map(|_| m.author.username.clone().into()),
@@ -346,7 +345,7 @@ pub fn message(m: &api::Message) -> model::Message {
         has_mentions: !m.mentions.is_empty() || !m.mention_roles.is_empty() || m.mention_everyone,
         mention_users: m.mentions.iter().map(|u| id(u.user.id)).collect(),
         tts: m.tts,
-        interaction: m.command_use().map(|(iid, u, name, command_type, target)| model::CommandUse {
+        interaction: m.command_use().map(|(iid, u, name, command_type, target)| phoenix_model::CommandUse {
             id: id(iid),
             user: id(u.id),
             name: name.into(),
@@ -355,7 +354,7 @@ pub fn message(m: &api::Message) -> model::Message {
         }),
         call: m.call.as_ref().map(|c| {
             let ms = |t: &str| chrono::DateTime::parse_from_rfc3339(t).ok().map(|d| d.timestamp_millis());
-            model::CallInfo {
+            phoenix_model::CallInfo {
                 participants: c.participants.iter().map(|p| id(*p)).collect(),
                 duration_ms: c.ended_timestamp.as_deref().and_then(ms).map(|end| end - ms(m.timestamp.as_str()).unwrap_or(m.id.timestamp_ms() as i64)),
             }
@@ -364,14 +363,14 @@ pub fn message(m: &api::Message) -> model::Message {
     }
 }
 
-fn sys_data(m: &api::Message) -> Option<Box<model::SysData>> {
+fn sys_data(m: &api::Message) -> Option<Box<phoenix_model::SysData>> {
     let kind = m.kind.value();
     if matches!(kind, 0 | 19 | 20 | 23) {
         return None;
     }
     let text = |v: Option<&serde_json::Value>| v.and_then(|v| v.as_str()).map(|s| SharedString::from(s.to_owned()));
     let role = m.role_subscription_data.as_ref();
-    let data = model::SysData {
+    let data = phoenix_model::SysData {
         app_name: text(m.application.as_ref().and_then(|a| a.get("name"))),
         tier_name: text(role.and_then(|r| r.get("tier_name"))),
         months: role.and_then(|r| r.get("total_months_subscribed")).and_then(|v| v.as_u64()).map_or(0, |v| v as u32),
@@ -384,9 +383,9 @@ fn sys_data(m: &api::Message) -> Option<Box<model::SysData>> {
     Some(Box::new(data))
 }
 
-fn message_kind(k: api::MessageType) -> model::MessageKind {
+fn message_kind(k: api::MessageType) -> phoenix_model::MessageKind {
     use api::MessageType as T;
-    use model::MessageKind as K;
+    use phoenix_model::MessageKind as K;
     match k {
         T::Default | T::ChatInputCommand | T::ContextMenuCommand | T::ThreadStarterMessage => K::Default,
         T::Unknown(26 | 41 | 45 | 47 | 68) => K::Default,
@@ -423,7 +422,7 @@ pub fn message_authors(m: &api::Message, out: &mut Vec<api::Snowflake>) {
     }
 }
 
-pub fn message_users(m: &api::Message, out: &mut Vec<model::User>) {
+pub fn message_users(m: &api::Message, out: &mut Vec<phoenix_model::User>) {
     if !m.author.username.is_empty() {
         out.push(user(&m.author));
     }
@@ -517,7 +516,7 @@ impl EventReads {
         let last = self.last_event(g)?;
         let acked = self.acked.get(&g.id.0).copied().or_else(|| {
             let joined = chrono::DateTime::parse_from_rfc3339(g.joined_at.as_deref()?).ok()?;
-            Some(crate::ui::inbox_unreads::snowflake_from_ms(joined.timestamp_millis().max(0) as u64))
+            Some(phoenix_inbox_ui::inbox_unreads::snowflake_from_ms(joined.timestamp_millis().max(0) as u64))
         });
         (last > acked.unwrap_or(0)).then_some(last)
     }
@@ -587,7 +586,7 @@ pub fn parse_mutes(v: Option<&Value>) -> MuteSettings {
         _ => return out,
     };
     for e in entries {
-        let muted = crate::notifications::mute_now(e);
+        let muted = phoenix_backend::types::notify_prefs::mute_now(e);
         if muted && let Some(g) = e.get("guild_id").and_then(snowflake_value) {
             out.guilds.insert(g);
         }
@@ -605,7 +604,7 @@ pub fn parse_mutes(v: Option<&Value>) -> MuteSettings {
         if let Some(Value::Array(ovs)) = e.get("channel_overrides") {
             for o in ovs {
                 let Some(c) = o.get("channel_id").and_then(snowflake_value) else { continue };
-                if crate::notifications::mute_now(o) {
+                if phoenix_backend::types::notify_prefs::mute_now(o) {
                     out.channels.insert(c);
                 }
                 if o.get("flags").and_then(Value::as_u64).unwrap_or(0) & 4096 != 0 {
@@ -725,15 +724,15 @@ pub fn order_guilds(guilds: &mut [api::Snowflake], order: Option<&[u64]>) {
     guilds.sort_by_key(|g| pos.get(&g.0).copied().unwrap_or(0));
 }
 
-fn channel_kind(k: api::ChannelType) -> Option<model::ChannelKind> {
+fn channel_kind(k: api::ChannelType) -> Option<phoenix_model::ChannelKind> {
     use api::ChannelType as T;
     Some(match k {
-        T::GuildText | T::Dm | T::GroupDm => model::ChannelKind::Text,
-        T::GuildVoice => model::ChannelKind::Voice,
-        T::GuildAnnouncement => model::ChannelKind::Announcement,
-        T::GuildForum | T::GuildMedia => model::ChannelKind::Forum,
-        T::GuildStageVoice => model::ChannelKind::Stage,
-        T::GuildCategory => model::ChannelKind::Category,
+        T::GuildText | T::Dm | T::GroupDm => phoenix_model::ChannelKind::Text,
+        T::GuildVoice => phoenix_model::ChannelKind::Voice,
+        T::GuildAnnouncement => phoenix_model::ChannelKind::Announcement,
+        T::GuildForum | T::GuildMedia => phoenix_model::ChannelKind::Forum,
+        T::GuildStageVoice => phoenix_model::ChannelKind::Stage,
+        T::GuildCategory => phoenix_model::ChannelKind::Category,
         _ => return None,
     })
 }
@@ -761,10 +760,10 @@ impl ReadCtx<'_> {
     }
 }
 
-fn channel(c: &api::Channel, position: i32, rc: &ReadCtx, voice_users: Vec<Id>) -> Option<model::Channel> {
+fn channel(c: &api::Channel, position: i32, rc: &ReadCtx, voice_users: Vec<Id>) -> Option<phoenix_model::Channel> {
     let kind = channel_kind(c.kind)?;
     let (unread, mentions) = rc.unread(c);
-    Some(model::Channel {
+    Some(phoenix_model::Channel {
         id: id(c.id),
         guild: c.guild_id.map(id),
         parent: c.parent_id.map(id),
@@ -779,7 +778,7 @@ fn channel(c: &api::Channel, position: i32, rc: &ReadCtx, voice_users: Vec<Id>) 
     })
 }
 
-pub fn guild_channels(cache: &Cache, guild: api::Snowflake, rc: &ReadCtx) -> Vec<model::Channel> {
+pub fn guild_channels(cache: &Cache, guild: api::Snowflake, rc: &ReadCtx) -> Vec<phoenix_model::Channel> {
     let perms_known = cache.current_user().is_some_and(|me| cache.member(guild, me.id).is_some());
     let listed: Vec<_> = cache
         .guild_channels(guild)
@@ -836,7 +835,7 @@ pub fn show_category(has_visible_children: bool, childless: bool, can_manage_and
     has_visible_children || (childless && can_manage_and_view)
 }
 
-pub fn dm_channel(c: &api::Channel, rc: &ReadCtx) -> Option<model::Channel> {
+pub fn dm_channel(c: &api::Channel, rc: &ReadCtx) -> Option<phoenix_model::Channel> {
     if !c.kind.is_private() || c.guild_id.is_some() {
         return None;
     }
@@ -844,21 +843,21 @@ pub fn dm_channel(c: &api::Channel, rc: &ReadCtx) -> Option<model::Channel> {
     channel(c, 0, rc, recip)
 }
 
-pub fn dm_channels(cache: &Cache, rc: &ReadCtx) -> Vec<model::Channel> {
+pub fn dm_channels(cache: &Cache, rc: &ReadCtx) -> Vec<phoenix_model::Channel> {
     let mut dms = cache.private_channels();
     dms.sort_by_key(|c| std::cmp::Reverse(c.last_message_id.unwrap_or(c.id).0));
     dms.iter().filter_map(|c| dm_channel(c, rc)).collect()
 }
 
-pub fn roles(g: &api::Guild) -> Vec<model::Role> {
+pub fn roles(g: &api::Guild) -> Vec<phoenix_model::Role> {
     g.roles
         .iter()
         .inspect(|r| {
             let c = r.colors.as_ref();
             let primary = c.map(|c| c.primary_color).filter(|&v| v != 0).unwrap_or(r.color);
-            crate::ui::role_gradient::set(id(r.id), primary, c.and_then(|c| c.secondary_color), c.and_then(|c| c.tertiary_color));
+            phoenix_backend::role_gradient::set(id(r.id), primary, c.and_then(|c| c.secondary_color), c.and_then(|c| c.tertiary_color));
         })
-        .map(|r| model::Role {
+        .map(|r| phoenix_model::Role {
             id: id(r.id),
             name: r.name.clone().into(),
             color: Some(r.colors.as_ref().map(|c| c.primary_color).filter(|c| *c != 0).unwrap_or(r.color)).filter(|c| *c != 0),
@@ -868,14 +867,14 @@ pub fn roles(g: &api::Guild) -> Vec<model::Role> {
                 .icon
                 .as_ref()
                 .map(|h| format!("https://cdn.discordapp.com/role-icons/{}/{h}.webp?size=40&quality=lossless", r.id).into())
-                .or_else(|| r.unicode_emoji.as_deref().and_then(crate::media::emoji::twemoji_url)),
+                .or_else(|| r.unicode_emoji.as_deref().and_then(phoenix_media::emoji::twemoji_url)),
             managed: r.managed,
             connection: r.tags.as_ref().is_some_and(|t| t.guild_connections),
         })
         .collect()
 }
 
-pub fn guild_with_threads(cache: &Cache, g: &api::Guild, channels: &[model::Channel], rc: &ReadCtx) -> model::Guild {
+pub fn guild_with_threads(cache: &Cache, g: &api::Guild, channels: &[phoenix_model::Channel], rc: &ReadCtx) -> phoenix_model::Guild {
     let muted = rc.mutes.guilds.contains(&g.id.0);
     let mut out = guild(g, channels, muted);
     out.unread |= !muted && rc.events.unread(g).is_some();
@@ -901,19 +900,19 @@ pub fn embed_unscanned(e: &api::Embed, bot: bool) -> u8 {
     if bot || empty(&e.video) || empty(&e.thumbnail) || empty(&e.image) {
         return 0;
     }
-    crate::ui::settings::effects::unscanned_from_version(e.content_scan_version)
+    phoenix_base::prefs::unscanned_from_version(e.content_scan_version)
 }
 
-pub fn guild(g: &api::Guild, channels: &[model::Channel], muted: bool) -> model::Guild {
-    let muted_cats: HashSet<Id> = channels.iter().filter(|c| c.kind == model::ChannelKind::Category && c.muted).map(|c| c.id).collect();
+pub fn guild(g: &api::Guild, channels: &[phoenix_model::Channel], muted: bool) -> phoenix_model::Guild {
+    let muted_cats: HashSet<Id> = channels.iter().filter(|c| c.kind == phoenix_model::ChannelKind::Category && c.muted).map(|c| c.id).collect();
     let visible = channels.iter().filter(|c| !c.muted && !c.parent.is_some_and(|p| muted_cats.contains(&p)));
-    model::Guild {
+    phoenix_model::Guild {
         id: id(g.id),
         name: g.name().to_owned().into(),
-        acronym: model::acronym(g.name()),
+        acronym: phoenix_model::acronym(g.name()),
         icon: match g.icon_url(ICON_SIZE) {
-            Some(u) => model::ImageRef::Url(u.into()),
-            None => model::ImageRef::Default((g.id.0 % 5) as u8),
+            Some(u) => phoenix_model::ImageRef::Url(u.into()),
+            None => phoenix_model::ImageRef::Default((g.id.0 % 5) as u8),
         },
         unread: !muted && visible.clone().any(|c| c.unread),
         mentions: channels.iter().map(|c| c.mentions).sum(),
@@ -962,11 +961,11 @@ impl Prefs {
 pub fn build_ready(cache: &Cache, ready: &Ready, prefs: &Prefs) -> ReadyData {
     let rc = prefs.ctx();
     let me = cache.current_user().map(|u| user(&u)).unwrap_or_else(|| user(&ready.user));
-    crate::ui::settings::account::set_from_user(cache.current_user().as_deref().unwrap_or(&ready.user));
-    crate::ui::settings::sessions::set_current_hash(ready.auth_session_id_hash.clone());
-    crate::voice::dave_key::set_session(ready.static_client_session_id.clone());
-    crate::ui::settings::account::set_connections(ready.connected_accounts.len());
-    crate::ui::settings::synced_map::set_ready_flags(crate::ui::settings::synced_map::ReadyFlags::from_ready(
+    phoenix_backend::types::account::set_from_user(cache.current_user().as_deref().unwrap_or(&ready.user));
+    phoenix_settings_ui::sessions::set_current_hash(ready.auth_session_id_hash.clone());
+    crate::dave_key::set_session(ready.static_client_session_id.clone());
+    phoenix_backend::types::account::set_connections(ready.connected_accounts.len());
+    phoenix_backend::types::synced_map::set_ready_flags(phoenix_backend::types::synced_map::ReadyFlags::from_ready(
         ready.ad_personalization_toggles_disabled,
         ready.swp_message_promotion_locked,
         ready.swp_message_promotion_default_opted_out,
@@ -993,7 +992,7 @@ pub fn build_ready(cache: &Cache, ready: &Ready, prefs: &Prefs) -> ReadyData {
         channels.extend(chs);
     }
 
-    let mut users: HashMap<u64, model::User> = HashMap::new();
+    let mut users: HashMap<u64, phoenix_model::User> = HashMap::new();
     for u in ready.users.iter().chain(ready.relationships.iter().filter_map(|r| r.user.as_ref())) {
         users.insert(u.id.0, user(u));
     }
@@ -1060,7 +1059,7 @@ impl MemberList {
             }
         }
     }
-    fn members(&self, guild: api::GuildId) -> (Vec<model::Member>, Vec<model::User>) {
+    fn members(&self, guild: api::GuildId) -> (Vec<phoenix_model::Member>, Vec<phoenix_model::User>) {
         let mut seen = HashSet::new();
         let (mut ms, mut us) = (Vec::new(), Vec::new());
         for it in self.items.iter().flatten() {
@@ -1072,9 +1071,9 @@ impl MemberList {
             us.push(user(u));
             let p = m.presence.as_ref();
             if let Some(p) = p {
-                crate::ui::mobile_status::note_value(u.id.0, p);
+                phoenix_backend::mobile_status::note_value(u.id.0, p);
             }
-            ms.push(model::Member {
+            ms.push(phoenix_model::Member {
                 user: id(u.id),
                 roles: m.member.roles.iter().copied().map(id).collect(),
                 presence: presence(p.and_then(|p| p.get("status")).and_then(Value::as_str).unwrap_or("offline")),
@@ -1101,7 +1100,7 @@ pub struct Adapter {
     lists: HashMap<u64, HashMap<String, MemberList>>,
     shown: HashMap<u64, String>,
     chunked: HashMap<u64, Vec<api::Snowflake>>,
-    statuses: HashMap<u64, model::Presence>,
+    statuses: HashMap<u64, phoenix_model::Presence>,
 }
 
 impl Adapter {
@@ -1214,7 +1213,7 @@ impl Adapter {
 
     fn emit_list(&self, cache: &Cache, guild: api::GuildId, out: &mut Vec<AppEvent>) {
         let Some(list) = self.shown_list(guild.0) else { return };
-        let (rows, acts) = crate::presence::list_rows(list.items.iter());
+        let (rows, acts) = crate::presence_parse::list_rows(list.items.iter());
         self.emit_members(cache, guild, out);
         let me = id(self.me);
         out.extend(acts.into_iter().filter(|(user, _)| *user != me).map(|(user, activities)| AppEvent::Activities { user, activities }));
@@ -1257,13 +1256,13 @@ impl Adapter {
                 continue;
             }
             if let Some(m) = cache.member(guild, u) {
-                members.push(model::Member {
+                members.push(phoenix_model::Member {
                     user: id(u),
                     roles: m.roles.iter().copied().map(id).collect(),
                     presence: if u == self.me {
-                        model::Presence::Online
+                        phoenix_model::Presence::Online
                     } else {
-                        self.statuses.get(&u.0).copied().unwrap_or(model::Presence::Offline)
+                        self.statuses.get(&u.0).copied().unwrap_or(phoenix_model::Presence::Offline)
                     },
                     activity: None,
                     nick: m.nick.as_deref().filter(|n| !n.is_empty()).map(|n| collapse_ws(n).into()),
@@ -1403,9 +1402,9 @@ impl Adapter {
                 }
                 if p.user.id != self.me {
                     self.statuses.insert(p.user.id.0, presence(&p.status));
-                    crate::ui::mobile_status::note(p.user.id.0, &p.status, p.client_status.as_ref());
+                    phoenix_backend::mobile_status::note(p.user.id.0, &p.status, p.client_status.as_ref());
                     out.push(AppEvent::PresenceUpdate { user: id(p.user.id), presence: presence(&p.status) });
-                    let activities = crate::presence::parse_activities(&p.activities);
+                    let activities = crate::presence_parse::parse_activities(&p.activities);
                     out.push(AppEvent::Activities { user: id(p.user.id), activities });
                 }
             }
@@ -1420,9 +1419,9 @@ impl Adapter {
                         if let Some(u) = uid.filter(|u| *u != me) {
                             let st = p.get("status").and_then(Value::as_str).unwrap_or("offline");
                             self.statuses.insert(u, presence(st));
-                            crate::ui::mobile_status::note_value(u, p);
+                            phoenix_backend::mobile_status::note_value(u, p);
                             out.push(AppEvent::PresenceUpdate { user: Id(u), presence: presence(st) });
-                            let a = p.get("activities").and_then(Value::as_array).map(|a| crate::presence::parse_activities(a));
+                            let a = p.get("activities").and_then(Value::as_array).map(|a| crate::presence_parse::parse_activities(a));
                             out.push(AppEvent::Activities { user: Id(u), activities: a.unwrap_or_default() });
                         }
                     }
@@ -1445,9 +1444,9 @@ impl Adapter {
                     if let Some(u) = uid.filter(|u| *u != self.me.0) {
                         let st = presence(p.get("status").and_then(Value::as_str).unwrap_or("offline"));
                         self.statuses.insert(u, st);
-                        crate::ui::mobile_status::note_value(u, p);
+                        phoenix_backend::mobile_status::note_value(u, p);
                         out.push(AppEvent::PresenceUpdate { user: Id(u), presence: st });
-                        let a = p.get("activities").and_then(Value::as_array).map(|a| crate::presence::parse_activities(a));
+                        let a = p.get("activities").and_then(Value::as_array).map(|a| crate::presence_parse::parse_activities(a));
                         out.push(AppEvent::Activities { user: Id(u), activities: a.unwrap_or_default() });
                     }
                 }
@@ -1460,7 +1459,7 @@ impl Adapter {
                 self.emit_members(cache, c.guild_id, &mut out);
             }
             GatewayEvent::UserUpdate(u) => out.push(AppEvent::Users(vec![user(u)])),
-            GatewayEvent::VoiceChannelEffectSend(e) => out.push(AppEvent::VoiceEffect(crate::voice::soundboard::Effect {
+            GatewayEvent::VoiceChannelEffectSend(e) => out.push(AppEvent::VoiceEffect(phoenix_backend::types::soundboard::Effect {
                 channel: Id(e.channel_id.0),
                 user: Id(e.user_id.0),
                 sound: e.sound_id.map(|x| Id(x.0)),
@@ -1554,7 +1553,7 @@ impl Adapter {
                 if let Some(u) = v.member.as_ref().and_then(|m| m.user.as_ref()) {
                     out.push(AppEvent::Users(vec![user(u)]));
                 }
-                let own = v.user_id.0 == self.me.0 && !v.session_id.is_empty() && v.session_id == crate::commands::session_id();
+                let own = v.user_id.0 == self.me.0 && !v.session_id.is_empty() && v.session_id == phoenix_backend::session::session_id();
                 out.push(AppEvent::VoiceStateUpdate { guild: v.guild_id.map(id), channel: v.channel_id.map(id), user: id(v.user_id), own });
                 out.push(AppEvent::VoiceFlags { user: id(v.user_id), flags: voice_flags(v) });
             }
@@ -1574,7 +1573,7 @@ impl Adapter {
                     out.push(AppEvent::PresenceUpdate { user: id(self.me), presence: p });
                 }
                 if let Some(acts) = all.and_then(|s| s.get("activities")).and_then(Value::as_array) {
-                    out.push(AppEvent::Activities { user: id(self.me), activities: crate::presence::parse_activities(acts) });
+                    out.push(AppEvent::Activities { user: id(self.me), activities: crate::presence_parse::parse_activities(acts) });
                 }
             }
             GatewayEvent::Unknown { name, data } if name == "GUILD_FEATURE_ACK" => {
@@ -1619,7 +1618,7 @@ pub fn fatal_message(code: u16, reason: &str) -> String {
 }
 
 
-pub fn burst_target(x: &model::Reaction, e: &api::ReactionEmoji) -> bool {
+pub fn burst_target(x: &phoenix_model::Reaction, e: &api::ReactionEmoji) -> bool {
     match (x.emoji_id, e.id) {
         (Some(a), Some(b)) => a == id(b),
         (None, None) => e.name.as_deref() == Some(x.emoji.as_ref()),
@@ -1632,10 +1631,10 @@ mod tests;
 #[cfg(test)]
 mod live_tests;
 
-pub fn forum_tags(c: &api::Channel) -> Vec<crate::commands::ForumTag> {
+pub fn forum_tags(c: &api::Channel) -> Vec<phoenix_backend::types::commands::ForumTag> {
     c.available_tags
         .iter()
-        .map(|t| crate::commands::ForumTag {
+        .map(|t| phoenix_backend::types::commands::ForumTag {
             id: id(t.id),
             name: t.name.clone().into(),
             emoji: match (t.emoji_id, &t.emoji_name) {
@@ -1657,8 +1656,8 @@ pub fn voice_flag_events(cache: &Cache, guild: Option<api::Snowflake>) -> Vec<Ap
         .collect()
 }
 
-fn voice_flags(v: &phoenix_api::models::VoiceState) -> crate::model::VoiceFlags {
-    crate::model::VoiceFlags {
+fn voice_flags(v: &phoenix_api::models::VoiceState) -> phoenix_model::VoiceFlags {
+    phoenix_model::VoiceFlags {
         self_mute: v.self_mute,
         self_deaf: v.self_deaf,
         server_mute: v.mute,
@@ -1704,12 +1703,12 @@ pub fn self_activities(r: &phoenix_api::gateway::events::Ready) -> Option<AppEve
             None => serde_json::json!({"name": e}),
         });
         let a = serde_json::json!({"type": 4, "name": "Custom Status", "state": text, "emoji": emoji});
-        return Some(AppEvent::Activities { user: id(r.user.id), activities: crate::presence::parse_activities(&[a]) });
+        return Some(AppEvent::Activities { user: id(r.user.id), activities: crate::presence_parse::parse_activities(&[a]) });
     }
     let sessions = r.sessions.as_ref()?.as_array()?;
     let s = sessions.iter().find(|s| s.get("session_id").and_then(Value::as_str) == Some("all")).or_else(|| sessions.first())?;
     let acts = s.get("activities").and_then(Value::as_array)?;
-    Some(AppEvent::Activities { user: id(r.user.id), activities: crate::presence::parse_activities(acts) })
+    Some(AppEvent::Activities { user: id(r.user.id), activities: crate::presence_parse::parse_activities(acts) })
 }
 
 pub(super) fn premium_unix(m: &api::Member) -> Option<i64> {
@@ -1720,7 +1719,7 @@ pub(super) fn joined_unix(m: &api::Member) -> Option<i64> {
     m.joined_at.as_deref().and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok()).map(|d| d.timestamp())
 }
 
-pub(crate) fn collapse_ws(s: &str) -> String {
+pub fn collapse_ws(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut sp = false;
     for c in s.chars() {

@@ -4,12 +4,14 @@ use super::{
     DiscordBackend, api_err, convert,
     self_presence::{Custom, now_ms},
 };
-use crate::{
-    backend::{AppEvent, BoxFuture},
-    model::{Id, Presence},
-    presence::{Profile, profile_from_api, status_str},
-    ui::modals::custom_status::StatusDraft,
-};
+use phoenix_backend::backend::AppEvent;
+use phoenix_backend::backend::BoxFuture;
+use phoenix_model::Id;
+use phoenix_model::Presence;
+use phoenix_backend::types::presence::Profile;
+use crate::presence_parse::profile_from_api;
+use crate::presence_parse::status_str;
+use phoenix_backend::types::status::StatusDraft;
 use convert::{id, sf};
 
 impl DiscordBackend {
@@ -37,7 +39,7 @@ impl DiscordBackend {
             inner.emit(AppEvent::Users(vec![convert::user(&p.user)]));
             let mut prof = profile_from_api(&p, note.unwrap_or_default());
             if let Ok(c) = catalog {
-                crate::presence::apply_badge_catalog(&mut prof.badges, &c, p.extra.get("legacy_username").and_then(serde_json::Value::as_str));
+                crate::presence_parse::apply_badge_catalog(&mut prof.badges, &c, p.extra.get("legacy_username").and_then(serde_json::Value::as_str));
             }
             Ok(prof)
         })
@@ -103,7 +105,7 @@ impl DiscordBackend {
     }
 }
 
-pub(crate) fn custom_status_proto(d: &StatusDraft) -> CustomStatusProto {
+pub fn custom_status_proto(d: &StatusDraft) -> CustomStatusProto {
     CustomStatusProto {
         text: d.text.clone(),
         emoji_id: d.emoji.as_ref().and_then(|e| e.id).map(|i| i.0).unwrap_or(0),
@@ -120,8 +122,10 @@ fn custom_local(d: &StatusDraft) -> Custom {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::discord_backend::self_presence::Local;
-    use crate::ui::modals::custom_status::{ClearAfter, StatusEmoji, draft};
+    use crate::self_presence::Local;
+    use phoenix_backend::types::status::ClearAfter;
+    use phoenix_backend::types::status::StatusEmoji;
+    use phoenix_backend::types::status::draft;
     use serde_json::{Value, json};
 
     fn activity(d: &StatusDraft, now: u64) -> Value {
