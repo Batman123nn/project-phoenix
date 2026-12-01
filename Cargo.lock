@@ -6697,6 +6697,7 @@ dependencies = [
  "image",
  "phoenix-base",
  "phoenix-i18n",
+ "phoenix-media",
  "phoenix-model",
  "phoenix-theme",
  "unicode-bidi",
