@@ -2,11 +2,12 @@ use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 
 use gpui::{
-    AnyElement, App, Bounds, Context, Entity, FontWeight, ListAlignment, ListOffset, ListState, ParentElement, Pixels, SharedString,
-    Styled, Subscription, Window, div, img, list, prelude::*, px,
+    AnyElement, App, Bounds, Context, FontWeight, ListOffset, ParentElement, Pixels, SharedString,
+    Styled, Window, div, img, list, prelude::*, px,
 };
 use gpui_component::input::{InputEvent, InputState};
 
+pub use phoenix_pickers_ui::state::{Kind, Row, Section, SoundboardState};
 use super::{Pickers, idx, search_box, tk, with_app};
 use crate::{
     app::PhoenixApp,
@@ -99,68 +100,6 @@ pub fn toggle_from_panel(app: &mut PhoenixApp, window: &mut Window, cx: &mut Con
 pub fn toggle_from_call(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) {
     FROM_PANEL.set(false);
     toggle(app, window, cx);
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub enum Kind {
-    Top(SharedString),
-    Favorites,
-    Frequent,
-    Guild(Id),
-    Defaults,
-    Search,
-}
-
-#[derive(Clone, Debug)]
-pub struct Section {
-    pub kind: Kind,
-    pub key: String,
-    pub sounds: Vec<SoundboardSound>,
-    pub locked: bool,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Row {
-    Header(usize),
-    Sounds { section: usize, start: usize },
-}
-
-pub struct SoundboardState {
-    pub open: bool,
-    pub defaults: Option<Vec<SoundboardSound>>,
-    pub loading: bool,
-    pub guild_sounds: HashMap<Id, Vec<SoundboardSound>>,
-    pub requested_guilds: bool,
-    pub top: HashMap<Id, Vec<Id>>,
-    pub top_requested: HashSet<Id>,
-    pub collapsed: HashSet<String>,
-    pub sections: Vec<Section>,
-    pub rows: Vec<Row>,
-    pub list: ListState,
-    pub input: Option<Entity<InputState>>,
-    pub query: String,
-    sub: Option<Subscription>,
-}
-
-impl Default for SoundboardState {
-    fn default() -> Self {
-        Self {
-            open: false,
-            defaults: None,
-            loading: false,
-            guild_sounds: HashMap::new(),
-            requested_guilds: false,
-            top: HashMap::new(),
-            top_requested: HashSet::new(),
-            collapsed: HashSet::new(),
-            sections: Vec::new(),
-            rows: Vec::new(),
-            list: ListState::new(0, ListAlignment::Top, px(400.)),
-            input: None,
-            query: String::new(),
-            sub: None,
-        }
-    }
 }
 
 pub fn is_open(cx: &App) -> bool {
@@ -715,7 +654,7 @@ thread_local! {
 }
 
 fn render_row(ix: usize, cx: &mut App) -> AnyElement {
-    let Some(app) = cx.try_global::<Pickers>().and_then(|p| p.app.upgrade()) else { return div().into_any_element() };
+    let Some(app) = cx.try_global::<Pickers>().and_then(|p| p.app.upgrade()).and_then(|a| a.downcast::<PhoenixApp>().ok()) else { return div().into_any_element() };
     let p = cx.global::<Pickers>();
     let st = &p.soundboard;
     let Some(row) = st.rows.get(ix).copied() else { return div().into_any_element() };

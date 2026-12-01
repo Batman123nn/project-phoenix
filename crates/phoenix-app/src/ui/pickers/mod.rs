@@ -12,86 +12,28 @@ use std::time::Duration;
 
 use gpui::{
     AnyElement, App, Context, Entity, FontWeight, Keystroke, ListState, ParentElement, Pixels,
-    Point, SharedString, Styled, Subscription, WeakEntity, Window, div, prelude::*, px,
+    SharedString, Styled, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::input::{Input, InputEvent, InputState};
 
 use crate::{
     app::PhoenixApp,
     assets::Icon,
-    model::Id,
     ui::{self, icon},
 };
 
 pub use grid::{Grid, PickItem};
 pub use prefs::Prefs;
-use types::StickerPackData;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum EmojiTarget {
-    Composer,
-    Edit,
-    Reaction { channel: Id, message: Id },
-    Status,
-    Field(Field),
-    PollAnswer(usize),
-    GuideTask,
-    GuideAnswer,
-    ExprUpload,
-    ProfileReact,
-    RoleIcon,
-    ForumPost(Id),
-}
 
 pub use phoenix_modals_ui::host::Field;
+pub use phoenix_pickers_ui::state::{EmojiTarget, OpenPicker, Pickers, StickerState, Tab};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Tab {
-    Gif,
-    Sticker,
-    Emoji,
-}
-
-pub struct OpenPicker {
-    pub tab: Tab,
-    pub target: EmojiTarget,
-    pub input: Entity<InputState>,
-    pub grid: Grid,
-    pub list: ListState,
-    pub selected: usize,
-    pub hovered: Option<usize>,
-    pub tone_open: bool,
-    pub burst: bool,
-    pub anchor: Option<Point<Pixels>>,
-    _sub: Subscription,
-}
-
-#[derive(Default)]
-pub struct StickerState {
-    pub packs: Option<Vec<StickerPackData>>,
-    pub loading: bool,
-    pub inspected: Option<(types::StickerData, SharedString)>,
-}
-
-pub struct Pickers {
-    pub app: WeakEntity<PhoenixApp>,
-    pub open: Option<OpenPicker>,
-    pub prefs: Prefs,
-    pub stickers: StickerState,
-    pub soundboard: soundboard::SoundboardState,
-    pub frecency: Option<types::Frecency>,
-    pub frecency_loading: bool,
-    pub top_emojis: std::collections::HashMap<Id, (std::time::Instant, Vec<Id>)>,
-    pub top_loading: std::collections::HashSet<Id>,
-}
-
-impl gpui::Global for Pickers {}
 
 pub fn install(composer: &Entity<gpui_component::input::TextareaState>, window: &mut Window, cx: &mut Context<PhoenixApp>) -> Vec<Subscription> {
     let weak = cx.entity().downgrade();
     cx.set_global(GifState::default());
     cx.set_global(Pickers {
-        app: weak.clone(),
+        app: weak.clone().into(),
         open: None,
         prefs: Prefs::load(),
         stickers: StickerState::default(),
@@ -556,7 +498,7 @@ pub(crate) fn detach<T: Send + 'static>(fut: crate::backend::BoxFuture<T>, cx: &
 }
 
 pub(crate) fn with_app(cx: &mut App, window: &mut Window, f: impl FnOnce(&mut PhoenixApp, &mut Window, &mut Context<PhoenixApp>)) {
-    let Some(app) = cx.try_global::<Pickers>().and_then(|p| p.app.upgrade()) else { return };
+    let Some(app) = cx.try_global::<Pickers>().and_then(|p| p.app.upgrade()).and_then(|a| a.downcast::<PhoenixApp>().ok()) else { return };
     app.update(cx, |a, cx| f(a, window, cx));
 }
 
