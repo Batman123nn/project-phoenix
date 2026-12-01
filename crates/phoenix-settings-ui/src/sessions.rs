@@ -1,6 +1,7 @@
 use gpui::SharedString;
 use parking_lot::RwLock;
 pub use phoenix_backend::types::sessions::Session;
+use phoenix_backend::backend::Backend as _;
 use phoenix_host::AppHost;
 pub use phoenix_backend::types::sessions::{current_hash, logout_request, parse, set_current_hash};
 
