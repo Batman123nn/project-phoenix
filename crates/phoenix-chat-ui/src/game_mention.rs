@@ -3,6 +3,7 @@ use std::collections::{HashMap, HashSet};
 
 use gpui::{Context, SharedString};
 
+use phoenix_backend::backend::Backend as _;
 use phoenix_host::AppHost;
 pub use phoenix_backend::types::game_mention::{GameHit};
 pub use phoenix_backend::types::game_mention::{FILTER_GROUP, path, icon_url, parse};

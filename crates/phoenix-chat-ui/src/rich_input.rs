@@ -270,12 +270,6 @@ pub fn fingerprint() -> [u32; 4] {
     [h(idx::TEXT_DEFAULT), h(idx::TEXTBOX_MARKDOWN_SYNTAX), h(idx::BACKGROUND_CODE), h(idx::SPINE_DEFAULT)]
 }
 
-type Cached = (String, [u32; 4], std::rc::Rc<Rich>);
-
-thread_local! {
-    static WANTED: RefCell<Option<Cached>> = const { RefCell::new(None) };
-}
-
 type Cached = (String, [u32; 4], Rc<Rich>);
 
 thread_local! {
@@ -394,10 +388,6 @@ pub fn render_token(ctx: &InlineTokenContext, _: &mut Window, _: &mut App) -> An
         .whitespace_nowrap()
         .child(ctx.token().label().clone())
         .into_any_element()
-}
-
-thread_local! {
-    static PLAIN: RefCell<Vec<(String, String)>> = const { RefCell::new(Vec::new()) };
 }
 
 thread_local! {
