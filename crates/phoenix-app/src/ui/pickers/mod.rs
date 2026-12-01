@@ -1,7 +1,7 @@
 pub use phoenix_text::emoji_data;
 pub use phoenix_text::emoji_table as emoji;
 mod gif;
-pub use gif::{is_picked_gif, pin_favorite_tile};
+pub use gif::{GifState, is_picked_gif, pin_favorite_tile};
 pub mod grid;
 pub use phoenix_pickers_ui::prefs;
 pub mod soundboard;
@@ -74,17 +74,6 @@ pub struct OpenPicker {
 }
 
 #[derive(Default)]
-pub struct GifState {
-    pub home: Option<GifHome>,
-    pub home_loading: bool,
-    pub shown: Option<String>,
-    pub results: Vec<GifItem>,
-    pub loading: bool,
-    pub error: Option<SharedString>,
-    seq: u64,
-}
-
-#[derive(Default)]
 pub struct StickerState {
     pub packs: Option<Vec<StickerPackData>>,
     pub loading: bool,
@@ -95,7 +84,6 @@ pub struct Pickers {
     pub app: WeakEntity<PhoenixApp>,
     pub open: Option<OpenPicker>,
     pub prefs: Prefs,
-    pub gifs: GifState,
     pub stickers: StickerState,
     pub soundboard: soundboard::SoundboardState,
     pub frecency: Option<types::Frecency>,
@@ -108,11 +96,11 @@ impl gpui::Global for Pickers {}
 
 pub fn install(composer: &Entity<gpui_component::input::TextareaState>, window: &mut Window, cx: &mut Context<PhoenixApp>) -> Vec<Subscription> {
     let weak = cx.entity().downgrade();
+    cx.set_global(GifState::default());
     cx.set_global(Pickers {
         app: weak.clone(),
         open: None,
         prefs: Prefs::load(),
-        gifs: GifState::default(),
         stickers: StickerState::default(),
         soundboard: soundboard::SoundboardState::default(),
         frecency: None,
@@ -314,8 +302,9 @@ pub fn reload_frecency(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
             if let Ok(f) = res {
                 let favs = f.favorite_gifs.clone();
                 p.frecency = Some(f);
-                if p.gifs.shown.as_deref() == Some(label.as_str()) {
-                    p.gifs.results = favs;
+                let g = cx.global_mut::<GifState>();
+                if g.shown.as_deref() == Some(label.as_str()) {
+                    g.results = favs;
                 }
             }
             cx.notify();
