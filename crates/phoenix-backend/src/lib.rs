@@ -16,6 +16,8 @@ pub mod types {
     pub mod guide;
     pub mod home;
     pub mod inbox;
+    pub mod keybind;
+    pub mod local_prefs;
     pub mod notify_prefs;
     pub mod pickers;
     pub mod presence;
