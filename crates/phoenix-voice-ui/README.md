@@ -13,12 +13,15 @@ Voice and call UI components: call view layout, call toasts, activities, Go Live
 
 `panel_ui.rs` holds the voice connection panel, the voice user rows, the audio and camera menus, the noise popout, the connection popout and their overlays, generic over `H: VoicePanelHost`. The trait lives in `panel_host.rs`; `phoenix-app` implements it in `ui/voice_panel.rs` and keeps only glue (target size experiment, media failure modal, speaking avatars).
 
+`voice_row.rs` holds the sidebar voice row pieces (hidden names, collapsed avatars, Stage audience, options button, stream preview cache and hover card, profile stream card) over `H: VoiceRowHost`. `pip.rs` is the picture-in-picture math and saved state; `pip_view.rs` renders the floating call card over `H: PipHost: VoiceRowHost`. Both traits are implemented by `PhoenixApp` in `ui/voice_row.rs` and `ui/pip.rs`.
+
 `stage.rs` holds the Stage permission math. `stage_view.rs` renders the Stage channel (audience sidebar, start screen, header pieces, bottom tray, leave menu) generically over `H: StageHost`, a trait defined there and implemented by `PhoenixApp` in `ui/stage.rs`.
 
 ## Dependencies
 
 - Uses: `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-search-ui` (fuzzy match), `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session` (stream quality and viewers), `gpui-component` (audience search input).
 - Uses: `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-search-ui` (fuzzy match), `phoenix-settings-ui` (sliders, noise modes), `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`, `gpui-component` (audience search input, tooltips).
+- Uses: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `phoenix-i18n`, `phoenix-media` (deferred overlay), `phoenix-model`, `phoenix-search-ui` (fuzzy match), `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `gpui-component` (audience search input).
 - Used by: `phoenix-app`, `phoenix-chat-ui`.
 
 ## Testing

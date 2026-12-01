@@ -16,6 +16,8 @@ pub mod panel_host;
 pub mod panel_ui;
 pub mod panel_view;
 pub mod pip;
+pub mod pip_view;
 pub mod stage;
 pub mod stage_view;
 pub mod video;
+pub mod voice_row;
