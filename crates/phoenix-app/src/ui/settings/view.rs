@@ -646,21 +646,23 @@ fn reveal_probe() -> impl IntoElement {
 }
 
 pub(super) fn select_page(p: Page, cx: &mut Cx) -> impl Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static {
-    cx.listener(move |a, _, _, cx| {
-        if let Some(s) = st(a) {
-            s.page = p;
-            s.error = None;
-            s.open_select = None;
-            s.nested = None;
-            s.active_section = 0;
-            s.scroll.set_offset(gpui::Point::default());
-            s.game_picker_open = false;
-        }
-        if p == Page::RegisteredGames {
-            super::games::refresh(a, cx);
-        }
-        cx.notify();
-    })
+    cx.listener(move |a, _, _, cx| go_to_page(a, p, cx))
+}
+
+pub(crate) fn go_to_page(a: &mut PhoenixApp, p: Page, cx: &mut Cx) {
+    if let Some(s) = st(a) {
+        s.page = p;
+        s.error = None;
+        s.open_select = None;
+        s.nested = None;
+        s.active_section = 0;
+        s.scroll.set_offset(gpui::Point::default());
+        s.game_picker_open = false;
+    }
+    if p == Page::RegisteredGames {
+        super::games::refresh(a, cx);
+    }
+    cx.notify();
 }
 
 fn nav(app: &PhoenixApp, inner: Option<f32>, cx: &mut Cx) -> Div {

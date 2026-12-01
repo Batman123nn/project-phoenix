@@ -187,6 +187,19 @@ impl AppHost for PhoenixApp {
         PhoenixApp::report_user(self, user, guild, cx);
     }
 
+    fn open_nitro_home(&mut self, cx: &mut Context<Self>) {
+        self.settings = None;
+        self.open_home_view(crate::ui::home::data::HomeView::Nitro, cx);
+    }
+
+    fn open_nitro_settings(&mut self, cx: &mut Context<Self>) {
+        crate::ui::settings::view::go_to_page(self, crate::ui::settings::Page::Nitro, cx);
+    }
+
+    fn connect_account(&mut self, kind: &str, cx: &mut Context<Self>) {
+        crate::ui::settings::connections::connect(self, kind, cx);
+    }
+
     fn voice_channel(&self) -> Option<Id> {
         self.vc.voice_channel
     }
