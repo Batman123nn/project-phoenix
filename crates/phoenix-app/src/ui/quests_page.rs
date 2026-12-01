@@ -8,6 +8,7 @@ use crate::{
     app::PhoenixApp,
     theme::{c, generated::idx, tok, z},
 };
+pub use phoenix_backend::rest::quests::{QUEST_HOME_BANNER_DESKTOP, QUEST_HOME_ENTRYPOINT_ONBOARDING, home_hero_path, dismissed};
 
 pub const CDN: &str = "https://cdn.discordapp.com/";
 pub const TILE_MIN_W: f32 = 336.;
@@ -297,9 +298,7 @@ fn with_seen<R>(f: impl FnOnce(&mut SeenStore) -> (R, bool)) -> R {
     })
 }
 
-pub const QUEST_HOME_BANNER_DESKTOP: u8 = 3;
 pub const CREATIVE_QUEST_HOME_HERO: u64 = 2;
-pub const QUEST_HOME_ENTRYPOINT_ONBOARDING: usize = 632;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct HomeHero {
@@ -317,10 +316,6 @@ pub struct Sponsored {
     pub image: Option<SharedString>,
     pub sponsor: Option<SharedString>,
     pub cta: Option<(SharedString, SharedString)>,
-}
-
-pub fn home_hero_path() -> String {
-    format!("/quests/get-decisions?placement={QUEST_HOME_BANNER_DESKTOP}&num_decisions_requested=1")
 }
 
 fn filled(v: &Value) -> bool {
@@ -356,10 +351,6 @@ pub fn parse_home_hero(v: &Value) -> Option<HomeHero> {
         cta: text(&content["cta"]["url"]).zip(text(&content["cta"]["button_label"])),
     });
     Some(HomeHero { id, image, has_content, tooltip, sponsored })
-}
-
-pub fn dismissed(contents: &[u8], id: usize) -> bool {
-    contents.get(id / 8).is_some_and(|b| b & (1 << (id % 8)) != 0)
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

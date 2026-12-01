@@ -5,6 +5,11 @@ pub mod rest {
     pub mod discovery;
     pub mod guild_template;
     pub mod join_flow;
+    pub mod messages;
+    pub mod nameplate;
+    pub mod quests;
+    pub mod search;
+    pub mod shop;
 }
 pub mod reducers;
 pub mod reminders;

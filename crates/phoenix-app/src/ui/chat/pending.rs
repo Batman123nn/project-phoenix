@@ -10,6 +10,7 @@ use crate::{
 };
 
 use super::{state::DetachChat, tk};
+pub use phoenix_backend::rest::messages::{make_nonce};
 
 pub const SYSTEM_BOT: Id = Id(1);
 
@@ -24,10 +25,6 @@ struct Payload {
 thread_local! {
     static PAYLOADS: RefCell<HashMap<u64, Payload>> = RefCell::new(HashMap::new());
     static DISCARDED: RefCell<std::collections::HashSet<u64>> = RefCell::new(std::collections::HashSet::new());
-}
-
-pub fn make_nonce() -> u64 {
-    phoenix_api::models::Snowflake::now().0
 }
 
 pub fn is_local(m: &Message) -> bool {

@@ -19,8 +19,8 @@ use crate::{
     ui::avatar,
 };
 pub use phoenix_backend::types::search::{SearchRequest, SortOrder, SearchPage};
+pub use phoenix_backend::rest::search::{PAGE};
 
-pub const PAGE: u32 = 25;
 const WIDTH: f32 = 418.;
 
 pub(super) fn results_width() -> gpui::Pixels {

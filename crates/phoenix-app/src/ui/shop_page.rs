@@ -8,6 +8,7 @@ use crate::{
     app::PhoenixApp,
     theme::{c, generated::idx, tok, z},
 };
+pub use phoenix_backend::rest::shop::{game_shop_ids};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ShopCard {
@@ -493,18 +494,6 @@ pub enum HeadTab {
 }
 
 pub const HEAD_TAB_GAP: f32 = 32.;
-
-pub fn game_shop_ids(cfg: &Value) -> Vec<u64> {
-    cfg.get("storefronts")
-        .and_then(Value::as_array)
-        .map(|a| {
-            a.iter()
-                .filter(|s| s.get("collectibles_shop_navigation_enabled").and_then(Value::as_bool) == Some(true))
-                .filter_map(|s| s.get("application_id")?.as_str()?.parse().ok())
-                .collect()
-        })
-        .unwrap_or_default()
-}
 
 pub fn parse_game_shops(v: &Value) -> Vec<GameShop> {
     let apps = v.get("apps").and_then(Value::as_array).cloned().unwrap_or_default();

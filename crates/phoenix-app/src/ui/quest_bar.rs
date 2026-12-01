@@ -9,11 +9,11 @@ use crate::{
     theme::{c, generated::idx, tok, z},
     ui::quests_page::{self, Quest, Task},
 };
+pub use phoenix_backend::rest::quests::{DECISION_PATH};
 
 pub const QUEST_BAR_CONTENT: u64 = 2;
 pub const QUEST_BAR_V2: u8 = 10;
 pub const CREATIVE_QUEST: u64 = 1;
-pub const DECISION_PATH: &str = "/quests/decision?placement=1";
 pub const RING: f32 = 42.;
 pub const STROKE: f32 = 3.;
 pub const PAD_Y: f32 = 14.;
