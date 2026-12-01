@@ -13,6 +13,8 @@ Chat view components: message rows, reactions and burst reactions, replies, forw
 `row.rs`, `message_bits.rs` (time tooltip, edited marker, header labels, discovery notice text, embed video player), `reactions.rs`, `burst.rs`, `reply.rs`, `forward.rs`, `files.rs`, `upload_preview.rs`, `video_player.rs`, `voice_message.rs`, `composer.rs`, `toolbar.rs`, `selection.rs`, `state.rs`, `plaintext.rs` (text file attachment preview, language picker, full-file modal), `invite_kit.rs` (invite link parsing and the leaf pieces of the invite cards), `invite_embed.rs` (invite resolution cache, server, group and friend cards, baked banner and games row, generic over `InviteHost`, implemented by the app in `ui/chat/invite_embed.rs`).
 `channel_unread_bar.rs` (channel list unread pills, generic over `UnreadBarHost` in `host.rs`).
 
+`autocomplete_state.rs`: the composer autocomplete state (`Autocomplete` global, `Active`, `Item`), game rows, insertion text, the edit box probe and the popup rows behind `AutocompleteHost: AppHost`. The app implements it in `ui/autocomplete.rs`, which keeps the suggestion sources, refresh, accept and key handling.
+
 ## Dependencies
 
 - Uses: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-home-ui`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-pickers-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-ui`.
