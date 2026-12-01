@@ -7004,6 +7004,8 @@ dependencies = [
  "phoenix-host",
  "phoenix-i18n",
  "phoenix-model",
+ "phoenix-theme",
+ "phoenix-ui-kit",
  "serde_json",
 ]
 
