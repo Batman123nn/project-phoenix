@@ -1,0 +1,20 @@
+# phoenix-backend
+
+The contract between the UI and Discord: the `Backend` trait and `AppEvent` enum, state slices kept by the app, pure reducers, and the shared data types used as component props.
+
+## Contents
+
+`backend.rs` (`Backend`, `AppEvent`, `EventSink`), `state/` (compose, side, lists, selection, voice slices), `reducers/` (channel order, pins, unread, parse), `types/` (settings, sessions, billing, profile editor, voice…), `perms.rs`, `reminders.rs`, `slash.rs`, `guard.rs`.
+
+## Dependencies
+
+- Uses: `phoenix-api`, `phoenix-base`, `phoenix-i18n`, `phoenix-model`, `phoenix-text`, `phoenix-theme`, `phoenix-voice`.
+- Used by: `phoenix-app`, `phoenix-chat-ui`, `phoenix-discord`, `phoenix-home-ui`, `phoenix-host`, `phoenix-inbox-ui`, `phoenix-login-ui`, `phoenix-mock`, `phoenix-modals-ui`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-settings-ui`, `phoenix-voice-session`, `phoenix-voice-ui`.
+
+## Testing
+
+Has unit tests next to the code. Builds and tests go through the integrator (`phoenix-submit`), not a local cargo run. The crate's own tests are `cargo test -p phoenix-backend`.
+
+## Owner zone
+
+Backend. Architecture overview: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md).

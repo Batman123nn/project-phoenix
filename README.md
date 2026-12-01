@@ -201,11 +201,10 @@ sudo apt install pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev
 
 ## Project layout
 
-| Crate | Purpose |
-|---|---|
-| [`phoenix-api`](crates/phoenix-api) | Data models, REST client with rate limiting, gateway connection, state cache |
-| [`phoenix-voice`](crates/phoenix-voice) | Voice gateway, UDP/RTP transport, encryption, codec negotiation, DAVE |
-| [`phoenix-app`](crates/phoenix-app) | The GPUI desktop application |
+The code is a Cargo workspace split into about 25 crates under [`crates/`](crates), each with its own README. [`phoenix-app`](crates/phoenix-app) is the desktop binary; the others hold the Discord client ([`phoenix-api`](crates/phoenix-api), [`phoenix-voice`](crates/phoenix-voice)), the backend, shared types, theme, text and the feature UI crates.
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): crate graph, what each crate does, and how a gateway event reaches the screen.
+- [docs/README.md](docs/README.md): index of all the documentation.
 
 ## Privacy and security
 

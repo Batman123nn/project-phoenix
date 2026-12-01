@@ -1,0 +1,20 @@
+# phoenix-modals-ui
+
+Modals and the server settings sections: channel settings and permissions, create channel, member, nickname, privacy, webhooks, gift Nitro, stream feedback, and the shared settings form/layout.
+
+## Contents
+
+`server_settings/`, `channel_settings.rs`, `channel_perms*.rs`, `create_channel.rs`, `settings_form.rs`, `settings_layout.rs`, `save_batch.rs`, `webhooks.rs`, `host.rs`.
+
+## Dependencies
+
+- Uses: `phoenix-api`, `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-settings-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`.
+- Used by: `phoenix-app`, `phoenix-pickers-ui`.
+
+## Testing
+
+Has unit tests next to the code. Builds and tests go through the integrator (`phoenix-submit`), not a local cargo run. The crate's own tests are `cargo test -p phoenix-modals-ui`.
+
+## Owner zone
+
+Modals. Architecture overview: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md).
