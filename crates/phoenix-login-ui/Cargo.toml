@@ -1,0 +1,13 @@
+[package]
+name = "phoenix-login-ui"
+version.workspace = true
+edition.workspace = true
+description = "Discord Phoenix - login, MFA, suspension and appeal screens"
+
+[lib]
+name = "phoenix_login_ui"
+path = "src/lib.rs"
+
+[dependencies]
+phoenix-backend = { path = "../phoenix-backend" }
+phoenix-i18n = { path = "../phoenix-i18n" }

@@ -1,10 +1,10 @@
-use std::ops::Range;
-
 use gpui::{
     AnyElement, Context, FontWeight, HighlightStyle, InteractiveText, IntoElement, ParentElement, SharedString, Styled, StyledText,
     div, prelude::*, svg,
 };
 use gpui_component::input::Textarea;
+
+use phoenix_login_ui::text::{bracket_links, capitalize};
 
 use crate::{
     app::PhoenixApp,
@@ -18,24 +18,6 @@ type Cx<'a> = Context<'a, PhoenixApp>;
 
 fn text(t: impl Into<SharedString>, size: f32, line: f32, weight: FontWeight, color: usize) -> gpui::Div {
     div().text_size(z(size)).line_height(z(line)).font_weight(weight).text_color(c(tok(color))).child(t.into())
-}
-
-pub fn bracket_links(t: &str) -> (String, Vec<Range<usize>>) {
-    let mut plain = String::new();
-    let mut ranges = Vec::new();
-    let mut start = None;
-    for ch in t.chars() {
-        match ch {
-            '[' => start = Some(plain.len()),
-            ']' => {
-                if let Some(s) = start.take() {
-                    ranges.push(s..plain.len());
-                }
-            }
-            _ => plain.push(ch),
-        }
-    }
-    (plain, ranges)
 }
 
 fn link_style() -> HighlightStyle {
@@ -362,14 +344,6 @@ fn note_box(appeal: &Appeal) -> Option<gpui::Div> {
     )
 }
 
-pub fn capitalize(s: &str) -> String {
-    let mut chars = s.chars();
-    match chars.next() {
-        Some(f) => f.to_uppercase().chain(chars).collect(),
-        None => String::new(),
-    }
-}
-
 fn collect_signal(appeal: &Appeal, cx: &mut Cx) -> Vec<AnyElement> {
     let mut list = div().px(z(24.)).pb(z(16.)).flex().flex_col().gap(z(8.));
     for s in SIGNALS {
@@ -519,16 +493,4 @@ pub fn layers(app: &PhoenixApp, cx: &mut Cx) -> Vec<AnyElement> {
         out.push(overlay("appeal-layer", card, gate::close_appeal, cx));
     }
     out
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn bracket_links_strip_the_markers() {
-        let (plain, ranges) = super::bracket_links("See our [Terms] and [Rules].");
-        assert_eq!(plain, "See our Terms and Rules.");
-        assert_eq!(ranges.iter().map(|r| &plain[r.clone()]).collect::<Vec<_>>(), ["Terms", "Rules"]);
-        assert_eq!(super::capitalize("spam"), "Spam");
-        assert_eq!(super::capitalize(""), "");
-    }
 }

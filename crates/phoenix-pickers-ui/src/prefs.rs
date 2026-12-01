@@ -2,8 +2,10 @@ use std::{collections::HashMap, path::PathBuf};
 
 use serde_json::{Value, json};
 
-use super::{PickItem, emoji, types::GuildEmoji};
-use crate::model::Id;
+use crate::item::PickItem;
+use phoenix_backend::types::pickers::GuildEmoji;
+use phoenix_text::emoji_table as emoji;
+use phoenix_model::Id;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Usage {
@@ -30,7 +32,7 @@ pub struct Prefs {
 }
 
 fn config_path() -> Option<PathBuf> {
-    crate::paths::config_file("expressions.json")
+    phoenix_base::paths::config_file("expressions.json")
 }
 
 pub fn key_of(item: &PickItem) -> String {

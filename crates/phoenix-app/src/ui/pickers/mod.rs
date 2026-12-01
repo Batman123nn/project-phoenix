@@ -3,7 +3,7 @@ pub use phoenix_text::emoji_table as emoji;
 mod gif;
 pub use gif::{is_picked_gif, pin_favorite_tile};
 pub mod grid;
-mod prefs;
+pub use phoenix_pickers_ui::prefs;
 pub mod soundboard;
 pub(crate) mod sticker;
 pub mod types;

@@ -19,20 +19,7 @@ const NEWLY_GREEN: u32 = 0x2d7d46;
 const NEWLY_BADGE_H: f32 = 16.;
 const NEWLY_SECTION_PB: f32 = 20.;
 
-#[derive(Clone, Debug, PartialEq)]
-pub enum PickItem {
-    Unicode(usize),
-    Custom(GuildEmoji),
-}
-
-impl PickItem {
-    pub fn name(&self) -> SharedString {
-        match self {
-            Self::Unicode(ix) => emoji::shortcode(*ix).into(),
-            Self::Custom(e) => e.name.clone(),
-        }
-    }
-}
+pub use phoenix_pickers_ui::item::PickItem;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum SectionIcon {

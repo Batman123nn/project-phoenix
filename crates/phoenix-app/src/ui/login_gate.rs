@@ -4,6 +4,8 @@ use gpui::{
 };
 use gpui_component::input::Input;
 
+pub use phoenix_login_ui::text::violation_text;
+
 use crate::{
     app::PhoenixApp,
     auth::gate::{self, CODE_LEN, HubState},
@@ -177,18 +179,6 @@ fn badge(label: SharedString, new: bool) -> gpui::Div {
         .font_weight(if new { FontWeight::SEMIBOLD } else { FontWeight::NORMAL })
         .text_color(if new { gpui::white() } else { c(tok(idx::TEXT_DEFAULT)) })
         .child(label)
-}
-
-pub fn violation_text(v: &Violation) -> (String, std::ops::Range<usize>) {
-    let mark = "\u{1}";
-    let raw = match &v.guild {
-        Some((name, true)) => crate::t!("login.suspended.guild_owner", guild = name.clone(), description = mark),
-        Some((name, false)) => crate::t!("login.suspended.guild_member", guild = name.clone(), description = mark),
-        None => crate::t!("login.suspended.broke_rules", description = mark),
-    };
-    let (head, tail) = raw.split_once(mark).unwrap_or((raw.as_ref(), ""));
-    let start = head.len();
-    (format!("{head}{}{tail}", v.description), start..start + v.description.len())
 }
 
 fn violation_row(v: &Violation, now: chrono::DateTime<chrono::Utc>, cx: &mut Cx) -> AnyElement {
