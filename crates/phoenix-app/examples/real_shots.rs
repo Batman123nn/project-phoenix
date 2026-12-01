@@ -2360,7 +2360,7 @@ fn main() -> anyhow::Result<()> {
     }
     if std::env::var_os("PHX_DEBUG_GIF").is_some() {
         cx.update(|cx| {
-            if let Some(h) = cx.try_global::<phoenix_app::ui::pickers::Pickers>().and_then(|p| p.gifs.home.as_ref()) {
+            if let Some(h) = cx.try_global::<phoenix_app::ui::pickers::GifState>().and_then(|g| g.home.as_ref()) {
                 println!("gif trending_preview={:?}", h.trending_preview);
                 println!("gif first category={:?}", h.categories.first().map(|c| c.preview.clone()));
             } else {
