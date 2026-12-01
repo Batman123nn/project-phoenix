@@ -401,6 +401,13 @@ User settings pages built on `AppHost`: devices, sessions, billing, boosts, subs
 Depends on: `phoenix-backend`, `phoenix-host`, `phoenix-i18n`, `phoenix-model`, `phoenix-shell-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`, `phoenix-voice-session`. Used by: `phoenix-app`, `phoenix-modals-ui`, `phoenix-moderation-ui`, `phoenix-profile-ui`, `phoenix-voice-ui`. [README](../crates/phoenix-settings-ui/README.md)
 
 ### `phoenix-modals-ui`
+### `phoenix-server-pages-ui`
+
+Server settings pages (safety, automod, integrations, onboarding, tags, boost, analytics, templates), plus the full screen boost layer (`BoostHost`) and the guild template modal (`TemplateHost`), generic over `Host: ModalsHost`.
+
+Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-home-ui`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-modals-ui`, `phoenix-text`, `phoenix-theme`, `phoenix-ui-kit`, `phoenix-voice`. Used by: `phoenix-app`. Zone: Server pages. [README](../crates/phoenix-server-pages-ui/README.md)
+
+### `phoenix-shell-ui`
 
 Modals and the server settings sections: channel settings and permissions, create channel, member, nickname, privacy, webhooks, gift Nitro, stream feedback, create event, the report flow, group DM and folder modals, account edit flows, the app install modal, and the shared settings form/layout. About 22,296 lines. Main modules: `server_settings/`, `create_event.rs`, `channel_settings.rs`, `app_install.rs`, `account_edit.rs`, `channel_perms.rs`, `channel_overview.rs`, `gdm.rs`. Host traits: `AppInstallHost`, `EventHost`, `GdmHost`, `ModalsHost`, `NotifyHost`, `PollHost`.
 
