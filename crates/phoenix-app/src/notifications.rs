@@ -670,6 +670,10 @@ pub fn apply_server_collapse(local: &mut std::collections::HashSet<u64>, synced:
 struct Hooks;
 
 impl phoenix_backend::hooks::GatewayHooks for Hooks {
+    fn on_reminder_due(&self, cache: &Cache, entry: &reminders::Entry) {
+        on_reminder_due(cache, entry);
+    }
+
     fn on_gateway(&self, notify: &NotifyPrefs, cache: &Cache, me: api::Snowflake, ev: &phoenix_api::GatewayEvent) {
         use phoenix_api::GatewayEvent;
         match ev {

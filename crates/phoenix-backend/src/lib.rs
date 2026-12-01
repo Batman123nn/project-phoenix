@@ -17,6 +17,7 @@ pub mod rest {
 pub mod reducers;
 pub mod state;
 pub mod reminders;
+pub mod saved_reminders;
 pub mod session;
 pub mod voice_flags;
 
