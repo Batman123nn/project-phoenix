@@ -5,4 +5,8 @@ pub mod deeplink;
 pub mod local_update;
 pub mod notify;
 pub mod sound_assets;
+#[cfg(target_os = "linux")]
+pub mod tray;
 pub mod updater;
+
+pub const WINDOW_ICON_PNG: &[u8] = include_bytes!("../../../packaging/icons/discord-phoenix.png");
