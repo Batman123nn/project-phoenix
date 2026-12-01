@@ -7,6 +7,7 @@ use crate::{
     app::PhoenixApp,
     theme::{c, generated::idx, tok, z},
 };
+pub use phoenix_backend::rest::discovery::{FEATURED_LIMIT, featured_path, encode, lurk_path, directory_path_allowed};
 
 pub const HEADER_H: f32 = 49.;
 pub const HERO_H: f32 = 348.;
@@ -66,26 +67,7 @@ pub fn category_text(c: Category) -> CategoryText {
     CategoryText { tab, title, desc, section }
 }
 
-pub const FEATURED_LIMIT: u32 = 30;
 pub const SEARCH_LIMIT: u32 = 12;
-
-pub fn featured_path(category: Option<u32>, offset: u32) -> String {
-    match category {
-        Some(c) => format!("/discoverable-guilds?categories={c}"),
-        None => format!("/discoverable-guilds?offset={offset}&limit={FEATURED_LIMIT}"),
-    }
-}
-
-pub fn encode(q: &str) -> String {
-    let mut out = String::new();
-    for b in q.bytes() {
-        match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(b as char),
-            _ => out.push_str(&format!("%{b:02X}")),
-        }
-    }
-    out
-}
 
 pub fn search_path(query: &str, offset: u32, category: Option<i64>, language: Option<&str>, with_counts: bool) -> String {
     let mut p = format!("/discoverable-guilds/search?query={}", encode(query));
@@ -122,28 +104,6 @@ pub const APP_SEARCH_PAGE_SIZE: u32 = 24;
 
 pub fn app_search_path(query: &str, page: u32, locale: &str) -> String {
     format!("/application-directory-static/search?query={}&page={}&page_size={}&locale={}&source=0", encode(query), page, APP_SEARCH_PAGE_SIZE, encode(locale))
-}
-
-pub fn lurk_path(guild: u64, session_id: &str) -> String {
-    let mut p = format!("/guilds/{guild}/members/@me?lurker=true");
-    if !session_id.is_empty() {
-        p.push_str(&format!("&session_id={}", encode(session_id)));
-    }
-    p
-}
-
-pub fn directory_path_allowed(path: &str) -> bool {
-    let p = path.split('?').next().unwrap_or("");
-    let seg: Vec<&str> = p.trim_start_matches('/').split('/').collect();
-    let id = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
-    match seg.as_slice() {
-        ["discoverable-guilds"] | ["discoverable-guilds", "search"] | ["discovery", "categories"] => true,
-        ["application-directory-static", "collections"] | ["application-directory-static", "categories"] | ["application-directory-static", "search"] => true,
-        ["application-directory-static", "applications", a] | ["application-directory-static", "applications", a, "similar"] => id(a),
-        ["applications", a, "public"] | ["applications", a, "application-command-index"] | ["oauth2", "applications", a, "assets"] => id(a),
-        ["quests", "@me", "claimed"] | ["oauth2", "authorize"] => true,
-        _ => false,
-    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

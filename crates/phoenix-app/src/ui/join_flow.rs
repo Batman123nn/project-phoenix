@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use gpui::{
     AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, svg,
 };
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::{
     app::PhoenixApp,
@@ -13,6 +13,7 @@ use crate::{
     ui::controls::{BtnKind, button},
     ui::home::data::{NavReply, NavRequest},
 };
+pub use phoenix_backend::rest::join_flow::{onboarding_response_body, member_verification_submit_body};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct OnboardingOption {
@@ -410,22 +411,6 @@ pub fn help_segments(s: &str) -> Vec<(String, bool)> {
     out
 }
 
-pub fn onboarding_response_body(option_ids: &[String], prompt_ids: &[String], now_secs: u64) -> Value {
-    let mut responses_seen = serde_json::Map::new();
-    for id in option_ids {
-        responses_seen.insert(id.clone(), json!(now_secs));
-    }
-    let mut prompts_seen = serde_json::Map::new();
-    for id in prompt_ids {
-        prompts_seen.insert(id.clone(), json!(now_secs));
-    }
-    json!({
-        "onboarding_responses": option_ids,
-        "onboarding_prompts_seen": prompts_seen,
-        "onboarding_responses_seen": responses_seen,
-    })
-}
-
 pub fn parse_member_verification(v: &Value) -> MemberVerification {
     let version = v.get("version").and_then(Value::as_str).unwrap_or_default().to_owned();
     let description = v.get("description").and_then(Value::as_str).unwrap_or_default().to_owned();
@@ -439,21 +424,6 @@ pub fn parse_member_verification(v: &Value) -> MemberVerification {
         .map(|arr| arr.iter().filter_map(Value::as_str).map(str::to_owned).collect())
         .unwrap_or_default();
     MemberVerification { version, description, rules }
-}
-
-pub fn member_verification_submit_body(version: &str, rules: &[String]) -> Value {
-    json!({
-        "version": version,
-        "form_fields": [
-            {
-                "field_type": "TERMS",
-                "label": "Read and agree to the server rules",
-                "required": true,
-                "values": rules,
-                "response": true,
-            }
-        ]
-    })
 }
 
 pub fn open_onboarding_preview(guild: Id, data: OnboardingData, cx: &mut Context<PhoenixApp>) {
@@ -1581,6 +1551,7 @@ fn render_rules(app: &PhoenixApp, guild: Id, cx: &mut Context<PhoenixApp>) -> An
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn parses_onboarding_connections_like_the_client() {

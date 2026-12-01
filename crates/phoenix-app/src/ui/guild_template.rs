@@ -10,6 +10,7 @@ use crate::{
     theme::{Palette, c, ca, generated::idx, tok, z},
     ui::home::data::{NavReply, NavRequest, Overlay},
 };
+pub use phoenix_backend::rest::guild_template::{resolve_path, accept_body};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Resolve {
@@ -63,14 +64,6 @@ pub const GUIDELINES_URL: &str = "https://discord.com/guidelines";
 
 pub fn modal_width(viewport: f32) -> f32 {
     if viewport >= MODAL_MIN_CONTAINER { (viewport * 0.8).min(MODAL_MAX_W) } else { (viewport - 32.).max(320.) }
-}
-
-pub fn resolve_path(code: &str) -> String {
-    format!("/guilds/templates/{}", crate::ui::discovery::encode(code))
-}
-
-pub fn accept_body(name: &str, icon: Option<&str>) -> Value {
-    serde_json::json!({ "name": name.trim(), "icon": icon })
 }
 
 fn kind_of(t: u64) -> Option<ChannelKind> {
