@@ -1,6 +1,6 @@
 pub mod account;
 pub mod nested;
-pub mod sessions;
+pub use phoenix_settings_ui::sessions;
 pub mod art;
 pub mod authorized_apps;
 pub mod connections;

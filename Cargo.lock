@@ -6509,6 +6509,7 @@ dependencies = [
  "phoenix-model",
  "phoenix-nav-ui",
  "phoenix-profile-ui",
+ "phoenix-settings-ui",
  "phoenix-text",
  "phoenix-theme",
  "phoenix-ui-kit",
@@ -6690,6 +6691,19 @@ dependencies = [
  "futures",
  "gpui-pre",
  "image",
+]
+
+[[package]]
+name = "phoenix-settings-ui"
+version = "0.1.0-beta.3"
+dependencies = [
+ "chrono",
+ "gpui-pre",
+ "parking_lot 0.13.0",
+ "phoenix-backend",
+ "phoenix-host",
+ "phoenix-i18n",
+ "serde_json",
 ]
 
 [[package]]

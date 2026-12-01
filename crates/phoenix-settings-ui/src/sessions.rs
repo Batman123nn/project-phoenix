@@ -1,6 +1,7 @@
 use gpui::SharedString;
 use parking_lot::RwLock;
-pub use phoenix_backend::types::sessions::{Session};
+pub use phoenix_backend::types::sessions::Session;
+use phoenix_host::AppHost;
 pub use phoenix_backend::types::sessions::{current_hash, logout_request, parse, set_current_hash};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,7 +47,7 @@ pub fn split(list: &[Session], current: Option<&str>) -> (Option<Session>, Vec<S
 pub fn os_label(os: Option<&str>) -> (SharedString, Kind) {
     let raw = os.unwrap_or_default();
     match raw.trim().to_lowercase().as_str() {
-        "" => (crate::t!("settings.devices.unknown"), Kind::Screen),
+        "" => (phoenix_i18n::t!("settings.devices.unknown"), Kind::Screen),
         "ios" | "android" => (raw.to_owned().into(), Kind::Phone),
         "horizon os" => (raw.to_owned().into(), Kind::Headset),
         _ => (raw.to_owned().into(), Kind::Screen),
@@ -61,13 +62,13 @@ pub fn from_now(secs: i64) -> String {
     let years = r(d / 86400. * 400. / 146_097.);
     let unit = |n: u64, u: &str| {
         if n <= 1 {
-            crate::t!(&format!("unit.{u}_a")).to_string()
+            phoenix_i18n::t!(&format!("unit.{u}_a")).to_string()
         } else {
-            format!("{n} {}", crate::t!(&format!("unit.{u}_many")))
+            format!("{n} {}", phoenix_i18n::t!(&format!("unit.{u}_many")))
         }
     };
     let what = if seconds <= 44 {
-        crate::t!("settings.devices.few_seconds").to_string()
+        phoenix_i18n::t!("settings.devices.few_seconds").to_string()
     } else if minutes < 45 {
         unit(minutes, "minute")
     } else if hours < 22 {
@@ -79,11 +80,11 @@ pub fn from_now(secs: i64) -> String {
     } else {
         unit(years, "year")
     };
-    crate::t!(if secs >= 0 { "time.ago" } else { "time.in" }, what = what).to_string()
+    phoenix_i18n::t!(if secs >= 0 { "time.ago" } else { "time.in" }, what = what).to_string()
 }
 
 pub fn last_active(now: i64, used: i64) -> String {
-    if now - used < 3600 { crate::t!("settings.devices.lt_hour").to_string() } else { from_now(now - used) }
+    if now - used < 3600 { phoenix_i18n::t!("settings.devices.lt_hour").to_string() } else { from_now(now - used) }
 }
 
 pub fn description(s: &Session, current: bool, now: i64) -> String {
@@ -91,8 +92,8 @@ pub fn description(s: &Session, current: bool, now: i64) -> String {
     [s.location.clone(), last].into_iter().flatten().collect::<Vec<_>>().join(" \u{b7} ")
 }
 
-pub fn fetch(app: &crate::app::PhoenixApp, cx: &mut gpui::Context<crate::app::PhoenixApp>) {
-    let fut = app.backend.auth_sessions();
+pub fn fetch<H: AppHost>(app: &H, cx: &mut gpui::Context<H>) {
+    let fut = app.backend().auth_sessions();
     cx.spawn(async move |this, cx| {
         if let Ok(Some(l)) = fut.await {
             set(l);
@@ -102,11 +103,11 @@ pub fn fetch(app: &crate::app::PhoenixApp, cx: &mut gpui::Context<crate::app::Ph
     .detach();
 }
 
-pub fn logout(app: &crate::app::PhoenixApp, hashes: Vec<String>, cx: &mut gpui::Context<crate::app::PhoenixApp>) {
+pub fn logout<H: AppHost>(app: &H, hashes: Vec<String>, cx: &mut gpui::Context<H>) {
     if hashes.is_empty() {
         return;
     }
-    let fut = app.backend.logout_sessions(hashes.clone());
+    let fut = app.backend().logout_sessions(hashes.clone());
     cx.spawn(async move |this, cx| {
         if fut.await.is_ok() {
             forget(&hashes);
@@ -154,13 +155,13 @@ mod tests {
 
     #[test]
     fn last_active_uses_moment_thresholds() {
-        assert_eq!(last_active(10_000, 10_000 - 1200), crate::t!("settings.devices.lt_hour").to_string());
-        assert_eq!(from_now(3600), crate::t!("time.ago", what = crate::t!("unit.hour_a")).to_string());
-        assert_eq!(from_now(5 * 3600), crate::t!("time.ago", what = format!("5 {}", crate::t!("unit.hour_many"))).to_string());
-        assert_eq!(from_now(22 * 3600), crate::t!("time.ago", what = crate::t!("unit.day_a")).to_string());
-        assert_eq!(from_now(5 * 86400), crate::t!("time.ago", what = format!("5 {}", crate::t!("unit.day_many"))).to_string());
-        assert_eq!(from_now(27 * 86400), crate::t!("time.ago", what = crate::t!("unit.month_a")).to_string());
-        assert_eq!(from_now(400 * 86400), crate::t!("time.ago", what = crate::t!("unit.year_a")).to_string());
+        assert_eq!(last_active(10_000, 10_000 - 1200), phoenix_i18n::t!("settings.devices.lt_hour").to_string());
+        assert_eq!(from_now(3600), phoenix_i18n::t!("time.ago", what = phoenix_i18n::t!("unit.hour_a")).to_string());
+        assert_eq!(from_now(5 * 3600), phoenix_i18n::t!("time.ago", what = format!("5 {}", phoenix_i18n::t!("unit.hour_many"))).to_string());
+        assert_eq!(from_now(22 * 3600), phoenix_i18n::t!("time.ago", what = phoenix_i18n::t!("unit.day_a")).to_string());
+        assert_eq!(from_now(5 * 86400), phoenix_i18n::t!("time.ago", what = format!("5 {}", phoenix_i18n::t!("unit.day_many"))).to_string());
+        assert_eq!(from_now(27 * 86400), phoenix_i18n::t!("time.ago", what = phoenix_i18n::t!("unit.month_a")).to_string());
+        assert_eq!(from_now(400 * 86400), phoenix_i18n::t!("time.ago", what = phoenix_i18n::t!("unit.year_a")).to_string());
     }
 
     #[test]

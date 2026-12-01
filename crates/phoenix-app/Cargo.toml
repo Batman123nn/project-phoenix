@@ -38,6 +38,7 @@ phoenix-model = { path = "../phoenix-model" }
 phoenix-nav-ui = { path = "../phoenix-nav-ui" }
 phoenix-modals-ui = { path = "../phoenix-modals-ui" }
 phoenix-profile-ui = { path = "../phoenix-profile-ui" }
+phoenix-settings-ui = { path = "../phoenix-settings-ui" }
 phoenix-text = { path = "../phoenix-text" }
 phoenix-theme = { path = "../phoenix-theme" }
 phoenix-ui-kit = { path = "../phoenix-ui-kit" }
