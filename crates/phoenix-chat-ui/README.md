@@ -27,6 +27,7 @@ Chat. Architecture overview: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md).
 - `system_view::SysHost: AppHost` renders system message lines (author chip, links, bot tag).
 - `poll_view::ComponentsHost: AppHost` renders message polls (answers, results, vote buttons) plus the checkbox, radio and voted check marks shared with select menus.
 - `popout_host::PopoutHost: AppHost` lets the emoji and sticker popouts lurk or open a guild, open the Nitro upsell, load sticker packs and open the sticker picker.
+- `voice_msg_view::VoiceMsgHost: AppHost` backs `voice_msg_view.rs`: voice message recording, sending and upload, the composer recording bar and the "unsent voice message" modal. The app implements it in `ui/chat/voice_message.rs`.
 - `message_menu::MenuHost: SysHost` builds the message context menu. The app supplies data it alone owns (emoji grid, app commands, interaction info, developer/media/link tail) and the action callbacks; the item order and visibility rules live in `message_menu.rs`.
 - `thread_panel::ThreadHost` drives the thread side panel: the forum post toolbar (reactions, follow, copy link, back to top), the thread intro and the panel frame (header, composer box). The app builds the message list, reaction pills and drop target and passes them in.
 - `bars::BarsHost` drives the new messages bar and the jump bar (time formatting, jump to unread, mark read, jump to message or present).
