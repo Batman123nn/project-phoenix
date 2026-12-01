@@ -6651,6 +6651,9 @@ dependencies = [
  "phoenix-backend",
  "phoenix-i18n",
  "phoenix-model",
+ "phoenix-text",
+ "phoenix-theme",
+ "phoenix-ui-kit",
  "serde_json",
 ]
 
