@@ -8,8 +8,7 @@ use serde_json::Value;
 use crate::model::{Id, Member, Presence};
 pub use phoenix_backend::types::presence::{Activity, ActivityKind, Badge, BadgeCatalog, Connection, ListEntry, Profile};
 
-pub const XBOX_APPLICATION_ID: &str = "438122941302046720";
-pub const EMBEDDED_FLAG: u64 = 1 << 8;
+pub use phoenix_backend::types::presence::{EMBEDDED_FLAG, XBOX_APPLICATION_ID};
 
 fn s(v: &Value, k: &str) -> Option<SharedString> {
     v.get(k).and_then(Value::as_str).filter(|x| !x.trim().is_empty()).map(|x| SharedString::from(x.to_owned()))

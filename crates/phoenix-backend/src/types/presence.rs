@@ -2,6 +2,9 @@ use gpui::SharedString;
 use phoenix_model::Id;
 use phoenix_model::Member;
 
+pub const XBOX_APPLICATION_ID: &str = "438122941302046720";
+pub const EMBEDDED_FLAG: u64 = 1 << 8;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ActivityKind {
     Playing,

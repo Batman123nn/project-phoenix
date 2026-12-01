@@ -79,11 +79,7 @@ pub fn should_notify(p: &NotifyPrefs, f: &MessageFacts) -> bool {
 
 pub const SUPPRESS_NOTIFICATIONS: u64 = 1 << 12;
 pub const SPAMMER: u64 = 1 << 20;
-pub const OPT_IN_CHANNELS_ON: u64 = 16384;
-pub const OPT_IN_ENABLED: u64 = 4096;
-pub const MESSAGES_FAVORITED: u64 = 2048;
-pub const NEW_FORUM_THREADS_ON: u64 = 16384;
-pub const NEW_FORUM_THREADS_OFF: u64 = 8192;
+pub use phoenix_backend::types::notify_prefs::{MESSAGES_FAVORITED, NEW_FORUM_THREADS_OFF, NEW_FORUM_THREADS_ON, OPT_IN_CHANNELS_ON, OPT_IN_ENABLED};
 const EVENT_NOTIF_START: u64 = 1;
 const ACTIVITY_PLAYING: u64 = 0;
 const EVENT_ENTITY_STAGE: u64 = 1;

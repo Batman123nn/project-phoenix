@@ -23,7 +23,7 @@ pub struct SlashCommand {
 
 impl SlashCommand {
     pub fn options(&self) -> &[Value] {
-        slash::options(&self.leaf)
+        self.leaf.get("options").and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[])
     }
 
     pub fn builtin(&self) -> bool {
@@ -209,7 +209,7 @@ pub enum ParityReply {
     Inventory(Vec<InventoryEntry>),
     Events(Vec<GuildEvent>),
     Onboarding(Vec<OnboardingPrompt>),
-    Guide(Box<guide::GuildGuide>),
+    Guide(Box<crate::types::guide::GuildGuide>),
     Thread(phoenix_model::Channel),
     Url(String),
 }

@@ -1,6 +1,11 @@
 use std::collections::HashMap;
-use std::collections::HashSet;
 use serde_json::Value;
+
+pub const OPT_IN_CHANNELS_ON: u64 = 16384;
+pub const OPT_IN_ENABLED: u64 = 4096;
+pub const MESSAGES_FAVORITED: u64 = 2048;
+pub const NEW_FORUM_THREADS_ON: u64 = 16384;
+pub const NEW_FORUM_THREADS_OFF: u64 = 8192;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Level {
