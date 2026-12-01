@@ -120,13 +120,16 @@ pub enum GifEvent {
     Pick(GifItem),
 }
 
+pub type OnGifEvent = Rc<dyn Fn(GifEvent, &mut Window, &mut App)>;
+pub type FavoriteButton = Box<dyn Fn(usize, &GifItem, SharedString, &App) -> AnyElement>;
+
 pub struct GifBody {
     pub typed: bool,
     pub favs: Vec<GifItem>,
     pub picker: Option<gpui::EntityId>,
     pub col_w: f32,
-    pub on_event: Rc<dyn Fn(GifEvent, &mut Window, &mut App)>,
-    pub favorite: Box<dyn Fn(usize, &GifItem, SharedString, &App) -> AnyElement>,
+    pub on_event: OnGifEvent,
+    pub favorite: FavoriteButton,
 }
 
 pub fn render_body(props: GifBody, cx: &App) -> AnyElement {
