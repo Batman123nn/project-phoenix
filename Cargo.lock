@@ -6602,10 +6602,12 @@ dependencies = [
  "phoenix-api",
  "phoenix-backend",
  "phoenix-base",
+ "phoenix-home-ui",
  "phoenix-host",
  "phoenix-i18n",
  "phoenix-media",
  "phoenix-model",
+ "phoenix-pickers-ui",
  "phoenix-text",
  "phoenix-theme",
  "phoenix-ui-kit",
@@ -6614,6 +6616,7 @@ dependencies = [
  "reqwest",
  "serde_json",
  "tokio",
+ "tracing",
  "url",
 ]
 
