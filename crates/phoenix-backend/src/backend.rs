@@ -668,7 +668,7 @@ pub trait Backend: Send + Sync + 'static {
     fn channel_opted_in(&self, _channel: Id) -> Option<bool> {
         None
     }
-    fn inbox_unreads(&self, _guild_order: &[Id]) -> Vec<crate::types::synced_map::Entry> {
+    fn inbox_unreads(&self, _guild_order: &[Id]) -> Vec<crate::types::inbox::Entry> {
         Vec::new()
     }
 

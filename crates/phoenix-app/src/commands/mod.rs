@@ -11,11 +11,9 @@ use std::sync::OnceLock;
 
 use gpui::Context;
 use parking_lot::Mutex;
-use serde_json::Value;
 
 use crate::{
     app::PhoenixApp as App,
-    backend::ReadyData,
     model::Id,
 };
 pub use phoenix_backend::types::events::{GuildEvent};

@@ -1,5 +1,5 @@
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashSet,
     sync::{
         Mutex,
         atomic::{AtomicBool, Ordering},
@@ -668,6 +668,7 @@ pub fn apply_server_collapse(local: &mut std::collections::HashSet<u64>, synced:
 mod tests {
     use super::*;
     use crate::sounds::MessageCtx;
+    use std::collections::HashMap;
     use serde_json::json;
 
     fn prefs() -> NotifyPrefs {

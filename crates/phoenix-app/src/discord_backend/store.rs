@@ -41,7 +41,7 @@ impl TokenStore for KeyringStore {
             return Ok(None);
         }
         match Self::entry()?.get_password() {
-            Ok(t) if !t.is_empty() => Ok(Some(Secret(t))),
+            Ok(t) if !t.is_empty() => Ok(Some(Secret::new(t))),
             Ok(_) | Err(keyring::Error::NoEntry) => Ok(None),
             Err(e) => Err(e.to_string()),
         }
@@ -66,7 +66,7 @@ impl TokenStore for KeyringStore {
             return Ok(None);
         }
         match Self::account_entry(id)?.get_password() {
-            Ok(t) if !t.is_empty() => Ok(Some(Secret(t))),
+            Ok(t) if !t.is_empty() => Ok(Some(Secret::new(t))),
             Ok(_) | Err(keyring::Error::NoEntry) => Ok(None),
             Err(e) => Err(e.to_string()),
         }
