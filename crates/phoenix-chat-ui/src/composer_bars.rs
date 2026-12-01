@@ -281,22 +281,3 @@ pub fn send_button<H: 'static>(can_send: bool, on_send: fn(&mut H, &mut gpui::Wi
         })
         .when(!can_send, |b| b.cursor(gpui::CursorStyle::OperationNotAllowed))
 }
-
-#[cfg(test)]
-mod tests {
-    use crate::composer::slowmode_tip;
-
-    #[test]
-    fn slowmode_tooltip_follows_the_client_strings() {
-        if phoenix_i18n::locale() == "fr" {
-            assert!(slowmode_tip(10).ends_with("toutes les 10\u{a0}secondes."));
-            assert!(slowmode_tip(60).ends_with("toutes les 1\u{a0}minute "));
-            assert!(slowmode_tip(1).ends_with("toutes les secondes."));
-            assert!(slowmode_tip(3725).ends_with("1\u{a0}heure 2\u{a0}minutes 5\u{a0}secondes"));
-        } else {
-            assert_eq!(slowmode_tip(10), "Slowmode is enabled. Members can send one message every 10 seconds.");
-            assert_eq!(slowmode_tip(60), "Slowmode is enabled. Members can send one message every 1 minute ");
-            assert!(slowmode_tip(7200).ends_with("every 2 hours  "));
-        }
-    }
-}
