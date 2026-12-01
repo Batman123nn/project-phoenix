@@ -6500,6 +6500,7 @@ dependencies = [
  "phoenix-backend",
  "phoenix-base",
  "phoenix-chat-ui",
+ "phoenix-discord",
  "phoenix-home-ui",
  "phoenix-host",
  "phoenix-i18n",
@@ -6601,6 +6602,36 @@ dependencies = [
  "serde_json",
  "tokio",
  "url",
+]
+
+[[package]]
+name = "phoenix-discord"
+version = "0.1.0-beta.3"
+dependencies = [
+ "anyhow",
+ "base64 0.23.1",
+ "chrono",
+ "futures",
+ "gpui-pre",
+ "keyring",
+ "parking_lot 0.13.0",
+ "phoenix-api",
+ "phoenix-backend",
+ "phoenix-base",
+ "phoenix-home-ui",
+ "phoenix-i18n",
+ "phoenix-inbox-ui",
+ "phoenix-media",
+ "phoenix-model",
+ "phoenix-settings-ui",
+ "phoenix-theme",
+ "phoenix-ui-kit",
+ "phoenix-voice",
+ "reqwest",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "zbus 5.19.0",
 ]
 
 [[package]]
