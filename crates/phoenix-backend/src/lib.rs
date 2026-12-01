@@ -1,4 +1,5 @@
 pub mod backend;
+pub mod gateway_parity;
 pub mod hooks;
 pub mod mobile_status;
 pub mod perms;
@@ -19,6 +20,7 @@ pub mod state;
 pub mod reminders;
 pub mod saved_reminders;
 pub mod session;
+pub mod slash;
 pub mod voice_flags;
 
 pub mod types {
