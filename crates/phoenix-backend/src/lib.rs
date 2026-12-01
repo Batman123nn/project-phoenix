@@ -1,5 +1,7 @@
 pub mod backend;
+pub mod file_types;
 pub mod gateway_parity;
+pub mod guard;
 pub mod hooks;
 pub mod mobile_status;
 pub mod perms;
