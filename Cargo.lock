@@ -6746,13 +6746,17 @@ version = "0.1.0-beta.3"
 dependencies = [
  "chrono",
  "gpui-pre",
+ "phoenix-api",
  "phoenix-backend",
  "phoenix-base",
+ "phoenix-host",
+ "phoenix-i18n",
  "phoenix-media",
  "phoenix-model",
  "phoenix-text",
  "phoenix-theme",
  "phoenix-ui-kit",
+ "reqwest",
  "serde_json",
 ]
 
