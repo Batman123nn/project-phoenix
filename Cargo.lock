@@ -7096,6 +7096,7 @@ dependencies = [
  "mimalloc",
  "phoenix-api",
  "phoenix-app",
+ "phoenix-profile-ui",
  "phoenix-voice",
  "reqwest",
  "serde_json",
