@@ -62,3 +62,13 @@ pub fn parse_credits(v: &Value) -> Vec<Credit> {
     }
     out
 }
+
+pub fn plan(id: &str) -> Option<(&'static str, u8, u32)> {
+    Some(match id {
+        "978380692553465866" => ("sp.su.plan_basic_month", 0, 1),
+        "1024422698568122368" => ("sp.su.plan_basic_year", 0, 12),
+        "511651880837840896" => ("sp.su.plan_nitro_month", 2, 1),
+        "511651885459963904" => ("sp.su.plan_nitro_year", 2, 12),
+        _ => return None,
+    })
+}

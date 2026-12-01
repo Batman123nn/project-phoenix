@@ -3,6 +3,7 @@ use serde_json::Value;
 
 pub use phoenix_backend::types::subscriptions::{Member, Squad, Credit, Subs, Subscription};
 pub use phoenix_backend::types::subscriptions::{NITRO_APP, parse_credits};
+pub use phoenix_backend::types::subscriptions::{plan};
 
 pub(super) const DISCORD_SUBSCRIPTIONS: &str = "https://discord.com/settings/subscriptions";
 pub(super) const DISCORD_BILLING: &str = "https://discord.com/settings/billing";
@@ -50,16 +51,6 @@ pub fn fetch(app: &crate::app::PhoenixApp, cx: &mut gpui::Context<crate::app::Ph
         }
     })
     .detach();
-}
-
-fn plan(id: &str) -> Option<(&'static str, u8, u32)> {
-    Some(match id {
-        "978380692553465866" => ("sp.su.plan_basic_month", 0, 1),
-        "1024422698568122368" => ("sp.su.plan_basic_year", 0, 12),
-        "511651880837840896" => ("sp.su.plan_nitro_month", 2, 1),
-        "511651885459963904" => ("sp.su.plan_nitro_year", 2, 12),
-        _ => return None,
-    })
 }
 
 pub fn parse_members(v: &Value, me: u64) -> Squad {
