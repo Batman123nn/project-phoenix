@@ -808,6 +808,7 @@ About 35,034 lines.
 - `poll_view` renders message polls (answers, results, vote buttons) through the same `ComponentsHost`.
 - `components_state` holds the select menu, poll tick and auto option logic shared by the component and poll views.
 - `interaction_modal` holds the bot modal window (`Field`, `ModalView`, `build_modal`, `collect_fields`, `modal_el`), also driven by `ComponentsHost`; the app only sends the submit request.
+- `actions::ChatActionsHost: ChatStateHost` runs the chat actions: edits, reactions, pins, jumps, threads, sending and file drops.
 - `uploads::ChatStateHost` holds the upload trays and clipboard paste of the composer; the app supplies the chat slice.
 - `popout_host::PopoutHost: AppHost` lets the emoji and sticker popouts lurk or open a guild, open the Nitro upsell, load sticker packs and open the sticker picker.
 - `burst_tip::BurstTipHost: PopoutHost` backs the hover card of reaction and burst reaction pills (reactor names cache, delays, Nitro footer). The app implements it in `ui/chat/burst_tip.rs`.
