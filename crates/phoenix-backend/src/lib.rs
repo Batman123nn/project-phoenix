@@ -1,6 +1,8 @@
 pub mod backend;
 pub mod hooks;
+pub mod mobile_status;
 pub mod perms;
+pub mod role_gradient;
 pub mod rest {
     pub mod discovery;
     pub mod guild_template;

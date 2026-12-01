@@ -19,6 +19,7 @@ use crate::{
     },
 };
 pub use phoenix_backend::types::friends::{Affinity};
+pub use phoenix_backend::types::friends::{personalization_consented, parse_affinities};
 
 pub fn render(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> impl IntoElement {
     if app.nav.home == HomeView::MessageRequests {
@@ -1078,30 +1079,6 @@ fn active_now(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElemen
 pub const AFFINITY_RANK_MAX: u32 = 15;
 pub const VOICE_AFFINITY_EXPERIMENT: &str = "2025-08-voice-user-affinity";
 const AFFINITY_TTL: std::time::Duration = std::time::Duration::from_secs(8 * 3600);
-
-pub fn personalization_consented(v: &serde_json::Value) -> bool {
-    v.get("personalization").and_then(|p| p.get("consented")).and_then(serde_json::Value::as_bool).unwrap_or(false)
-}
-
-pub fn parse_affinities(v: &serde_json::Value) -> Vec<Affinity> {
-    let num = |e: &serde_json::Value, k: &str| e.get(k).and_then(serde_json::Value::as_f64).unwrap_or(0.);
-    v.get("user_affinities")
-        .and_then(serde_json::Value::as_array)
-        .map(|a| {
-            a.iter()
-                .filter_map(|e| {
-                    let user = e.get("other_user_id")?.as_str()?.parse().ok().map(Id)?;
-                    Some(Affinity {
-                        user,
-                        communication_rank: num(e, "communication_rank") as u32,
-                        communication_probability: num(e, "communication_probability"),
-                        vc_probability: num(e, "vc_probability"),
-                    })
-                })
-                .collect()
-        })
-        .unwrap_or_default()
-}
 
 pub fn now_playing_ids(affinities: &[Affinity], friends: &[Id]) -> Vec<Id> {
     let mut out: Vec<Id> = Vec::new();

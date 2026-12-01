@@ -6,8 +6,8 @@ use serde_json::Value;
 
 use crate::app::PhoenixApp;
 pub use phoenix_backend::types::game_mention::{GameHit};
+pub use phoenix_backend::types::game_mention::{FILTER_GROUP, path, icon_url, parse};
 
-pub const FILTER_GROUP: &str = "default";
 pub const SETTING: &str = "ac-games";
 pub const SENTINEL: &str = "@game";
 pub const MAX_QUERY: usize = 100;
@@ -30,43 +30,6 @@ pub fn enabled(app: &PhoenixApp) -> bool {
 pub fn normalize(q: &str) -> Option<String> {
     let t: String = q.trim().to_lowercase().replace('_', " ").chars().take(MAX_QUERY).collect();
     (!t.is_empty()).then_some(t)
-}
-
-pub fn path(q: &str) -> String {
-    format!("/games/autocomplete?q={}&filter_group={FILTER_GROUP}", crate::ui::discovery::encode(q))
-}
-
-pub fn icon_url(id: u64, icon: &Value) -> Option<SharedString> {
-    let hash = match icon.get("type").and_then(Value::as_str) {
-        Some("hash") => icon.get("value").and_then(Value::as_str)?,
-        _ => return None,
-    };
-    Some(format!("https://cdn.discordapp.com/app-icons/{id}/{hash}.png?size=32").into())
-}
-
-pub fn parse(v: &Value) -> Vec<GameHit> {
-    v.as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|g| {
-            let id = match g.get("id")? {
-                Value::String(s) => s.parse().ok()?,
-                Value::Number(n) => n.as_u64()?,
-                _ => return None,
-            };
-            let name: SharedString = g.get("name")?.as_str()?.to_owned().into();
-            let icon = g.get("icon").and_then(|i| icon_url(id, i));
-            let platforms = g
-                .get("platform_availability")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .filter_map(Value::as_str)
-                .map(|p| SharedString::from(p.to_owned()))
-                .collect();
-            Some(GameHit { id, name, icon, platforms })
-        })
-        .collect()
 }
 
 pub fn token(id: u64) -> String {
