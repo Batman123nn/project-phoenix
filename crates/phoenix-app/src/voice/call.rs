@@ -12,7 +12,7 @@ use super::{VoiceControl, VoiceStatus, VoiceUiEvent};
 use crate::backend::AppEvent;
 use crate::model::Id;
 
-pub type Emit = Arc<dyn Fn(AppEvent) + Send + Sync>;
+pub use phoenix_backend::hooks::Emit;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Target {
@@ -1618,6 +1618,26 @@ fn own_voice_state(target: Target, joining: bool, ours: bool, guild: Option<u64>
 
 pub fn devices() -> (Vec<String>, Vec<String>) {
     (phoenix_voice::audio::device::input_devices(), phoenix_voice::audio::device::output_devices())
+}
+
+struct Hooks;
+
+impl phoenix_backend::hooks::VoiceHooks for Hooks {
+    fn on_gateway(&self, emit: &Emit, me: u64, ev: &GatewayEvent) {
+        manager().on_gateway(emit, me, ev);
+    }
+
+    fn join(&self, emit: &Emit, gw: &GatewayHandle, cache: &Cache, channel: Option<u64>) -> Result<(), String> {
+        manager().join(emit, gw, cache, channel)
+    }
+
+    fn apply_control(&self, gw: Option<&GatewayHandle>, control: VoiceControl) {
+        manager().apply_control(gw, control);
+    }
+}
+
+pub fn install_hooks() {
+    phoenix_backend::hooks::install_voice(Box::new(Hooks));
 }
 
 #[cfg(test)]

@@ -173,6 +173,7 @@ impl std::fmt::Debug for DiscordBackend {
 
 impl DiscordBackend {
     pub fn new() -> Self {
+        crate::voice::call::install_hooks();
         Self::with_store(Arc::new(KeyringStore))
     }
 
@@ -497,8 +498,10 @@ async fn pump(inner: Arc<Inner>, s: Arc<Session>, mut rx: UnboundedReceiver<Gate
                 | GatewayEvent::StreamDelete(_)
         ) {
             let i = inner.clone();
-            let emit: crate::voice::call::Emit = Arc::new(move |e| i.emit(e));
-            crate::voice::call::manager().on_gateway(&emit, s.adapter.lock().me.0, &ev);
+            let emit: phoenix_backend::hooks::Emit = Arc::new(move |e| i.emit(e));
+            if let Some(v) = phoenix_backend::hooks::voice() {
+                v.on_gateway(&emit, s.adapter.lock().me.0, &ev);
+            }
         }
         account::on_gateway(&s, &ev);
         if let GatewayEvent::Unknown { name, data } = &ev
@@ -507,7 +510,7 @@ async fn pump(inner: Arc<Inner>, s: Arc<Session>, mut rx: UnboundedReceiver<Gate
         {
             s.rest.cache_user_note(api::Snowflake(user), data.get("note").and_then(serde_json::Value::as_str).unwrap_or(""));
         }
-        crate::voice::start_time::on_gateway(&ev);
+        phoenix_backend::voice_start_time::on_gateway(&ev);
         thread_members::on_gateway(&ev);
         pins::on_gateway(&ev);
         forum_unreads::on_gateway(&ev);
@@ -1158,7 +1161,7 @@ impl Backend for DiscordBackend {
             s.subs.select(guild.map(sf));
             if let Some(g) = guild {
                 s.subs.guild(&s.gateway, sf(g));
-                if let Some((op, d)) = crate::voice::start_time::request(g.0) {
+                if let Some((op, d)) = phoenix_backend::voice_start_time::request(g.0) {
                     let _ = s.gateway.send(phoenix_api::gateway::GatewayCommand::Raw { op, d });
                 }
             }
@@ -1529,14 +1532,19 @@ impl Backend for DiscordBackend {
 
     fn join_voice(&self, channel: Option<Id>) -> BoxFuture<()> {
         self.with_session(move |inner, s| async move {
-            let emit: crate::voice::call::Emit = Arc::new(move |e| inner.emit(e));
-            crate::voice::call::manager().join(&emit, &s.gateway, &s.cache, channel.map(|c| c.0)).map_err(err)
+            let emit: phoenix_backend::hooks::Emit = Arc::new(move |e| inner.emit(e));
+            match phoenix_backend::hooks::voice() {
+                Some(v) => v.join(&emit, &s.gateway, &s.cache, channel.map(|c| c.0)).map_err(err),
+                None => Err(err("voice unavailable")),
+            }
         })
     }
 
     fn voice_control(&self, control: crate::voice::VoiceControl) -> BoxFuture<()> {
         let s = self.inner.session.lock().clone();
-        crate::voice::call::manager().apply_control(s.as_ref().map(|s| &s.gateway), control);
+        if let Some(v) = phoenix_backend::hooks::voice() {
+            v.apply_control(s.as_ref().map(|s| &s.gateway), control);
+        }
         Box::pin(async { Ok(()) })
     }
 

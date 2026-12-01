@@ -22,6 +22,7 @@ pub mod saved_reminders;
 pub mod session;
 pub mod slash;
 pub mod voice_flags;
+pub mod voice_start_time;
 
 pub mod types {
     pub mod account;
