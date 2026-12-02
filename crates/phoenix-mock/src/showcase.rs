@@ -239,6 +239,32 @@ pub fn messages(channel: Id, guild: Id, other_channel: Id, next_id: &mut u64, ts
             }),
         },
     );
+    push(6, Message { content: "".into(), ..Default::default() }, &mut out);
+    let flagged_id = Id(*next_id + out.len() as u64);
+    let flagged = |name: &str, flags: u64| phoenix_api::models::GalleryItem {
+        media: phoenix_api::models::UnfurledMedia {
+            url: media(name).to_string(),
+            width: Some(640),
+            height: Some(360),
+            content_type: Some("image/png".into()),
+            content_scan_metadata: Some(phoenix_api::models::ContentScanMetadata { version: Some(4), flags }),
+            ..Default::default()
+        },
+        description: None,
+        spoiler: false,
+    };
+    phoenix_discord::message_store::insert(
+        flagged_id,
+        phoenix_discord::message_store::Parts {
+            app: Id(0),
+            flags: phoenix_api::models::FLAG_IS_COMPONENTS_V2,
+            components: vec![phoenix_api::models::Component::MediaGallery(phoenix_api::models::MediaGallery {
+                id: None,
+                items: vec![flagged("photo.png", 2), flagged("thumb.png", 0)],
+            })],
+            poll: None,
+        },
+    );
     for (author, kind) in [(8, MessageKind::Join), (3, MessageKind::Boost(1)), (4, MessageKind::Pin), (5, MessageKind::ThreadCreated), (6, MessageKind::Call)] {
         let content = if kind == MessageKind::ThreadCreated { "Release planning" } else { "" };
         push(author, Message { kind, content: content.into(), ..Default::default() }, &mut out);

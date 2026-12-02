@@ -420,6 +420,11 @@ fn select<H: ComponentsHost>(app: &H, k: &CompCtx<H>, s: &api::SelectMenu) -> An
 fn thumbnail(th: &api::Thumbnail, msg: Id, ix: usize, cx: &App) -> AnyElement {
     let a = as_attachment(&th.media, None, 0, th.spoiler);
     let key: SharedString = a.url.clone();
+    if (a.harm_obscured() || a.scan_pending())
+        && let Some(cover) = crate::row::spoiler_cover(key.clone(), &a.url, a.kind == phoenix_model::AttachmentKind::Video, (85., 85.), crate::row::Obscure::of(a.harm_obscured(), a.scan_pending()), cx)
+    {
+        return div().id(("thumb-harm", (msg.0 << 8) ^ ix as u64)).size(z(85.)).flex_none().rounded(z(8.)).overflow_hidden().child(cover).into_any_element();
+    }
     if th.spoiler && !phoenix_media::is_revealed(&key, cx) {
         return div()
             .id(("thumb-spoiler", (msg.0 << 8) ^ ix as u64))
@@ -461,8 +466,8 @@ fn gallery<H: ComponentsHost>(items: &[api::GalleryItem], msg: Id, ix: usize, cx
         [] => div().into_any_element(),
         [a] if matches!(a.kind, phoenix_model::AttachmentKind::Image | phoenix_model::AttachmentKind::Video) => {
             let size = phoenix_media::fit(a.width, a.height, 600., 350.);
-            if a.spoiler
-                && let Some(cover) = crate::row::spoiler_cover(a.url.clone(), &a.url, a.kind == phoenix_model::AttachmentKind::Video, size, crate::row::Obscure::Spoiler, cx)
+            if a.obscured()
+                && let Some(cover) = crate::row::spoiler_cover(a.url.clone(), &a.url, a.kind == phoenix_model::AttachmentKind::Video, size, crate::row::Obscure::of(a.harm_obscured(), a.scan_pending()), cx)
             {
                 return cover;
             }

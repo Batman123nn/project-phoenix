@@ -158,6 +158,11 @@ pub fn button_action(b: &api::Button) -> ButtonAction {
     }
 }
 
+pub fn media_harm(flags: u64) -> u8 {
+    use phoenix_base::prefs::{HARM_EXPLICIT, HARM_GORE};
+    (if flags & 1 != 0 { HARM_EXPLICIT } else { 0 }) | (if flags & 2 != 0 { HARM_GORE } else { 0 })
+}
+
 pub fn as_attachment(m: &api::UnfurledMedia, name: Option<&str>, size: u64, spoiler: bool) -> phoenix_model::Attachment {
     use phoenix_model::AttachmentKind as K;
     let ct = m.content_type.as_deref().unwrap_or("");
@@ -187,8 +192,8 @@ pub fn as_attachment(m: &api::UnfurledMedia, name: Option<&str>, size: u64, spoi
         kind,
         original: m.url.clone().into(),
         spoiler,
-        harm: 0,
-        unscanned: 0,
+        harm: media_harm(m.scan_flags()),
+        unscanned: phoenix_base::prefs::unscanned_from_version(m.scan_version()),
         description: None,
         voice: None,
     }
@@ -295,6 +300,19 @@ mod tests {
         let f = UnfurledMedia { url: "https://cdn.example/t.html".into(), width: Some(0), height: Some(0), content_type: Some("text/html".into()), ..Default::default() };
         let a = as_attachment(&f, Some("t.html"), 40104, false);
         assert_eq!((a.kind, a.url.as_ref(), a.size), (phoenix_model::AttachmentKind::File, "https://cdn.example/t.html", 40104));
+    }
+
+    #[test]
+    fn component_media_carries_its_scan_metadata() {
+        use phoenix_api::models::{ContentScanMetadata, UnfurledMedia};
+        let m: UnfurledMedia = serde_json::from_str(r#"{"url":"https://cdn.example/x.png","width":10,"height":10,"content_type":"image/png","content_scan_metadata":{"version":4,"flags":2}}"#).unwrap();
+        assert_eq!(m.content_scan_metadata, Some(ContentScanMetadata { version: Some(4), flags: 2 }));
+        let a = as_attachment(&m, None, 0, false);
+        assert_eq!((a.harm, a.unscanned), (phoenix_base::prefs::HARM_GORE, 0));
+        let bare = UnfurledMedia { url: "https://cdn.example/y.png".into(), ..Default::default() };
+        let b = as_attachment(&bare, None, 0, false);
+        assert_eq!((b.harm, b.unscanned), (0, phoenix_base::prefs::HARM_EXPLICIT | phoenix_base::prefs::HARM_GORE));
+        assert_eq!(media_harm(1), phoenix_base::prefs::HARM_EXPLICIT);
     }
 
     #[test]

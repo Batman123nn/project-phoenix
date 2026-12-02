@@ -206,9 +206,27 @@ pub struct UnfurledMedia {
     pub placeholder: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub loading_state: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content_scan_metadata: Option<ContentScanMetadata>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct ContentScanMetadata {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<i64>,
+    #[serde(default, deserialize_with = "null_default")]
+    pub flags: u64,
 }
 
 impl UnfurledMedia {
+    pub fn scan_flags(&self) -> u64 {
+        self.content_scan_metadata.map_or(0, |m| m.flags)
+    }
+
+    pub fn scan_version(&self) -> Option<i64> {
+        self.content_scan_metadata.and_then(|m| m.version)
+    }
+
     pub fn fetch_url(&self) -> &str {
         self.proxy_url.as_deref().filter(|u| !u.is_empty()).unwrap_or(&self.url)
     }
