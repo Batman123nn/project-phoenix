@@ -169,10 +169,12 @@ pub fn save<H: EditorFlowHost>(app: &mut H, cx: &mut Context<H>) {
     let scope = e.scope;
     let avatar = e.avatar.as_deref().and_then(data_uri);
     let banner = e.banner.as_deref().and_then(data_uri);
-    let pick = |data: &Option<String>, cleared: bool| match data {
-        Some(d) => Some(Some(d.as_str())),
-        None => cleared.then_some(None),
-    };
+    fn pick(data: &Option<String>, cleared: bool) -> Option<Option<&str>> {
+        match data {
+            Some(d) => Some(Some(d.as_str())),
+            None => cleared.then_some(None),
+        }
+    }
     let patch = diff(&e.original, &cur, pick(&avatar, e.avatar_cleared), pick(&banner, e.banner_cleared));
     if e.game_drafts.iter().any(|d| !d.games.is_empty()) {
         let board = crate::board::get(app, app.me().id, cx);

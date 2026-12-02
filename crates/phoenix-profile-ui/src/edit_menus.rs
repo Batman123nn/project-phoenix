@@ -1,7 +1,6 @@
 use gpui::{App, Entity, SharedString};
 use phoenix_backend::backend::Backend;
 use phoenix_backend::types::collectibles::Kind;
-use phoenix_host::AppHost;
 use phoenix_i18n::t;
 use phoenix_model::{ImageRef, User};
 use phoenix_settings_ui::editor::EditorState;
