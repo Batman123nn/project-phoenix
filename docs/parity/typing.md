@@ -39,3 +39,7 @@ Source: current-client/css (`base_U9Tvvz`, `inTextChannel_U9Tvvz`, `dot_U9Tvvz`,
 | mentions / notifications | blocked authors don't ping | app.rs append_message, notifications.rs | ✅ |
 | blocked DM | composer notice + Unblock (existing) | composer.rs blocked_dm_notice | ✅ |
 | ignored with relationship type 0/5 | kept as `RelationshipKind::None` when `user_ignored` is true | `discord_backend/nav.rs` `relationship()`, `ui/home/data.rs` `RelationshipKind::None` | ✅ |
+
+## Needs live CDP
+
+Audit 2026-12-02: no ✅ row of this page could be matched one-to-one between a vanilla dump and the Phoenix ui_tree of the demo instance. Every ✅ row not annotated "measured" needs a live CDP capture of the same view.
