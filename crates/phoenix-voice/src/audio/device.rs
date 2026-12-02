@@ -30,6 +30,14 @@ pub fn host() -> cpal::Host {
 }
 
 pub fn input_devices() -> Vec<String> {
+    listed_inputs(crate::capture_guard::input_route(), list_input_devices)
+}
+
+fn listed_inputs(route: crate::capture_guard::InputRoute, list: impl FnOnce() -> Vec<String>) -> Vec<String> {
+    if route == crate::capture_guard::InputRoute::Devices { list() } else { Vec::new() }
+}
+
+fn list_input_devices() -> Vec<String> {
     if let Some(v) = super::pulse::devices(true).filter(|v| !v.is_empty()) {
         return v.into_iter().map(|d| d.description).collect();
     }
@@ -254,11 +262,17 @@ fn synthetic_source(tx: std_mpsc::Sender<Vec<f32>>, stop: Arc<AtomicBool>, voice
 pub(crate) type InputStream = Box<dyn std::any::Any>;
 
 pub(crate) fn open_input(name: Option<&str>, tx: std_mpsc::Sender<Vec<f32>>) -> Option<(InputStream, (u32, usize))> {
-    if !crate::capture_guard::devices_allowed() {
+    let route = crate::capture_guard::input_route();
+    if route == crate::capture_guard::InputRoute::Denied {
         tracing::info!("capture devices are forbidden in this session, the mic stays closed");
         return None;
     }
-    if let Some(wanted) = super::qa_capture::requested() {
+    let requested = super::qa_capture::requested();
+    if route == crate::capture_guard::InputRoute::QaNodeOnly && requested.as_deref().is_none_or(str::is_empty) {
+        tracing::warn!("only the QA capture node is allowed in this session, the mic stays closed");
+        return None;
+    }
+    if let Some(wanted) = requested {
         return match super::qa_capture::open(&wanted, tx) {
             Ok(s) => Some((Box::new(s) as InputStream, (super::qa_capture::RATE, 1))),
             Err(e) => {
@@ -266,6 +280,9 @@ pub(crate) fn open_input(name: Option<&str>, tx: std_mpsc::Sender<Vec<f32>>) -> 
                 None
             }
         };
+    }
+    if route != crate::capture_guard::InputRoute::Devices {
+        return None;
     }
     let dev = find_device(true, name)?;
     let sc = pick_config(&dev, true)?;
@@ -655,6 +672,16 @@ fn mix_loop(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn no_input_listing_unless_devices_are_allowed() {
+        use crate::capture_guard::InputRoute;
+        for route in [InputRoute::Denied, InputRoute::QaNodeOnly] {
+            let v = listed_inputs(route, || panic!("listed input devices under {route:?}"));
+            assert!(v.is_empty());
+        }
+        assert_eq!(listed_inputs(InputRoute::Devices, || vec!["mic".into()]), vec!["mic".to_string()]);
+    }
 
     #[tokio::test]
     async fn mic_test_pauses_call_audio_until_the_last_test_stops() {
