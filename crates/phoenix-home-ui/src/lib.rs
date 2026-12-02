@@ -12,5 +12,6 @@ pub mod nav;
 pub mod nitro;
 pub mod prefs;
 pub mod requests;
+pub mod slices;
 pub mod state;
 pub mod topic;
