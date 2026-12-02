@@ -15,7 +15,7 @@ fn main() {
     phoenix_app::actions::guard::set_writes_enabled(prefs.protected_writes());
     phoenix_app::perf::start();
     phoenix_app::autostart::refresh();
-    if phoenix_api::rest::guard::agent_session() {
+    if phoenix_api::rest::guard::env_agent_session() {
         phoenix_app::discord_backend::NO_ACKS.store(true, std::sync::atomic::Ordering::Relaxed);
     }
     let mock = std::env::var("PHOENIX_MOCK").is_ok_and(|v| !v.is_empty() && v != "0");

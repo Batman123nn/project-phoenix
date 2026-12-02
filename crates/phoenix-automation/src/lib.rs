@@ -118,15 +118,18 @@ pub fn serve<H: AutomationHost>(win: gpui::AnyWindowHandle, app: Entity<H>, cx: 
                 cx.background_executor().timer(tick).await;
                 continue;
             };
+            phoenix_api::rest::guard::mark_automation_action();
             let plan = cx.update(|cx| tools::plan(&ctx, &req.tool, &req.args, cx));
             match plan {
                 Ok(tools::Outcome::Done(v)) => req.reply(Ok(v)),
                 Ok(tools::Outcome::Steps(steps, v)) => {
                     for step in steps {
+                        phoenix_api::rest::guard::mark_automation_action();
                         cx.update(|cx| tools::apply(&ctx, step, cx));
                         cx.background_executor().timer(std::time::Duration::from_millis(16)).await;
                     }
                     cx.background_executor().timer(std::time::Duration::from_millis(120)).await;
+                    phoenix_api::rest::guard::mark_automation_action();
                     req.reply(Ok(v));
                 }
                 Ok(tools::Outcome::Screenshot(_)) => {

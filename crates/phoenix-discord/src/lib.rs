@@ -1904,8 +1904,23 @@ mod ack_tests {
         assert_eq!(super::ack_delay(true), std::time::Duration::ZERO);
         assert_eq!(super::ack_delay(false), std::time::Duration::from_millis(3000));
         assert!(!super::ack_allowed(1507838362562859119));
-        if phoenix_api::rest::guard::agent_session() {
+        if phoenix_api::rest::guard::env_agent_session() {
             assert!(!super::ack_allowed(1403447573389381652));
         }
+    }
+
+    #[test]
+    fn unticking_the_mcp_opt_in_restores_read_acks() {
+        use phoenix_api::rest::guard::{env_agent_session, mark_automation_action, set_automation_opt_in};
+        if env_agent_session() {
+            return;
+        }
+        let channel = 1403447573389381652;
+        set_automation_opt_in(true);
+        assert!(super::ack_allowed(channel));
+        mark_automation_action();
+        assert!(!super::ack_allowed(channel));
+        set_automation_opt_in(false);
+        assert!(super::ack_allowed(channel));
     }
 }

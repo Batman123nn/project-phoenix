@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use reqwest::Method;
 use serde_json::{Map, Value, json};
@@ -14,21 +14,51 @@ pub const AUTOMATION_ENV: &str = "PHX_AUTOMATION";
 
 static WRITES_ENABLED: AtomicBool = AtomicBool::new(false);
 static AUTOMATION_OPT_IN: AtomicBool = AtomicBool::new(false);
+static DRIVEN_UNTIL_MS: AtomicU64 = AtomicU64::new(0);
+
+pub const DRIVEN_GRACE: std::time::Duration = std::time::Duration::from_millis(2000);
+
+fn clock_ms() -> u64 {
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    START.get_or_init(std::time::Instant::now).elapsed().as_millis() as u64 + 1
+}
+
+pub fn env_agent_session() -> bool {
+    std::env::var_os(AGENT_ENV).is_some() || env_automation_session()
+}
+
+pub fn env_automation_session() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os(AUTOMATION_ENV).is_some_and(|v| v == "1"))
+}
 
 pub fn agent_session() -> bool {
     std::env::var_os(AGENT_ENV).is_some() || automation_session()
 }
 
 pub fn automation_session() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os(AUTOMATION_ENV).is_some_and(|v| v == "1")) || AUTOMATION_OPT_IN.load(Ordering::SeqCst)
+    env_automation_session() || automation_driving()
+}
+
+pub fn automation_opt_in() -> bool {
+    AUTOMATION_OPT_IN.load(Ordering::SeqCst)
 }
 
 pub fn set_automation_opt_in(on: bool) {
     AUTOMATION_OPT_IN.store(on, Ordering::SeqCst);
-    if on {
-        WRITES_ENABLED.store(false, Ordering::SeqCst);
+    if !on {
+        DRIVEN_UNTIL_MS.store(0, Ordering::SeqCst);
     }
+}
+
+pub fn mark_automation_action() {
+    if automation_opt_in() {
+        DRIVEN_UNTIL_MS.fetch_max(clock_ms() + DRIVEN_GRACE.as_millis() as u64, Ordering::SeqCst);
+    }
+}
+
+pub fn automation_driving() -> bool {
+    automation_opt_in() && clock_ms() < DRIVEN_UNTIL_MS.load(Ordering::SeqCst)
 }
 
 pub fn permitted(on: bool, agent: bool) -> bool {
@@ -36,9 +66,10 @@ pub fn permitted(on: bool, agent: bool) -> bool {
 }
 
 pub fn set_writes_enabled(on: bool) -> bool {
-    let on = permitted(on, agent_session()) && !crate::offline::active();
-    WRITES_ENABLED.store(on, Ordering::SeqCst);
-    on
+    if !on || !agent_session() {
+        WRITES_ENABLED.store(on, Ordering::SeqCst);
+    }
+    writes_enabled()
 }
 
 pub fn writes_enabled() -> bool {
