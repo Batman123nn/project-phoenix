@@ -355,3 +355,6 @@ Then the critical flows never proven: joining and speaking in voice, replying, s
 ## Read-only QA (2026-12-02)
 
 The account is flagged, so this pass made no write at all. Only the chat layout could be compared, on the route the user already had open in the official client. No feature changes state: #23 was already verified. New layout gaps (rail +8 px, member list +4 px) are listed in [chat.md](parity/chat.md#read-only-layout-check-2026-12-02). Inbox, settings, popouts, search and the viewer were not compared because the user was not on those views and navigating there in the official client is not allowed.
+## Dump comparison pass (2026-12-02)
+
+The main layout (guild rail, DM list, channel list, header, user panel, composer, member list, message menu rows) was measured on the Phoenix demo instance against the official client dumps; 9 rows match within 1 px and 2 are ⚠. Proof and values: [real-compare.md](parity/real-compare.md#dump-comparison-pass-2026-12-02-measured-against-reference-dump). These rows are "measured against reference dump", not live; no feature changes level in the table above from this pass alone, because the layout features were already verified.
