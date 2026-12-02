@@ -55,7 +55,7 @@ Dumps: `vanilla-guild-text` (guild text channel, open folder in the rail), `vani
 | back / forward | N-N #19..#23 `backForwardButtons_nS9Yqn` | box / padding / radius / glyph | 80px leading, 26×24, `0 2 0 6`/`0 6 0 2`, 6px outer, 18px `--interactive-icon-default` | title_bar.rs `nav_arrow` | ✅ (history not wired) |
 | title | N-N #15..#17 `title_LnjVAX` | gap / icon / text | 8 / 16px guild icon r4 / 14/500 `--text-strong` | title_bar.rs | ✅ |
 | trailing | N-N #24..#38 | gap / button / glyph | 12 / 24 r6 / 18 `--icon-muted` | title_bar.rs `bar_button`, `win_buttons` | ✅ vanilla has no Quests button (Inbox, Help, then `winButtonsWithDivider_` 3×32px, 12px glyph, flush right); trailing pr 12 only without client decorations |
-| guild list | N-N #50 `nav.guilds_` | width | 80 (40 + 2×20, `--space-md` cozy) | `m::SERVER_BAR_W` | ✅ |
+| guild list | N-N #50 `nav.guilds_` | width | 80 (40 + 2×20, `--space-md` cozy) | `m::SERVER_BAR_W` | ✅; ⚠ live CDP 2026-12-02: the real account runs `density-default` (`--space-md` 16), `nav.guilds_` is 72 wide and the home tile sits at x 16; Phoenix keeps 80 (const `SERVER_BAR_W`, tile at x 20), 8 px gap that shifts every column to the right |
 | guild list | N-N #55 `scroller_5dqHTG` | gap / padding | 10 / `0 0 26` (linux) | server_bar.rs `GAP`, `PAD_*` | ✅ |
 | guild icon | N-N #160..#163 | size / mask | 40 / squircle | server_bar.rs `ICON` | ✅ |
 | separator | N-N #66 `guildSeparator_3WHVfy` | size / color | 32×1 / `#97979f33` | server_bar.rs `separator` | ✅ |
