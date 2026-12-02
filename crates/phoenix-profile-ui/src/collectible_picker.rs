@@ -5,6 +5,7 @@ use phoenix_backend::types::collectibles::{Collectible, Kind};
 use phoenix_settings_ui::editor::EditorState;
 use phoenix_theme::{c, generated::idx, tok, z};
 use phoenix_ui_kit::controls::{self, BtnKind};
+use phoenix_ui_kit::tag::Tag as _;
 
 use crate::editor_view::EditorHost;
 use crate::status_picker::StatusHost;
@@ -458,12 +459,17 @@ pub fn render<H: PickerHost>(app: &H, e: &EditorState, cx: &mut Context<H>) -> O
         .id("pk-modal")
         .occlude()
         .w(z(w))
-        .h(z(if matches!(kind, Kind::Effect | Kind::Frame) { 652. } else { 541. }))
+        .h(z(match kind {
+            Kind::Effect | Kind::Frame => 652.,
+            Kind::Nameplate => 521.,
+            _ => 541.,
+        }))
         .rounded(z(12.))
         .border_1()
         .border_color(c(tok(idx::BORDER_SUBTLE)))
-        .bg(c(tok(idx::BACKGROUND_BASE_LOWEST)))
+        .bg(c(tok(idx::MODAL_BACKGROUND)))
         .shadow_md()
+        .tag(|| "collectible-picker".into())
         .flex()
         .flex_col()
         .child(

@@ -18,6 +18,7 @@ DUMPS = Path("/mnt/windata/project-phoenix/dumps")
 OUT = Path("/mnt/windata/project-phoenix/compare")
 MAP = Path(__file__).with_name("dump_map.json")
 ROWS = Path(__file__).with_name("row_map.json")
+PARITY_MOCK = Path(os.environ.get("PHX_MOCK_PARITY", OUT / "parity-mock.json"))
 BIN = Path(os.environ.get("PHX_BIN", Path.home() / "discord-phoenix/int-bin")) / "automation_host"
 TOL = 1.0
 INTERACTIVE = {"link", "button", "tab", "menuitem", "menuitemradio", "menuitemcheckbox", "switch", "checkbox", "radio", "option", "treeitem", "listitem", "dialog", "textbox", "combobox", "searchbox", "slider"}
@@ -50,6 +51,8 @@ class Instance:
         env.update(DISPLAY=self.display, PHOENIX_MOCK="1", PHOENIX_MULTI_INSTANCE="1", PHX_AGENT="1", PHX_AUTOMATION="1", PHX_DEV="1",
                    PHOENIX_CONFIG_DIR=str(self.run / "config"), PHX_AUTOMATION_NAME=name, PHX_W=str(w), PHX_H=str(h),
                    PHOENIX_LOCALE=os.environ.get("PHOENIX_LOCALE", "fr"))
+        if PARITY_MOCK.exists():
+            env["PHX_MOCK_PARITY"] = str(PARITY_MOCK)
         if widths.get("sidebar"):
             env["PHX_SIDEBAR_W"] = f"{widths['sidebar']:g}"
         self.log = open(self.run / "host.log", "w")
@@ -149,6 +152,8 @@ class Dump:
             if "role" in sel and n["role"] != sel["role"]:
                 continue
             if "within" in sel and not (sel["within"][0] <= n["box"][1] < sel["within"][1]):
+                continue
+            if "x_within" in sel and not (sel["x_within"][0] <= n["box"][0] < sel["x_within"][1]):
                 continue
             hit = n
             if "climb" in sel:
@@ -348,7 +353,9 @@ def compare(spec, dump, tree, labels):
         delta = [round(a - b, 1) for a, b in zip(pb, db)]
         skip = {"x": 0, "y": 1, "w": 2, "h": 3}
         worst = max((abs(v) for k, v in enumerate(delta) if k not in {skip[a] for a in p.get("ignore", [])}), default=0)
-        sg = style_gaps(best, pe, p.get("leaf"))
+        title = phoenix_find(tree, f"{pe['id']}-title") if pe["id"].startswith("setting-row-") else None
+        tpe = {**pe, "style": {**(pe.get("style") or {}), **{k: v for k, v in (title.get("style") or {}).items() if k in ("color", "font_size", "font_weight", "font_family")}}} if title else pe
+        sg = style_gaps(best, tpe, p.get("leaf"))
         rows.append({
             "element": name, "match": p.get("auto", "map"), "dump_node": best["i"], "dump_cls": best["cls"][:60],
             "phoenix": [round(v, 1) for v in pb], "dump": db, "delta": delta, "worst": worst,

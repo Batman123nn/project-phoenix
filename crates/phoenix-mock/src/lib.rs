@@ -1,8 +1,10 @@
 pub mod actions_mock;
 pub mod admin_mock;
 pub mod captcha_mock;
+pub mod profile_mock;
 pub mod demo_account;
 pub mod demo_media;
+pub mod parity;
 pub mod server_mock;
 pub mod showcase;
 pub mod stage;
@@ -18,6 +20,7 @@ use crate::demo_media::PEOPLE as NAMES;
 use phoenix_model::*;
 
 pub const ME: Id = Id(1);
+pub const PARITY_GUILD: Id = Id(100);
 pub const WAVE_DM_PEER: usize = 8;
 
 pub fn wave_dm() -> Id {
@@ -125,7 +128,7 @@ fn group_dm_extra() -> Option<(Id, phoenix_backend::types::home::ChannelExtra)> 
     ))
 }
 
-fn user(i: usize) -> User {
+pub(crate) fn user(i: usize) -> User {
     let p = &NAMES[i % NAMES.len()];
     let (n, d) = (p.name, p.display);
     User {
@@ -335,6 +338,11 @@ impl MockBackend {
             members.insert(gid, ms);
             roles.push((gid, role_list));
         }
+        let mut users = users;
+        let mut settings = phoenix_backend::types::synced::SyncedSettings::default();
+        if let Some(p) = parity::load() {
+            parity::apply(p, &mut users, &mut guilds, &mut channels, &mut roles, &mut settings);
+        }
 
         Self {
             inner: Arc::new(Mutex::new(Inner {
@@ -351,7 +359,7 @@ impl MockBackend {
                 mfa: None,
                 ip_authorized: false,
                 suspended: None,
-                settings: Default::default(),
+                settings,
             })),
             latency: Duration::from_millis(120),
         }
@@ -440,6 +448,14 @@ impl MockBackend {
                 && let Some(m) = h.last_mut()
             {
                 m.content = format!("come hang out https://discord.gg/{DEMO_INVITE}").into();
+            }
+            if let Some(guild) = inner.channels.iter().find(|c| c.id == channel && c.name.as_ref() == "general").and_then(|c| c.guild)
+                && h.len() > 10
+            {
+                let target = h[h.len() - 10].id;
+                let at = h.len() - 2;
+                h[at].content = format!("see the message above https://discord.com/channels/{}/{}/{}", guild.0, channel.0, target.0).into();
+                h[at].embeds.clear();
             }
             inner.history.insert(channel, h);
         }
@@ -551,6 +567,8 @@ impl MockBackend {
             let (guild, general) = (ch.guild.unwrap_or_default(), inner.channels.iter().find(|c| c.guild == ch.guild && c.name == "general").map_or(channel, |c| c.id));
             out.extend(crate::showcase::messages(channel, guild, general, &mut inner.next_id, ts));
         }
+        let last = out.last().map_or(ts, |m| m.timestamp);
+        out.extend(parity::messages(channel, last));
         out
     }
 
@@ -739,6 +757,10 @@ fn media_posts(users: &[Id]) -> Vec<phoenix_backend::types::commands::ForumPost>
 const DEMO_INVITE: &str = "phoenix-demo";
 
 impl Backend for MockBackend {
+    fn guild_permissions(&self, guild: Id) -> u64 {
+        parity::guild_permissions(guild)
+    }
+
     fn nav(&self, req: phoenix_backend::types::home::NavRequest) -> BoxFuture<phoenix_backend::types::home::NavReply> {
         use phoenix_backend::types::home::InvitePreview;
         use phoenix_backend::types::home::NavReply;
@@ -921,13 +943,19 @@ impl Backend for MockBackend {
 
     fn user_profile(&self, user: Id, _guild: Option<Id>) -> BoxFuture<phoenix_backend::types::presence::Profile> {
         let private = user == Id(2) && dm_peer_state().as_deref() == Some("private");
+        let users: Vec<User> = self.inner.lock().map(|i| i.users.clone()).unwrap_or_default();
         Box::pin(async move {
             if private {
                 Ok(phoenix_backend::types::presence::Profile { user, private: true, created: 1_600_000_000, ..Default::default() })
+            } else if users.iter().any(|u| u.id == user) {
+                Ok(profile_mock::profile(user, &users))
             } else {
                 Err(BackendError(phoenix_i18n::t!("backend.profiles_unavailable").to_string()))
             }
         })
+    }
+    fn user_affinities(&self) -> BoxFuture<Vec<phoenix_backend::types::friends::Affinity>> {
+        Box::pin(async { Ok(profile_mock::affinities()) })
     }
     fn quests(&self) -> BoxFuture<serde_json::Value> {
         let v = std::env::var("PHX_MOCK_QUEST").ok().and_then(|p| p.parse::<f64>().ok()).map_or(serde_json::Value::Null, |p| {
