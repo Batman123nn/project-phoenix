@@ -280,3 +280,7 @@ Note: the 2026 client has no image editor behind this pencil. It edits the attac
 - ✅ La miniature paysage est recadrée (cover) dans une boîte au ratio de la vidéo ; avant, la hauteur suivait le ratio de l'image et la carte coupait la miniature.
 - ✅ Boutons lecture/ouvrir : `centerContent` 78×48 centré, `wrapper_lj7V-K` fond rgba(0,0,0,.6), rayon 24 px.
 - ✅ Lecteur vidéo (pièces jointes et embeds directs) et gifv : l'affiche et l'image vidéo portent elles-mêmes l'arrondi, GPUI ne découpant pas les enfants au rayon du parent.
+
+## Needs live CDP
+
+Audit 2026-12-02: no ✅ row of this page could be matched one-to-one between a vanilla dump and the Phoenix ui_tree of the demo instance. Every ✅ row not annotated "measured" needs a live CDP capture of the same view.
