@@ -165,3 +165,7 @@ Source: chunk `ceb73656db6e6af4.js` module 5206 (`ez`, `eW`, `eZ`, `e$`), CSS `4
 | after send | `announcementSendOptions { createThread, threadName, publish }` | the options are kept per nonce; once the message is confirmed, Create Thread and Publish go through `GuardedWrite::thread_from_message` / `GuardedWrite::crosspost`, which refuse: nothing is ever published | ✅ |
 
 - ✅ Double-clic sur « + » : ouvre le sélecteur de fichiers, menu refermé (le 2ᵉ clic referme le menu, puis `onDoubleClick` → `activateUploadDialogue()`), sans Maj+clic. « Importer un fichier » n’apparaît qu’avec ATTACH_FILES + SEND_MESSAGES (ou en MP). Source : ChannelAttachButton, cache JS ceb73656db6e6af4.js.
+
+## Needs live CDP
+
+Audit 2026-12-02: no ✅ row of this page could be matched one-to-one between a vanilla dump and the Phoenix ui_tree of the demo instance. Every ✅ row not annotated "measured" needs a live CDP capture of the same view.
