@@ -38,6 +38,7 @@ pub trait EditorHost: AppHost + SectionsHost {
     fn close_settings(&mut self);
     fn close_profile_page(&mut self);
     fn unsaved_block() -> bool;
+    fn open_editor_menu(&mut self, banner: bool, pos: gpui::Point<gpui::Pixels>, window: &mut Window);
 }
 
 pub fn pick_image<H: EditorHost>(banner: bool, cx: &mut Context<H>) {
@@ -50,8 +51,10 @@ pub fn pick_image<H: EditorHost>(banner: bool, cx: &mut Context<H>) {
                 if let Some(e) = this.editor_mut() {
                     if banner {
                         e.banner = Some(p);
+                        e.banner_cleared = false;
                     } else {
                         e.avatar = Some(p);
+                        e.avatar_cleared = false;
                     }
                 }
                 cx.notify();
@@ -171,12 +174,13 @@ pub fn styles_panel<H: EditorHost>(app: &H, e: &EditorState, modal: Option<Modal
         );
 
     let group = |label: Div, body: AnyElement| div().flex().flex_col().gap(z(8.)).child(label).child(body);
+    let shown = crate::edit_menus::shown_me(me, e);
     let avatar_preview: AnyElement = match &e.avatar {
         Some(p) => img(p.clone()).size(px(72.)).rounded_full().into_any_element(),
-        None => avatar(Some(me), 72.),
+        None => avatar(Some(&shown), 72.),
     };
     let banner_bg = e.theme.map(|t| t.0).or(e.profile.as_ref().and_then(|p| p.accent)).unwrap_or(0x5865F2);
-    let banner_tile: AnyElement = match (&e.banner, e.profile.as_ref().and_then(|p| p.banner.clone())) {
+    let banner_tile: AnyElement = match (&e.banner, crate::edit_menus::shown_banner(e)) {
         (Some(p), _) => img(p.clone()).size_full().into_any_element(),
         (None, Some(url)) => img(url).size_full().object_fit(gpui::ObjectFit::Cover).into_any_element(),
         (None, None) => plus_icon(24.).into_any_element(),
@@ -420,7 +424,7 @@ pub fn switcher<H: EditorHost>(app: &H, e: &EditorState, cx: &mut Context<H>) ->
 pub fn card<H: EditorHost>(app: &H, e: &EditorState, bio_focused: bool, cx: &mut Context<H>) -> Div {
     let me = app.me();
     let banner_col = e.theme.map(|t| t.0).or(e.profile.as_ref().and_then(|p| p.accent)).unwrap_or(0x5865F2);
-    let banner: AnyElement = match (&e.banner, e.profile.as_ref().and_then(|p| p.banner.clone())) {
+    let banner: AnyElement = match (&e.banner, crate::edit_menus::shown_banner(e)) {
         (Some(p), _) => img(p.clone()).w_full().h(z(140.)).into_any_element(),
         (None, Some(url)) => img(url).w_full().h(z(140.)).into_any_element(),
         _ => div().w_full().h(z(140.)).bg(hex(banner_col)).into_any_element(),
@@ -431,7 +435,7 @@ pub fn card<H: EditorHost>(app: &H, e: &EditorState, bio_focused: bool, cx: &mut
     };
     let av: AnyElement = match &e.avatar {
         Some(p) => img(p.clone()).size(px(112.)).rounded_full().into_any_element(),
-        None => avatar_with_status(Some(me), 112., app.presence_of(me.id), ring).into_any_element(),
+        None => avatar_with_status(Some(&crate::edit_menus::shown_me(me, e)), 112., app.presence_of(me.id), ring).into_any_element(),
     };
     let themed = e.theme.is_some();
     let card_layers: Vec<Div> = match e.theme {
@@ -605,10 +609,9 @@ pub fn card<H: EditorHost>(app: &H, e: &EditorState, bio_focused: bool, cx: &mut
                 .h(z(220.))
                 .flex_none()
                 .child(div().id("pe-banner").group("pe-banner").relative().child(banner).child(
-                    div().absolute().top(z(8.)).right(z(8.)).opacity(0.).group_hover("pe-banner", |s| s.opacity(1.)).child(overlay_button("banner", "pen").on_click(cx.listener(|a, _, _, cx| {
-                        if a.backend().has_premium() {
-                            pick_image(true, cx)
-                        }
+                    div().absolute().top(z(8.)).right(z(8.)).opacity(0.).group_hover("pe-banner", |s| s.opacity(1.)).child(overlay_button("banner", "pen").on_click(cx.listener(|a, ev: &gpui::ClickEvent, w, cx| {
+                        cx.stop_propagation();
+                        a.open_editor_menu(true, ev.position(), w);
                     }))),
                 ))
                 .child(
@@ -626,7 +629,10 @@ pub fn card<H: EditorHost>(app: &H, e: &EditorState, bio_focused: bool, cx: &mut
                         .child(av)
                         .children(decoration_url(e).map(|d| img(d).absolute().size(z(134.4)).left(z(-7.2)).top(z(-7.2))))
                         .child(
-                            div().absolute().top(z(44.)).left(z(44.)).opacity(0.).group_hover("pe-avatar", |s| s.opacity(1.)).child(overlay_button("avatar", "pen").on_click(cx.listener(|_, _, _, cx| pick_image(false, cx)))),
+                            div().absolute().top(z(44.)).left(z(44.)).opacity(0.).group_hover("pe-avatar", |s| s.opacity(1.)).child(overlay_button("avatar", "pen").on_click(cx.listener(|a, ev: &gpui::ClickEvent, w, cx| {
+                                cx.stop_propagation();
+                                a.open_editor_menu(false, ev.position(), w);
+                            }))),
                         ),
                 ),
         )

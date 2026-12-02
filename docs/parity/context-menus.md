@@ -104,7 +104,7 @@ Sources: every `navId:"…"` in the client JS (cache `current-client/js*`, the 5
 | `favorite-guild-header-context`, `favorite-guild-header-add-context`, `favorite-server-context` | Favorites server header | `Target::Favorites` / `FavoritesAdd` | ✅ |
 | `guild-entry-context` | Discovery server card (`77dbf0aa7a4e1cdc.js`) | none | ❌ not done |
 | `activity-shelf-item-context` | activity shelf | none | ❌ (activity launcher must not be opened in the client: it writes settings) |
-| `content-inventory-context`, `user-profile-widget-context-menu`, `subscription-context`, `guild-product-context`, `progress-bar-context`, `avatar-edit-context`, `banner-edit-context` | Active Now feed, profile widgets, Nitro subscription, server shop product, quest progress, profile editor | partly (`EditProfile`, `QuestMore`) | ❌ the others not done |
+| `content-inventory-context`, `user-profile-widget-context-menu`, `subscription-context`, `guild-product-context`, `progress-bar-context`, `avatar-edit-context`, `banner-edit-context` | Active Now feed, profile widgets, Nitro subscription, server shop product, quest progress, profile editor | partly (`EditProfile`, `QuestMore`, `avatar-edit-context`, `banner-edit-context`) | ❌ the others not done |
 | `overlay-channel-context`, `2025-11-mana-context-menu`, `2026-09-server-tooltip-notification-context` | in-game overlay, design-system demo, server tooltip experiment | | n/a |
 
 ### Rows not read live in A and B
@@ -213,3 +213,11 @@ Sources: user context menu module 291247 (`useAdminActionItems`), kick modal 547
 | element | reference | Phoenix | state |
 |---|---|---|---|
 | message (right-click) | official client, CDP 02/12 on the project server (`#message` menu: reactions, Ajouter une réaction, Modifier, Répondre, Transférer, Créer un fil, Copier le texte, Épingler, Marquer, Créer un rappel, Applications, Marquer comme non lu, Copier le lien, Dicter, Supprimer) | same rows and order (demo, MCP); input QA `msgmenu` OK twice on the real account (runs lot7-qa3, lot7-qa4) | ✅ (A4 closed: the 27/11 KO came from the media viewer left open by the previous QA step) |
+## Profile editor: avatar and banner pencils (02/12, wt/oneone-menus)
+
+Source: chunk `dd9e93b2dc744c42.js` (`du`/`dd` avatar, `dg`/`dm` banner), labels from the cached en/fr bundles. The pencil (`overlay-secondary` sm, PencilIcon) opens a popout menu positioned right/top; when the item list is empty the pencil is not drawn.
+
+| menu | items and conditions (JS) | Phoenix | status |
+|---|---|---|---|
+| `avatar-edit-context` (« Modifier l'avatar et la décoration », `YAgq3W`) | Change Avatar `4OynCD` and Change Avatar Decoration `HykynS` when premium or main profile; then danger Remove Avatar `twB3fz` (Reset Avatar `TDjKDm` in a server profile when a global avatar exists) when an avatar is set; Remove Avatar Decoration `9rx5GO` (Reset `2u5yu0` when a global one exists) when a decoration is set | `phoenix_profile_ui::edit_menus::avatar_items`, `Target::AvatarEdit`; removal sends `avatar: null` on save (`settings_ui::editor::diff`, test `diff_sends_null_for_a_removed_image`) | ✅ items/order ⚠ server profile: Reset Decoration not distinguished (no global decoration in the scoped state), member avatar not known so Remove/Reset only after a pending upload |
+| `banner-edit-context` (« Modifier la bannière et l'effet », `FzU73A`) | Change Banner `N0bC3P` (premium), Change Profile Effect `/6nv6N`, Change Profile Frame `oTSa/q` (premium or main profile); danger Remove Banner `tT9n7D` / Reset `jHlJNS`, Remove Profile Effect `zUOlT6` / Reset `Lb7lu9`, Remove Profile Frame `8DfADq` / Reset `A0pzWn` when set | `edit_menus::banner_items`, `Target::BannerEdit`; banner removal sends `banner: null` | ✅ items/order ⚠ Reset variants of the server profile not drawn; effect/frame removal is preview-only like the existing collectible picker |

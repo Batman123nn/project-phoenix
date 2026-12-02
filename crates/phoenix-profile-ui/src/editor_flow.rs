@@ -145,6 +145,8 @@ pub fn reset<H: EditorFlowHost>(app: &mut H, cx: &mut Context<H>) {
     if let Some(e) = ed(app) {
         e.avatar = None;
         e.banner = None;
+        e.avatar_cleared = false;
+        e.banner_cleared = false;
         e.theme = e.original.theme;
         e.game_drafts.clear();
         e.error = None;
@@ -167,7 +169,11 @@ pub fn save<H: EditorFlowHost>(app: &mut H, cx: &mut Context<H>) {
     let scope = e.scope;
     let avatar = e.avatar.as_deref().and_then(data_uri);
     let banner = e.banner.as_deref().and_then(data_uri);
-    let patch = diff(&e.original, &cur, avatar.as_deref(), banner.as_deref());
+    let pick = |data: &Option<String>, cleared: bool| match data {
+        Some(d) => Some(Some(d.as_str())),
+        None => cleared.then_some(None),
+    };
+    let patch = diff(&e.original, &cur, pick(&avatar, e.avatar_cleared), pick(&banner, e.banner_cleared));
     if e.game_drafts.iter().any(|d| !d.games.is_empty()) {
         let board = crate::board::get(app, app.me().id, cx);
         let w = phoenix_backend::guard::GuardedWrite::put_profile_widgets(crate::game_draft::body(&e.game_drafts, &board));
@@ -200,6 +206,8 @@ pub fn save<H: EditorFlowHost>(app: &mut H, cx: &mut Context<H>) {
                         e.original = cur;
                         e.avatar = None;
                         e.banner = None;
+                        e.avatar_cleared = false;
+                        e.banner_cleared = false;
                     }
                     Err(err) => {
                         e.error = Some(err.0.into());

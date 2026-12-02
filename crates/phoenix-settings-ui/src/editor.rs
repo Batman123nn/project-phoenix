@@ -20,14 +20,14 @@ pub struct Draft {
     pub theme: Option<(u32, u32)>,
 }
 
-pub fn diff(orig: &Draft, cur: &Draft, avatar: Option<&str>, banner: Option<&str>) -> ProfilePatch {
+pub fn diff(orig: &Draft, cur: &Draft, avatar: Option<Option<&str>>, banner: Option<Option<&str>>) -> ProfilePatch {
     let ch = |a: &String, b: &String| (a != b).then(|| b.clone());
     ProfilePatch {
         display_name: ch(&orig.name, &cur.name),
         pronouns: ch(&orig.pronouns, &cur.pronouns),
         bio: ch(&orig.bio, &cur.bio),
-        avatar: avatar.map(|a| Some(a.to_string())),
-        banner: banner.map(|b| Some(b.to_string())),
+        avatar: avatar.map(|a| a.map(str::to_string)),
+        banner: banner.map(|b| b.map(str::to_string)),
         theme_colors: if orig.theme != cur.theme { cur.theme } else { None },
     }
 }
@@ -50,6 +50,8 @@ pub struct EditorState {
     pub subs: Vec<gpui::Subscription>,
     pub avatar: Option<PathBuf>,
     pub banner: Option<PathBuf>,
+    pub avatar_cleared: bool,
+    pub banner_cleared: bool,
     pub saving: bool,
     pub error: Option<SharedString>,
     pub rebuild: bool,
@@ -83,6 +85,8 @@ impl EditorState {
             subs: Vec::new(),
             avatar: None,
             banner: None,
+            avatar_cleared: false,
+            banner_cleared: false,
             saving: false,
             error: None,
             rebuild: true,
@@ -111,7 +115,7 @@ impl EditorState {
     }
 
     pub fn dirty(&self, cx: &gpui::App) -> bool {
-        self.avatar.is_some() || self.banner.is_some() || !self.game_drafts.is_empty() || self.current(cx) != self.original
+        self.avatar.is_some() || self.banner.is_some() || self.avatar_cleared || self.banner_cleared || !self.game_drafts.is_empty() || self.current(cx) != self.original
     }
 }
 
@@ -196,11 +200,20 @@ mod tests {
         assert!(diff(&o, &c, None, None).is_empty());
         c.pronouns = "il/lui".into();
         c.theme = Some((1, 2));
-        let p = diff(&o, &c, Some("data:x"), None);
+        let p = diff(&o, &c, Some(Some("data:x")), None);
         assert_eq!(p.pronouns.as_deref(), Some("il/lui"));
         assert_eq!(p.display_name, None);
         assert_eq!(p.bio, None);
         assert_eq!(p.theme_colors, Some((1, 2)));
         assert_eq!(p.avatar, Some(Some("data:x".into())));
+    }
+
+    #[test]
+    fn diff_sends_null_for_a_removed_image() {
+        let o = Draft::default();
+        let p = diff(&o, &o, Some(None), Some(None));
+        assert_eq!(p.avatar, Some(None));
+        assert_eq!(p.banner, Some(None));
+        assert!(!p.is_empty());
     }
 }

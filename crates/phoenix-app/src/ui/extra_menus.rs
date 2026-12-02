@@ -90,6 +90,8 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
         }
         Target::FriendActions(u) => crate::ui::profile_toolbar::friend_action_items(app, &e, *u),
         Target::EditProfile(g) => crate::ui::profile_toolbar::edit_profile_items(&e, *g),
+        Target::AvatarEdit => phoenix_profile_ui::edit_menus::avatar_items(app, &e),
+        Target::BannerEdit => phoenix_profile_ui::edit_menus::banner_items(app, &e),
         Target::Viewer => {
             let v = cx.try_global::<crate::media::MediaState>().and_then(|m| m.viewer.clone())?;
             viewer_items(&e, &v, app.prefs.synced.developer_mode)

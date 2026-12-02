@@ -32,6 +32,10 @@ impl EditorFlowHost for PhoenixApp {
 }
 
 impl EditorHost for PhoenixApp {
+    fn open_editor_menu(&mut self, banner: bool, pos: gpui::Point<gpui::Pixels>, window: &mut gpui::Window) {
+        let target = if banner { crate::ui::extra_menus::Target::BannerEdit } else { crate::ui::extra_menus::Target::AvatarEdit };
+        crate::ui::extra_menus::open(target, pos, window);
+    }
     fn editor(&self) -> Option<&EditorState> {
         self.settings.as_ref()?.profile.as_ref()
     }

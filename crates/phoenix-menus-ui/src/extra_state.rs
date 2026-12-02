@@ -21,6 +21,8 @@ pub enum Target {
     ShopLook(Id),
     FriendActions(Id),
     EditProfile(Id),
+    AvatarEdit,
+    BannerEdit,
     Viewer,
     SettingsMore,
     DmMore,

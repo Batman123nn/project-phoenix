@@ -6,6 +6,7 @@ pub mod card;
 pub mod collectible_picker;
 pub mod dm_panel;
 pub mod dm_view;
+pub mod edit_menus;
 pub mod editor;
 pub mod editor_flow;
 pub mod editor_view;
