@@ -666,11 +666,14 @@ fn panel<H: DmProfileHost>(app: &H, uid: Id, cx: &mut Context<H>) -> AnyElement 
         None => card.into_any_element(),
         Some(f) => div()
             .relative()
-            .size_full()
+            .flex_1()
+            .min_h_0()
+            .mt(z(f.overflow_top * 304. / f.inner_width))
+            .mb(z(f.overflow_bottom * 304. / f.inner_width))
             .children(fx::frame(&f, 304., false, cx))
             .child(card)
             .children(fx::frame(&f, 304., true, cx))
             .into_any_element(),
     };
-    div().w(z(320.)).flex_none().h_full().p(z(8.)).bg(c(Palette::BG_PRIMARY)).child(card).into_any_element()
+    div().w(z(320.)).flex_none().h_full().p(z(8.)).flex().flex_col().bg(c(Palette::BG_PRIMARY)).child(card).into_any_element()
 }
