@@ -4,8 +4,8 @@ CSS: ~/discord-phoenix-ref/current-client/css/300559.*.css. Dump: vanilla-guild-
 
 | element | CSS source | property | CSS value | our code | status |
 |---|---|---|---|---|---|
-| window | Electron `frame: false` | decorations | frameless | lib.rs window_options `WindowDecorations::Client` | ✅ (needs live check) |
-| top bar | `bar_3zSH5d` | height | `--custom-app-top-bar-height` 32px | title_bar.rs render | ✅ |
+| window | Electron `frame: false` | decorations | frameless | lib.rs window_options `WindowDecorations::Client` | ⚠ live CDP 2026-12-02: the client is frameless (web drawn `winButton_3zSH5d` 32×32 at x 1176 / 1212 / 1248, y 0, no system frame); the Phoenix offscreen automation host has no real window and draws no window buttons, so the Phoenix side is not observable there |
+| top bar | `bar_3zSH5d` | height | `--custom-app-top-bar-height` 32px | title_bar.rs render | ✅ measured 2026-12-02: live CDP guild route, guild list and channel list start at y 32 in the client and in Phoenix `ui_tree` (`guilds` region y 32, `channel-header` y 32.67 vs header toolbar y 40.67 on both) |
 | top bar | `bar_3zSH5d` | `-webkit-app-region` | drag | window_chrome::drag_region (move on drag, dblclick = maximize) | ✅ |
 | bar buttons | `clickable_` / `winButtons_` | `-webkit-app-region` / pointer-events | no-drag / auto | `.occlude()` | ✅ |
 | win buttons | `winButtons_3zSH5d` | gap | `--space-4` 4px | win_buttons | ✅ |
