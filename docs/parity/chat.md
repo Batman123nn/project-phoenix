@@ -102,7 +102,6 @@ indices in the dump JSON (`tools/tree.py <dump> <index>` in ~/discord-phoenix-re
 
 Dump `vanilla-guild-text` (guild text channel with embed, reactions, reply). No `vc-*` nodes in the vanilla dumps: the Vencord additions (translate button, platform indicators, voice speaker icons, message decorations) are gone.
 
-| element | dump node | values | our code | status |
 |---|---|---|---|---|
 | reply order | #1280..#1291 | avatar 16 (mr 4), then APP tag (`botTagCompact_`, mr 4), then username 14/500, then preview | chat.rs `reply` | ✅ (tag was after the name) |
 | reply "@" | #1287 | no "@" when the reply didn't ping | chat.rs `reply` (`msg.reply_mentions_author`, set in convert.rs from `mentions` ∋ replied author) | ✅ |
@@ -155,7 +154,6 @@ Scores (Phoenix real data vs dump png, no scroll sync): title bar 3.2%, composer
 
 ### DM, group DM and forum headers (dumps `vanilla-dm`, `vanilla-group-dm`, `vanilla-forum`, 2026-11-24)
 
-| element | dump node | values | our code | status |
 |---|---|---|---|---|
 | DM header | vanilla-dm #1122–#1149 | section padding 8 8 8 20 (--space-md), avatar 20 mr 8, title 16/20 medium in the recipient's name font (`dnsFont_`), toolbar gap 10 / pl 10, voice, video, pins, add to DM, profile (selected), search 244×32 | chat.rs `header` | ✅ |
 | group DM header | vanilla-group-dm #1059–#1068 | section padding-left 10 (half --space-md); `hoverableContainer_` h 32, r 8, padding-inline and gap --custom-message-margin-horizontal / 2 (10), hover --background-mod-subtle; gdmIcon 24 mr 4 (name at +38 from the box); name 16/20 medium; 16px pencil `editIcon_` only on hover (display none, no space reserved) | chat.rs `header` (`gdm-name`) | ✅ (was pl 20 + ml 10: icon and name 10px too far right; no hover box) |
@@ -296,3 +294,7 @@ velocity and restarts from the current scrollTop).
 - ❌ Rate-limit error text (`Whhv4w`) and the `HAS_ONLY_SYSTEM_MESSAGES` channel flag are not mirrored yet; nameplate rows keep the plain secondary style instead of overlay-secondary.
 
 | text selection rendering | CDP 01/12, focused window, dpr 1.5, no chat `::selection` rule (Chromium default). Text: highlight rgb(0,52,158) over the black background, rgb(4,56,169) over a mention pill, i.e. #0041c6 at 80 %, glyph colour unchanged. Each inline box is filled (21 px content box for 16 px text), no fill in the gutters between messages. Server tag pills keep their own background (not highlighted, the gaps around them are). Images, emoji, role icons and badges get the same colour painted OVER them (white emoji pixel → rgb(49,95,195)). Avatars and reply avatars are never highlighted. References in `/mnt/windata/project-phoenix/compare/selection-ref/` | `selection::overlay()` on emoji (inline and message content) and role icons, tag chip left alone, `SELECTION_RGBA` 0x0041c6cc | ✅ (1 px taller rows: GPUI fills the 22 px line height) |
+## Media viewer (lightbox), 02/12
+- ✅ Very wide and very tall images keep their ratio: the viewer URL asks the media proxy for the original size scaled so the long side is at most 2048 (it used to clamp width and height separately, 7680×1920 became 2048×1920, then got cropped). `phoenix_media::viewer_size`.
+- ✅ Available area from `.carouselModal_7QK1F9` (css e85776010ccdbaa1: margin 36px 24px, grid rows 40px 1fr 40px, gap 12px, columns 40px minmax(0,184px) 1fr minmax(0,184px) 40px) and `.horizontal_RtjmOP` / `.vertical_RtjmOP` (css 487458: margin 24px, horizontal = row 2 across all columns, vertical = column 3 across all rows) and `.mediaArea_RtjmOP` place-self:center. Landscape: W-96 × H-72-104-48. Portrait: middle column minus 48. Never upscaled (contain, scale ≤ 1). Centered on the whole modal, so the top bar no longer pushes it down. `phoenix_media::viewer_area`.
+- ❌ Backdrop opacity/blur not re-measured (layer backdrop is set from JS, not a CSS class). Needs a CDP measurement with a viewer open.
