@@ -33,23 +33,1397 @@
   }
  },
  "dumps": {
-  "vanilla-settings-01-Compte.json": {
-   "view": "User Settings > Account",
+  "event-step1.json": {
+   "scene": "guild-chat",
+   "steps": [],
+   "pairs": [],
+   "view": "Create event step 1",
+   "note": "ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "nitro-home.json": {
+   "scene": "home",
+   "steps": [],
+   "pairs": [],
+   "view": "Nitro home",
+   "note": "no automation route to Nitro home / Shop yet"
+  },
+  "search-add-date.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "hdr-search",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Search: date / filters",
+   "note": "date sub-states not reproduced yet; ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "search-date-calendar.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "hdr-search",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Search: date / filters",
+   "note": "date sub-states not reproduced yet; ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "search-date-field.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "hdr-search",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Search: date / filters",
+   "note": "date sub-states not reproduced yet; ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "search-date-operator.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "hdr-search",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Search: date / filters",
+   "note": "date sub-states not reproduced yet; ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "search-date-picker.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "hdr-search",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Search: date / filters",
+   "note": "date sub-states not reproduced yet; ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "search-date.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "hdr-search",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Search: date / filters",
+   "note": "date sub-states not reproduced yet; ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "search-more-filters.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "hdr-search",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Search: date / filters",
+   "note": "date sub-states not reproduced yet; ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "search-popout-vanilla.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "hdr-search",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "search-options-popout",
+     "dump": {
+      "cls": "theme-dark",
+      "within": [
+       60,
+       100
+      ]
+     }
+    }
+   ],
+   "view": "Search options popout"
+  },
+  "threads-popout-live.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "hdr-threads",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "threads-popout",
+     "dump": {
+      "role": "dialog"
+     }
+    }
+   ],
+   "view": "Threads popout"
+  },
+  "vanilla-account-popout.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "user-panel",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Account popout",
+   "note": "ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "vanilla-account-status-sub.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "user-panel",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Account popout > status submenu",
+   "note": "ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "vanilla-announcement.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "channels___1003",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Announcement channel"
+  },
+  "vanilla-apps-launcher.json": {
+   "scene": "guild-chat",
+   "steps": [],
+   "pairs": [],
+   "view": "App launcher",
+   "note": "ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "vanilla-browse-channels-hover.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "/channels/100/channel-browser",
+     "wait": 1
+    }
+   ],
+   "pairs": [],
+   "view": "Browse channels hover",
+   "note": "community views not exposed by ui_tree yet",
+   "drop": [
+    "chat",
+    "composer",
+    "members",
+    "hdr-threads",
+    "hdr-bell",
+    "hdr-members",
+    "hdr-pin",
+    "hdr-search",
+    "channel-header"
+   ],
+   "isolate": true
+  },
+  "vanilla-browse-channels-noresult.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "/channels/100/channel-browser",
+     "wait": 1
+    }
+   ],
+   "pairs": [],
+   "view": "Browse channels no result",
+   "note": "community views not exposed by ui_tree yet",
+   "drop": [
+    "chat",
+    "composer",
+    "members",
+    "hdr-threads",
+    "hdr-bell",
+    "hdr-members",
+    "hdr-pin",
+    "hdr-search",
+    "channel-header"
+   ],
+   "isolate": true
+  },
+  "vanilla-browse-channels.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "/channels/100/channel-browser",
+     "wait": 1
+    }
+   ],
+   "pairs": [],
+   "view": "Browse channels",
+   "note": "community views not exposed by ui_tree yet",
+   "drop": [
+    "chat",
+    "composer",
+    "members",
+    "hdr-threads",
+    "hdr-bell",
+    "hdr-members",
+    "hdr-pin",
+    "hdr-search",
+    "channel-header"
+   ],
+   "isolate": true
+  },
+  "vanilla-call-view.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "sidebar#12",
+     "wait": 1.2
+    }
+   ],
+   "pairs": [],
+   "view": "Voice call view",
+   "drop": [
+    "members",
+    "composer"
+   ],
+   "isolate": true
+  },
+  "vanilla-channels-roles.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "/channels/100/customize-community",
+     "wait": 1
+    }
+   ],
+   "pairs": [],
+   "view": "Channels & roles",
+   "note": "community views not exposed by ui_tree yet",
+   "drop": [
+    "chat",
+    "composer",
+    "members",
+    "hdr-threads",
+    "hdr-bell",
+    "hdr-members",
+    "hdr-pin",
+    "hdr-search",
+    "channel-header"
+   ],
+   "isolate": true
+  },
+  "vanilla-confirm-leave.json": {
+   "scene": "dm",
+   "steps": [],
+   "pairs": [],
+   "view": "Confirm leave modal",
+   "note": "destructive confirm flow not triggered; ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "vanilla-dm-profile-panel.json": {
+   "scene": "dm",
+   "steps": [],
+   "pairs": [],
+   "view": "DM with profile panel"
+  },
+  "vanilla-dm-start.json": {
+   "scene": "dm",
+   "steps": [],
+   "pairs": [],
+   "view": "Start of DM"
+  },
+  "vanilla-dm.json": {
+   "scene": "dm",
+   "steps": [],
+   "pairs": [],
+   "view": "DM"
+  },
+  "vanilla-events-modal.json": {
+   "scene": "guild-chat",
+   "steps": [],
+   "pairs": [],
+   "view": "Events modal",
+   "note": "ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "vanilla-forum-new-post.json": {
+   "scene": "guild-chat",
+   "steps": [],
+   "pairs": [],
+   "view": "Forum channel",
+   "note": "demo guild has no forum channel; base chat only",
+   "drop": [
+    "composer"
+   ]
+  },
+  "vanilla-forum-post-sidebar.json": {
+   "scene": "guild-chat",
+   "steps": [],
+   "pairs": [],
+   "view": "Forum channel",
+   "note": "demo guild has no forum channel; base chat only",
+   "drop": [
+    "composer"
+   ]
+  },
+  "vanilla-forum.json": {
+   "scene": "guild-chat",
+   "steps": [],
+   "pairs": [],
+   "view": "Forum channel",
+   "note": "demo guild has no forum channel; base chat only",
+   "drop": [
+    "composer"
+   ]
+  },
+  "vanilla-friends-addfriend.json": {
+   "scene": "home",
+   "steps": [],
+   "pairs": [],
+   "view": "Friends: add friend",
+   "note": "friends tabs not exposed by ui_tree yet; sidebar and user panel only"
+  },
+  "vanilla-friends-all.json": {
+   "scene": "home",
+   "steps": [],
+   "pairs": [],
+   "view": "Friends: all",
+   "note": "friends tabs not exposed by ui_tree yet; sidebar and user panel only"
+  },
+  "vanilla-friends-online.json": {
+   "scene": "home",
+   "steps": [],
+   "pairs": [],
+   "view": "Friends: online",
+   "note": "friends tabs not exposed by ui_tree yet; sidebar and user panel only"
+  },
+  "vanilla-friends-pending.json": {
+   "scene": "home",
+   "steps": [],
+   "pairs": [],
+   "view": "Friends: pending",
+   "note": "friends tabs not exposed by ui_tree yet; sidebar and user panel only"
+  },
+  "vanilla-group-dm.json": {
+   "scene": "dm",
+   "steps": [],
+   "pairs": [],
+   "view": "Group DM"
+  },
+  "vanilla-guild-chat-busy.json": {
+   "scene": "guild-chat",
+   "steps": [],
+   "pairs": [],
+   "view": "Guild chat: busy guild channel"
+  },
+  "vanilla-guild-menu.json": {
+   "scene": "guild-chat",
+   "steps": [],
+   "pairs": [],
+   "view": "Guild header dropdown",
+   "note": "guild header (dropdown trigger) has no ui_tree id; clicking sidebar#0 opens a view that the reset cannot close, so only the base scene is measured"
+  },
+  "vanilla-guild-notifications-modal.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "right_click",
+     "id": "guildsnav___100",
+     "wait": 0.6
+    },
+    {
+     "tool": "click",
+     "id": "menu-item-menu-sub-5",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Guild notification settings modal",
+   "note": "ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "vanilla-guild-privacy-modal.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "right_click",
+     "id": "guildsnav___100",
+     "wait": 0.6
+    },
+    {
+     "tool": "click",
+     "id": "menu-item-menu-item-9",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Guild privacy modal",
+   "note": "ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "vanilla-guild-text-groups.json": {
+   "scene": "settings",
    "steps": [
     {
      "tool": "navigate",
      "route": "settings",
      "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Settings modal over guild",
+   "note": "dump is a settings-like modal at 1200x620; ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "vanilla-guild-text.json": {
+   "scene": "guild-chat",
+   "steps": [],
+   "pairs": [],
+   "view": "Guild chat: guild text channel"
+  },
+  "vanilla-home-friends.json": {
+   "scene": "dm",
+   "steps": [],
+   "pairs": [],
+   "view": "DM (home)"
+  },
+  "vanilla-inbox-0.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "key",
+     "keys": [
+      "ctrl-i"
+     ],
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Inbox popout",
+   "note": "inbox popout not exposed by ui_tree yet"
+  },
+  "vanilla-inbox-1.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "key",
+     "keys": [
+      "ctrl-i"
+     ],
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Inbox popout",
+   "note": "inbox popout not exposed by ui_tree yet"
+  },
+  "vanilla-inbox-2.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "key",
+     "keys": [
+      "ctrl-i"
+     ],
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Inbox popout",
+   "note": "inbox popout not exposed by ui_tree yet"
+  },
+  "vanilla-inbox-3.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "key",
+     "keys": [
+      "ctrl-i"
+     ],
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Inbox popout",
+   "note": "inbox popout not exposed by ui_tree yet"
+  },
+  "vanilla-inbox-4.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "key",
+     "keys": [
+      "ctrl-i"
+     ],
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Inbox popout",
+   "note": "inbox popout not exposed by ui_tree yet"
+  },
+  "vanilla-jump-present.json": {
+   "scene": "guild-chat",
+   "steps": [],
+   "pairs": [],
+   "view": "Guild chat: jump to present bar",
+   "note": "scene base only, the specific state is not reproduced yet"
+  },
+  "vanilla-lightbox-hover.json": {
+   "scene": "dm",
+   "steps": [],
+   "pairs": [],
+   "view": "Media lightbox hover",
+   "note": "demo DM has no image; ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "vanilla-lightbox.json": {
+   "scene": "dm",
+   "steps": [],
+   "pairs": [],
+   "view": "Media lightbox",
+   "note": "demo DM has no image; ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "vanilla-members.json": {
+   "scene": "guild-chat",
+   "steps": [],
+   "pairs": [],
+   "view": "Guild chat: member list"
+  },
+  "vanilla-menu-category.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "right_click",
+     "id": "channels___1005",
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "menu",
+     "dump": {
+      "cls": "menu_M3qk4j"
+     }
+    }
+   ],
+   "view": "Category context menu"
+  },
+  "vanilla-menu-channel-notify.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "right_click",
+     "id": "channels___1006",
+     "wait": 0.6
+    },
+    {
+     "tool": "hover",
+     "id": "menu-item-menu-sub-9",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "menu",
+     "dump": {
+      "cls": "menu_M3qk4j"
+     }
+    },
+    {
+     "phoenix": "menu-sub",
+     "dump": {
+      "cls": "submenu_M3qk4j"
+     }
+    }
+   ],
+   "view": "Channel menu > notification submenu",
+   "note": "Phoenix submenu id not exposed yet"
+  },
+  "vanilla-menu-channel.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "right_click",
+     "id": "channels___1006",
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "menu",
+     "dump": {
+      "cls": "menu_M3qk4j"
+     }
+    }
+   ],
+   "view": "Channel context menu"
+  },
+  "vanilla-menu-custom-emoji.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "right_click",
+     "id": "message-reactions-10000207",
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "menu",
+     "dump": {
+      "cls": "menu_M3qk4j"
+     }
+    }
+   ],
+   "view": "Custom emoji (reaction) context menu"
+  },
+  "vanilla-menu-dm.json": {
+   "scene": "dm",
+   "steps": [
+    {
+     "tool": "right_click",
+     "id": "private-channels___900",
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "menu",
+     "dump": {
+      "cls": "menu_M3qk4j"
+     }
+    }
+   ],
+   "view": "DM context menu"
+  },
+  "vanilla-menu-emoji.json": {
+   "scene": "dm",
+   "steps": [
+    {
+     "tool": "right_click",
+     "id": "chat",
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "menu",
+     "dump": {
+      "cls": "menu_M3qk4j"
+     }
+    }
+   ],
+   "view": "Emoji context menu",
+   "note": "target emoji not addressable in ui_tree; ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "vanilla-menu-folder.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "right_click",
+     "id": "guildsnav___100",
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "menu",
+     "dump": {
+      "cls": "menu_M3qk4j"
+     }
+    }
+   ],
+   "view": "Guild folder context menu",
+   "note": "demo has no guild folder; guild menu used as stand-in"
+  },
+  "vanilla-menu-group-dm.json": {
+   "scene": "dm",
+   "steps": [
+    {
+     "tool": "right_click",
+     "id": "private-channels___906",
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "menu",
+     "dump": {
+      "cls": "menu_M3qk4j"
+     }
+    }
+   ],
+   "view": "Group DM context menu",
+   "note": "demo DM 906 used as stand-in"
+  },
+  "vanilla-menu-guild-other.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "right_click",
+     "id": "guildsnav___101",
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "menu",
+     "dump": {
+      "cls": "menu_M3qk4j"
+     }
+    }
+   ],
+   "view": "Other guild context menu"
+  },
+  "vanilla-menu-guild-other2.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "right_click",
+     "id": "guildsnav___102",
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "menu",
+     "dump": {
+      "cls": "menu_M3qk4j"
+     }
+    }
+   ],
+   "view": "Other guild context menu"
+  },
+  "vanilla-menu-guild.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "right_click",
+     "id": "guildsnav___100",
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "menu",
+     "dump": {
+      "cls": "menu_M3qk4j"
+     }
+    }
+   ],
+   "view": "Guild context menu"
+  },
+  "vanilla-menu-image.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "right_click",
+     "id": "message-accessories-10000206",
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "menu",
+     "dump": {
+      "cls": "menu_M3qk4j"
+     }
+    }
+   ],
+   "view": "Image context menu",
+   "note": "demo message has a link embed, not an image"
+  },
+  "vanilla-menu-link.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "right_click",
+     "id": "message-content-10000206",
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "menu",
+     "dump": {
+      "cls": "menu_M3qk4j"
+     }
+    }
+   ],
+   "view": "Link context menu"
+  },
+  "vanilla-menu-member-1.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "right_click",
+     "id": "members#2",
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "menu",
+     "dump": {
+      "cls": "menu_M3qk4j"
+     }
+    }
+   ],
+   "view": "Member context menu",
+   "note": "different member/position in the dump; first demo member used"
+  },
+  "vanilla-menu-member-2.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "right_click",
+     "id": "members#2",
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "menu",
+     "dump": {
+      "cls": "menu_M3qk4j"
+     }
+    }
+   ],
+   "view": "Member context menu",
+   "note": "different member/position in the dump; first demo member used"
+  },
+  "vanilla-menu-member-5.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "right_click",
+     "id": "members#2",
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "menu",
+     "dump": {
+      "cls": "menu_M3qk4j"
+     }
+    }
+   ],
+   "view": "Member context menu",
+   "note": "different member/position in the dump; first demo member used"
+  },
+  "vanilla-menu-member-roles.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "right_click",
+     "id": "members#2",
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "menu",
+     "dump": {
+      "cls": "menu_M3qk4j"
+     }
+    }
+   ],
+   "view": "Member context menu",
+   "note": "different member/position in the dump; first demo member used"
+  },
+  "vanilla-menu-member.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "right_click",
+     "id": "members#2",
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "menu",
+     "dump": {
+      "cls": "menu_M3qk4j"
+     }
+    }
+   ],
+   "view": "Member context menu"
+  },
+  "vanilla-menu-message-addreaction.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "right_click",
+     "id": "message-content-10000210",
+     "wait": 0.6
+    },
+    {
+     "tool": "hover",
+     "id": "menu-item-menu-sub-1",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "menu",
+     "dump": {
+      "cls": "menu_M3qk4j"
+     }
+    }
+   ],
+   "view": "Message menu > add reaction submenu"
+  },
+  "vanilla-menu-message-reminder.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "right_click",
+     "id": "message-content-10000210",
+     "wait": 0.6
+    },
+    {
+     "tool": "hover",
+     "id": "menu-item-menu-sub-9",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "menu",
+     "dump": {
+      "cls": "menu_M3qk4j"
+     }
+    }
+   ],
+   "view": "Message menu > reminder submenu"
+  },
+  "vanilla-menu-message.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "right_click",
+     "id": "message-content-10000210",
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "menu",
+     "dump": {
+      "cls": "menu_M3qk4j"
+     }
+    }
+   ],
+   "view": "Message context menu"
+  },
+  "vanilla-menu-thread.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "hdr-threads",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Thread context menu",
+   "note": "no thread row addressable in ui_tree; ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "vanilla-message-requests.json": {
+   "scene": "home",
+   "steps": [],
+   "pairs": [],
+   "view": "Message requests",
+   "note": "friends tabs not exposed by ui_tree yet; sidebar and user panel only"
+  },
+  "vanilla-nitro-home.json": {
+   "scene": "home",
+   "steps": [],
+   "pairs": [],
+   "view": "Nitro home",
+   "note": "no automation route to Nitro home / Shop yet"
+  },
+  "vanilla-picker-emoji.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "key",
+     "keys": [
+      "ctrl-e"
+     ],
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Expression picker: emoji",
+   "note": "ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "vanilla-picker-gif.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "key",
+     "keys": [
+      "ctrl-g"
+     ],
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Expression picker: gif",
+   "note": "ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "vanilla-picker-sticker.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "key",
+     "keys": [
+      "ctrl-s"
+     ],
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Expression picker: sticker",
+   "note": "ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "vanilla-pins.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "hdr-pin",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "pins-popout",
+     "dump": {
+      "role": "dialog"
+     }
+    }
+   ],
+   "view": "Pinned messages popout"
+  },
+  "vanilla-profile-modal-board.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "members#2",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "user-popout",
+     "dump": {
+      "role": "dialog"
+     }
+    }
+   ],
+   "view": "Full profile modal (board)",
+   "note": "full profile modal not reachable from ui_tree yet; popout measured as stand-in"
+  },
+  "vanilla-profile-modal-tab1.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "members#2",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "user-popout",
+     "dump": {
+      "role": "dialog"
+     }
+    }
+   ],
+   "view": "Full profile modal (tab1)",
+   "note": "full profile modal not reachable from ui_tree yet; popout measured as stand-in"
+  },
+  "vanilla-profile-modal-tab2.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "members#2",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "user-popout",
+     "dump": {
+      "role": "dialog"
+     }
+    }
+   ],
+   "view": "Full profile modal (tab2)",
+   "note": "full profile modal not reachable from ui_tree yet; popout measured as stand-in"
+  },
+  "vanilla-profile-modal-tab3.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "members#2",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "user-popout",
+     "dump": {
+      "role": "dialog"
+     }
+    }
+   ],
+   "view": "Full profile modal (tab3)",
+   "note": "full profile modal not reachable from ui_tree yet; popout measured as stand-in"
+  },
+  "vanilla-profile-modal-tab4.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "members#2",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "user-popout",
+     "dump": {
+      "role": "dialog"
+     }
+    }
+   ],
+   "view": "Full profile modal (tab4)",
+   "note": "full profile modal not reachable from ui_tree yet; popout measured as stand-in"
+  },
+  "vanilla-profile-picker-decoration.json": {
+   "scene": "settings",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "settings:Profils",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Profiles > decoration picker",
+   "note": "picker modal opened from the profile editor; ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "vanilla-profile-picker-effect.json": {
+   "scene": "settings",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "settings:Profils",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Profiles > effect picker",
+   "note": "picker modal opened from the profile editor; ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "vanilla-profile-picker-frame.json": {
+   "scene": "settings",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "settings:Profils",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Profiles > frame picker",
+   "note": "picker modal opened from the profile editor; ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "vanilla-profile-picker-nameplate.json": {
+   "scene": "settings",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "settings:Profils",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Profiles > nameplate picker",
+   "note": "picker modal opened from the profile editor; ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "vanilla-profile-popout.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "members#2",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "user-popout",
+     "dump": {
+      "role": "dialog"
+     }
+    }
+   ],
+   "view": "User profile popout"
+  },
+  "vanilla-quickswitcher.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "key",
+     "keys": [
+      "ctrl-k"
+     ],
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Quick switcher",
+   "note": "ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "vanilla-reply-bar.json": {
+   "scene": "guild-chat",
+   "steps": [],
+   "pairs": [],
+   "view": "Guild chat: composer reply bar",
+   "note": "scene base only, the specific state is not reproduced yet"
+  },
+  "vanilla-search-popout-2.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "hdr-search",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "search-options-popout",
+     "dump": {
+      "cls": "theme-dark",
+      "within": [
+       60,
+       100
+      ]
+     }
+    }
+   ],
+   "view": "Search options popout"
+  },
+  "vanilla-search-popout.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "hdr-search",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "search-options-popout",
+     "dump": {
+      "cls": "theme-dark",
+      "within": [
+       60,
+       100
+      ]
+     }
+    }
+   ],
+   "view": "Search options popout"
+  },
+  "vanilla-server-guide.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "/channels/100/customize-community",
+     "wait": 1
+    }
+   ],
+   "pairs": [],
+   "view": "Server guide",
+   "note": "community views not exposed by ui_tree yet",
+   "drop": [
+    "chat",
+    "composer",
+    "members",
+    "hdr-threads",
+    "hdr-bell",
+    "hdr-members",
+    "hdr-pin",
+    "hdr-search",
+    "channel-header"
+   ],
+   "isolate": true
+  },
+  "vanilla-server-profile.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "right_click",
+     "id": "guildsnav___100",
+     "wait": 0.6
     },
     {
      "tool": "click",
-     "id": "settings-nav-nav-Compte",
-     "reveal": {
-      "x": 171,
-      "y": 417,
-      "delta_y": 3000,
-      "inside": "settings-sidebar"
-     }
+     "id": "menu-item-menu-item-10",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Per-server profile editor",
+   "note": "ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "vanilla-settings-01-Compte.json": {
+   "scene": "settings",
+   "view": "User Settings > Compte",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "settings:Compte",
+     "wait": 0.8
     },
     {
      "tool": "scroll",
@@ -57,20 +1431,6 @@
      "y": 417,
      "delta_y": 3000,
      "wait": 0.6
-    }
-   ],
-   "pairs": [
-    {
-     "phoenix": "settings-sidebar",
-     "dump": {
-      "cls": "navScroller_"
-     }
-    },
-    {
-     "phoenix": "settings-content",
-     "dump": {
-      "cls": "contentBody_3Rvb29"
-     }
     }
    ],
    "rows": [
@@ -90,22 +1450,13 @@
    ]
   },
   "vanilla-settings-02-Donnesetconfid.json": {
-   "view": "User Settings > Data & Privacy",
+   "scene": "settings",
+   "view": "User Settings > Données et confidentialité",
    "steps": [
     {
      "tool": "navigate",
-     "route": "settings",
+     "route": "settings:Données et confidentialité",
      "wait": 0.8
-    },
-    {
-     "tool": "click",
-     "id": "settings-nav-nav-Données et confidentialité",
-     "reveal": {
-      "x": 171,
-      "y": 417,
-      "delta_y": 3000,
-      "inside": "settings-sidebar"
-     }
     },
     {
      "tool": "scroll",
@@ -113,41 +1464,18 @@
      "y": 417,
      "delta_y": 3000,
      "wait": 0.6
-    }
-   ],
-   "pairs": [
-    {
-     "phoenix": "settings-sidebar",
-     "dump": {
-      "cls": "navScroller_"
-     }
-    },
-    {
-     "phoenix": "settings-content",
-     "dump": {
-      "cls": "contentBody_3Rvb29"
-     }
     }
    ],
    "rows": []
   },
   "vanilla-settings-03-Permissionsdem.json": {
-   "view": "User Settings > Message Permissions",
+   "scene": "settings",
+   "view": "User Settings > Permissions de messagerie",
    "steps": [
     {
      "tool": "navigate",
-     "route": "settings",
+     "route": "settings:Permissions de messagerie",
      "wait": 0.8
-    },
-    {
-     "tool": "click",
-     "id": "settings-nav-nav-Permissions de messagerie",
-     "reveal": {
-      "x": 171,
-      "y": 417,
-      "delta_y": 3000,
-      "inside": "settings-sidebar"
-     }
     },
     {
      "tool": "scroll",
@@ -155,41 +1483,18 @@
      "y": 417,
      "delta_y": 3000,
      "wait": 0.6
-    }
-   ],
-   "pairs": [
-    {
-     "phoenix": "settings-sidebar",
-     "dump": {
-      "cls": "navScroller_"
-     }
-    },
-    {
-     "phoenix": "settings-content",
-     "dump": {
-      "cls": "contentBody_3Rvb29"
-     }
     }
    ],
    "rows": []
   },
   "vanilla-settings-04-Notifications.json": {
+   "scene": "settings",
    "view": "User Settings > Notifications",
    "steps": [
     {
      "tool": "navigate",
-     "route": "settings",
+     "route": "settings:Notifications",
      "wait": 0.8
-    },
-    {
-     "tool": "click",
-     "id": "settings-nav-nav-Notifications",
-     "reveal": {
-      "x": 171,
-      "y": 417,
-      "delta_y": 3000,
-      "inside": "settings-sidebar"
-     }
     },
     {
      "tool": "scroll",
@@ -197,41 +1502,18 @@
      "y": 417,
      "delta_y": 3000,
      "wait": 0.6
-    }
-   ],
-   "pairs": [
-    {
-     "phoenix": "settings-sidebar",
-     "dump": {
-      "cls": "navScroller_"
-     }
-    },
-    {
-     "phoenix": "settings-content",
-     "dump": {
-      "cls": "contentBody_3Rvb29"
-     }
     }
    ],
    "rows": []
   },
   "vanilla-settings-05-Nitro.json": {
+   "scene": "settings",
    "view": "User Settings > Nitro",
    "steps": [
     {
      "tool": "navigate",
-     "route": "settings",
+     "route": "settings:Nitro",
      "wait": 0.8
-    },
-    {
-     "tool": "click",
-     "id": "settings-nav-nav-Nitro",
-     "reveal": {
-      "x": 171,
-      "y": 417,
-      "delta_y": 3000,
-      "inside": "settings-sidebar"
-     }
     },
     {
      "tool": "scroll",
@@ -241,39 +1523,34 @@
      "wait": 0.6
     }
    ],
-   "pairs": [
+   "rows": []
+  },
+  "vanilla-settings-05b-Nitro-loaded.json": {
+   "scene": "settings",
+   "view": "User Settings > Nitro",
+   "steps": [
     {
-     "phoenix": "settings-sidebar",
-     "dump": {
-      "cls": "navScroller_"
-     }
+     "tool": "navigate",
+     "route": "settings:Nitro",
+     "wait": 0.8
     },
     {
-     "phoenix": "settings-content",
-     "dump": {
-      "cls": "contentBody_3Rvb29"
-     }
+     "tool": "scroll",
+     "x": 171,
+     "y": 417,
+     "delta_y": 3000,
+     "wait": 0.6
     }
-   ],
-   "rows": []
+   ]
   },
   "vanilla-settings-06-Facturation.json": {
-   "view": "User Settings > Billing",
+   "scene": "settings",
+   "view": "User Settings > Nitro",
    "steps": [
     {
      "tool": "navigate",
-     "route": "settings",
+     "route": "settings:Nitro",
      "wait": 0.8
-    },
-    {
-     "tool": "click",
-     "id": "settings-nav-nav-Facturation",
-     "reveal": {
-      "x": 171,
-      "y": 417,
-      "delta_y": 3000,
-      "inside": "settings-sidebar"
-     }
     },
     {
      "tool": "scroll",
@@ -283,39 +1560,35 @@
      "wait": 0.6
     }
    ],
-   "pairs": [
+   "note": "the dump's active nav item is Nitro, not Billing (capture taken before the tab switched); measured against Nitro. Billing is covered by 06c. Opened by route settings:<page>, since clicking the Billing tab closed the settings",
+   "rows": []
+  },
+  "vanilla-settings-06c-Facturation-real.json": {
+   "scene": "settings",
+   "view": "User Settings > Facturation",
+   "steps": [
     {
-     "phoenix": "settings-sidebar",
-     "dump": {
-      "cls": "navScroller_"
-     }
+     "tool": "navigate",
+     "route": "settings:Facturation",
+     "wait": 0.8
     },
     {
-     "phoenix": "settings-content",
-     "dump": {
-      "cls": "contentBody_3Rvb29"
-     }
+     "tool": "scroll",
+     "x": 171,
+     "y": 417,
+     "delta_y": 3000,
+     "wait": 0.6
     }
-   ],
-   "rows": []
+   ]
   },
   "vanilla-settings-07-VoixVido.json": {
-   "view": "User Settings > Voice & Video",
+   "scene": "settings",
+   "view": "User Settings > Voix & Vidéo",
    "steps": [
     {
      "tool": "navigate",
-     "route": "settings",
+     "route": "settings:Voix & Vidéo",
      "wait": 0.8
-    },
-    {
-     "tool": "click",
-     "id": "settings-nav-nav-Voix & Vidéo",
-     "reveal": {
-      "x": 171,
-      "y": 417,
-      "delta_y": 3000,
-      "inside": "settings-sidebar"
-     }
     },
     {
      "tool": "scroll",
@@ -325,39 +1598,74 @@
      "wait": 0.6
     }
    ],
-   "pairs": [
+   "note": "Account sub-navigation is collapsed in the dump; Phoenix only expands the sub-navigation of the current page, so opening Voice & Video by route reproduces it",
+   "rows": []
+  },
+  "vanilla-settings-07b-VoixVido-440.json": {
+   "scene": "settings",
+   "view": "User Settings > Voix & Vidéo",
+   "steps": [
     {
-     "phoenix": "settings-sidebar",
-     "dump": {
-      "cls": "navScroller_"
-     }
+     "tool": "navigate",
+     "route": "settings:Voix & Vidéo",
+     "wait": 0.8
     },
     {
-     "phoenix": "settings-content",
-     "dump": {
-      "cls": "contentBody_3Rvb29"
-     }
+     "tool": "scroll",
+     "x": 171,
+     "y": 417,
+     "delta_y": 3000,
+     "wait": 0.6
     }
    ],
-   "rows": []
+   "note": "Account sub-navigation is collapsed in the dump; Phoenix only expands the sub-navigation of the current page, so opening Voice & Video by route reproduces it; content scrolled to 440 px in the dump, Phoenix content left at the top"
+  },
+  "vanilla-settings-07c-VoixVido-1250.json": {
+   "scene": "settings",
+   "view": "User Settings > Voix & Vidéo",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "settings:Voix & Vidéo",
+     "wait": 0.8
+    },
+    {
+     "tool": "scroll",
+     "x": 171,
+     "y": 417,
+     "delta_y": 3000,
+     "wait": 0.6
+    }
+   ],
+   "note": "Account sub-navigation is collapsed in the dump; Phoenix only expands the sub-navigation of the current page, so opening Voice & Video by route reproduces it; content scrolled to 1250 px in the dump, Phoenix content left at the top"
+  },
+  "vanilla-settings-07d-VoixVido-850.json": {
+   "scene": "settings",
+   "view": "User Settings > Voix & Vidéo",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "settings:Voix & Vidéo",
+     "wait": 0.8
+    },
+    {
+     "tool": "scroll",
+     "x": 171,
+     "y": 417,
+     "delta_y": 3000,
+     "wait": 0.6
+    }
+   ],
+   "note": "Account sub-navigation is collapsed in the dump; Phoenix only expands the sub-navigation of the current page, so opening Voice & Video by route reproduces it; content scrolled to 850 px in the dump, Phoenix content left at the top"
   },
   "vanilla-settings-08-Apparence.json": {
-   "view": "User Settings > Appearance",
+   "scene": "settings",
+   "view": "User Settings > Apparence",
    "steps": [
     {
      "tool": "navigate",
-     "route": "settings",
+     "route": "settings:Apparence",
      "wait": 0.8
-    },
-    {
-     "tool": "click",
-     "id": "settings-nav-nav-Apparence",
-     "reveal": {
-      "x": 171,
-      "y": 417,
-      "delta_y": 3000,
-      "inside": "settings-sidebar"
-     }
     },
     {
      "tool": "scroll",
@@ -365,41 +1673,18 @@
      "y": 417,
      "delta_y": 3000,
      "wait": 0.6
-    }
-   ],
-   "pairs": [
-    {
-     "phoenix": "settings-sidebar",
-     "dump": {
-      "cls": "navScroller_"
-     }
-    },
-    {
-     "phoenix": "settings-content",
-     "dump": {
-      "cls": "contentBody_3Rvb29"
-     }
     }
    ],
    "rows": []
   },
-  "vanilla-settings-09-Accessibilit.json": {
-   "view": "User Settings > Accessibility",
+  "vanilla-settings-08b-Apparence.json": {
+   "scene": "settings",
+   "view": "User Settings > Apparence",
    "steps": [
     {
      "tool": "navigate",
-     "route": "settings",
+     "route": "settings:Apparence",
      "wait": 0.8
-    },
-    {
-     "tool": "click",
-     "id": "settings-nav-nav-Accessibilité",
-     "reveal": {
-      "x": 171,
-      "y": 417,
-      "delta_y": 3000,
-      "inside": "settings-sidebar"
-     }
     },
     {
      "tool": "scroll",
@@ -408,40 +1693,35 @@
      "delta_y": 3000,
      "wait": 0.6
     }
-   ],
-   "pairs": [
+   ]
+  },
+  "vanilla-settings-09-Accessibilit.json": {
+   "scene": "settings",
+   "view": "User Settings > Accessibilité",
+   "steps": [
     {
-     "phoenix": "settings-sidebar",
-     "dump": {
-      "cls": "navScroller_"
-     }
+     "tool": "navigate",
+     "route": "settings:Accessibilité",
+     "wait": 0.8
     },
     {
-     "phoenix": "settings-content",
-     "dump": {
-      "cls": "contentBody_3Rvb29"
-     }
+     "tool": "scroll",
+     "x": 171,
+     "y": 417,
+     "delta_y": 3000,
+     "wait": 0.6
     }
    ],
    "rows": []
   },
   "vanilla-settings-10-Systme.json": {
-   "view": "User Settings > System",
+   "scene": "settings",
+   "view": "User Settings > Système",
    "steps": [
     {
      "tool": "navigate",
-     "route": "settings",
+     "route": "settings:Système",
      "wait": 0.8
-    },
-    {
-     "tool": "click",
-     "id": "settings-nav-nav-Système",
-     "reveal": {
-      "x": 171,
-      "y": 417,
-      "delta_y": 3000,
-      "inside": "settings-sidebar"
-     }
     },
     {
      "tool": "scroll",
@@ -449,41 +1729,18 @@
      "y": 417,
      "delta_y": 3000,
      "wait": 0.6
-    }
-   ],
-   "pairs": [
-    {
-     "phoenix": "settings-sidebar",
-     "dump": {
-      "cls": "navScroller_"
-     }
-    },
-    {
-     "phoenix": "settings-content",
-     "dump": {
-      "cls": "contentBody_3Rvb29"
-     }
     }
    ],
    "rows": []
   },
   "vanilla-settings-11-Langueetheure.json": {
-   "view": "User Settings > Language & Time",
+   "scene": "settings",
+   "view": "User Settings > Langue et heure",
    "steps": [
     {
      "tool": "navigate",
-     "route": "settings",
+     "route": "settings:Langue et heure",
      "wait": 0.8
-    },
-    {
-     "tool": "click",
-     "id": "settings-nav-nav-Langue et heure",
-     "reveal": {
-      "x": 171,
-      "y": 417,
-      "delta_y": 3000,
-      "inside": "settings-sidebar"
-     }
     },
     {
      "tool": "scroll",
@@ -491,41 +1748,18 @@
      "y": 417,
      "delta_y": 3000,
      "wait": 0.6
-    }
-   ],
-   "pairs": [
-    {
-     "phoenix": "settings-sidebar",
-     "dump": {
-      "cls": "navScroller_"
-     }
-    },
-    {
-     "phoenix": "settings-content",
-     "dump": {
-      "cls": "contentBody_3Rvb29"
-     }
     }
    ],
    "rows": []
   },
   "vanilla-settings-12-Jeuxenregistrs.json": {
-   "view": "User Settings > Registered Games",
+   "scene": "settings",
+   "view": "User Settings > Jeux enregistrés",
    "steps": [
     {
      "tool": "navigate",
-     "route": "settings",
+     "route": "settings:Jeux enregistrés",
      "wait": 0.8
-    },
-    {
-     "tool": "click",
-     "id": "settings-nav-nav-Jeux enregistrés",
-     "reveal": {
-      "x": 171,
-      "y": 417,
-      "delta_y": 3000,
-      "inside": "settings-sidebar"
-     }
     },
     {
      "tool": "scroll",
@@ -533,41 +1767,18 @@
      "y": 417,
      "delta_y": 3000,
      "wait": 0.6
-    }
-   ],
-   "pairs": [
-    {
-     "phoenix": "settings-sidebar",
-     "dump": {
-      "cls": "navScroller_"
-     }
-    },
-    {
-     "phoenix": "settings-content",
-     "dump": {
-      "cls": "contentBody_3Rvb29"
-     }
     }
    ],
    "rows": []
   },
   "vanilla-settings-13-Confidentialit.json": {
-   "view": "User Settings > Activity Privacy",
+   "scene": "settings",
+   "view": "User Settings > Confidentialité des activités",
    "steps": [
     {
      "tool": "navigate",
-     "route": "settings",
+     "route": "settings:Confidentialité des activités",
      "wait": 0.8
-    },
-    {
-     "tool": "click",
-     "id": "settings-nav-nav-Confidentialité des activités",
-     "reveal": {
-      "x": 171,
-      "y": 417,
-      "delta_y": 3000,
-      "inside": "settings-sidebar"
-     }
     },
     {
      "tool": "scroll",
@@ -575,41 +1786,18 @@
      "y": 417,
      "delta_y": 3000,
      "wait": 0.6
-    }
-   ],
-   "pairs": [
-    {
-     "phoenix": "settings-sidebar",
-     "dump": {
-      "cls": "navScroller_"
-     }
-    },
-    {
-     "phoenix": "settings-content",
-     "dump": {
-      "cls": "contentBody_3Rvb29"
-     }
     }
    ],
    "rows": []
   },
   "vanilla-settings-14-Applicationsco.json": {
-   "view": "User Settings > Connected Apps",
+   "scene": "settings",
+   "view": "User Settings > Applications connectées",
    "steps": [
     {
      "tool": "navigate",
-     "route": "settings",
+     "route": "settings:Applications connectées",
      "wait": 0.8
-    },
-    {
-     "tool": "click",
-     "id": "settings-nav-nav-Applications connectées",
-     "reveal": {
-      "x": 171,
-      "y": 417,
-      "delta_y": 3000,
-      "inside": "settings-sidebar"
-     }
     },
     {
      "tool": "scroll",
@@ -617,41 +1805,36 @@
      "y": 417,
      "delta_y": 3000,
      "wait": 0.6
-    }
-   ],
-   "pairs": [
-    {
-     "phoenix": "settings-sidebar",
-     "dump": {
-      "cls": "navScroller_"
-     }
-    },
-    {
-     "phoenix": "settings-content",
-     "dump": {
-      "cls": "contentBody_3Rvb29"
-     }
     }
    ],
    "rows": []
   },
-  "vanilla-settings-15-Dveloppeur.json": {
-   "view": "User Settings > Developer",
+  "vanilla-settings-14b-Connexions-top.json": {
+   "scene": "settings",
+   "view": "User Settings > Applications connectées",
    "steps": [
     {
      "tool": "navigate",
-     "route": "settings",
+     "route": "settings:Applications connectées",
      "wait": 0.8
     },
     {
-     "tool": "click",
-     "id": "settings-nav-nav-Développeur",
-     "reveal": {
-      "x": 171,
-      "y": 417,
-      "delta_y": 3000,
-      "inside": "settings-sidebar"
-     }
+     "tool": "scroll",
+     "x": 171,
+     "y": 417,
+     "delta_y": 3000,
+     "wait": 0.6
+    }
+   ]
+  },
+  "vanilla-settings-15-Dveloppeur.json": {
+   "scene": "settings",
+   "view": "User Settings > Développeur",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "settings:Développeur",
+     "wait": 0.8
     },
     {
      "tool": "scroll",
@@ -661,6 +1844,507 @@
      "wait": 0.6
     }
    ],
+   "rows": []
+  },
+  "vanilla-settings-16-1.json": {
+   "scene": "settings",
+   "view": "User Settings > Boost de serveur",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "settings:Boost de serveur",
+     "wait": 0.8
+    },
+    {
+     "tool": "scroll",
+     "x": 171,
+     "y": 417,
+     "delta_y": 3000,
+     "wait": 0.6
+    }
+   ]
+  },
+  "vanilla-settings-16-2.json": {
+   "scene": "settings",
+   "view": "User Settings > Abonnements",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "settings:Abonnements",
+     "wait": 0.8
+    },
+    {
+     "tool": "scroll",
+     "x": 171,
+     "y": 417,
+     "delta_y": 3000,
+     "wait": 0.6
+    }
+   ]
+  },
+  "vanilla-settings-16-3.json": {
+   "scene": "settings",
+   "view": "User Settings > Inventaire des cadeaux",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "settings:Inventaire des cadeaux",
+     "wait": 0.8
+    },
+    {
+     "tool": "scroll",
+     "x": 171,
+     "y": 417,
+     "delta_y": 3000,
+     "wait": 0.6
+    }
+   ]
+  },
+  "vanilla-settings-profile-editor-activity.json": {
+   "scene": "settings",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "settings:Profils",
+     "wait": 0.8
+    },
+    {
+     "tool": "scroll",
+     "x": 171,
+     "y": 417,
+     "delta_y": 3000,
+     "wait": 0.6
+    }
+   ],
+   "pairs": [],
+   "view": "User Settings > Profiles editor",
+   "note": "profile editor; switcher/activity/scroll sub-states not reproduced yet"
+  },
+  "vanilla-settings-profile-editor-scrolled.json": {
+   "scene": "settings",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "settings:Profils",
+     "wait": 0.8
+    },
+    {
+     "tool": "scroll",
+     "x": 171,
+     "y": 417,
+     "delta_y": 3000,
+     "wait": 0.6
+    }
+   ],
+   "pairs": [],
+   "view": "User Settings > Profiles editor",
+   "note": "profile editor; switcher/activity/scroll sub-states not reproduced yet"
+  },
+  "vanilla-settings-profile-editor-switcher.json": {
+   "scene": "settings",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "settings:Profils",
+     "wait": 0.8
+    },
+    {
+     "tool": "scroll",
+     "x": 171,
+     "y": 417,
+     "delta_y": 3000,
+     "wait": 0.6
+    }
+   ],
+   "pairs": [],
+   "view": "User Settings > Profiles editor",
+   "note": "profile editor; switcher/activity/scroll sub-states not reproduced yet"
+  },
+  "vanilla-settings-profile-editor.json": {
+   "scene": "settings",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "settings:Profils",
+     "wait": 0.8
+    },
+    {
+     "tool": "scroll",
+     "x": 171,
+     "y": 417,
+     "delta_y": 3000,
+     "wait": 0.6
+    }
+   ],
+   "pairs": [],
+   "view": "User Settings > Profiles editor",
+   "note": "profile editor; switcher/activity/scroll sub-states not reproduced yet"
+  },
+  "vanilla-shop-hover.json": {
+   "scene": "home",
+   "steps": [],
+   "pairs": [],
+   "view": "Shop hover",
+   "note": "no automation route to Nitro home / Shop yet"
+  },
+  "vanilla-shop.json": {
+   "scene": "home",
+   "steps": [],
+   "pairs": [],
+   "view": "Shop",
+   "note": "no automation route to Nitro home / Shop yet"
+  },
+  "vanilla-status-popout.json": {
+   "scene": "dm",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "user-panel",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Status popout",
+   "note": "ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "vanilla-thread-channel.json": {
+   "scene": "guild-chat",
+   "steps": [],
+   "pairs": [],
+   "view": "Thread channel",
+   "note": "demo has no open thread channel; base chat only"
+  },
+  "vanilla-threads-lrer.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "hdr-threads",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "threads-popout",
+     "dump": {
+      "role": "dialog"
+     }
+    }
+   ],
+   "view": "Threads popout"
+  },
+  "vanilla-threads.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "hdr-threads",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "threads-popout",
+     "dump": {
+      "role": "dialog"
+     }
+    }
+   ],
+   "view": "Threads popout"
+  },
+  "vanilla-tooltip-guild.json": {
+   "scene": "dm",
+   "steps": [
+    {
+     "tool": "hover",
+     "id": "guildsnav___100",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Guild tooltip",
+   "note": "tooltips not exposed by ui_tree"
+  },
+  "vanilla-tooltip-header.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "hover",
+     "id": "hdr-threads",
+     "wait": 0.8
+    }
+   ],
+   "pairs": [],
+   "view": "Header button tooltip",
+   "note": "tooltips not exposed by ui_tree"
+  },
+  "vanilla-topic-modal.json": {
+   "scene": "guild-chat",
+   "steps": [],
+   "pairs": [],
+   "view": "Channel topic modal",
+   "note": "topic target not addressable; ui_tree does not expose this surface yet; pairs will be added when uitree-detail lands"
+  },
+  "vanilla-voice-channel-chat.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "sidebar#12",
+     "wait": 1.2
+    }
+   ],
+   "pairs": [],
+   "view": "Voice channel text chat",
+   "drop": [
+    "members"
+   ],
+   "isolate": true
+  },
+  "vanilla-voice-sidebar.json": {
+   "scene": "guild-chat",
+   "steps": [],
+   "pairs": [],
+   "view": "Guild chat: sidebar with voice users",
+   "note": "scene base only, the specific state is not reproduced yet"
+  },
+  "voice-channel-context-menu.json": {
+   "scene": "guild-chat",
+   "steps": [
+    {
+     "tool": "right_click",
+     "id": "sidebar#12",
+     "wait": 0.6
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "menu",
+     "dump": {
+      "cls": "menu_M3qk4j"
+     }
+    }
+   ],
+   "view": "Voice channel context menu"
+  },
+  "vp-legacy-hover.json": {
+   "scene": "guild-chat",
+   "steps": [],
+   "pairs": [],
+   "view": "Guild chat: video player hover",
+   "note": "scene base only, the specific state is not reproduced yet"
+  },
+  "vp-legacy-playing.json": {
+   "scene": "guild-chat",
+   "steps": [],
+   "pairs": [],
+   "view": "Guild chat: video player playing",
+   "note": "scene base only, the specific state is not reproduced yet"
+  }
+ },
+ "scenes": {
+  "guild-chat": {
+   "view": "Guild text channel (demo guild 100, #general)",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "/channels/@me/900",
+     "wait": 0.8
+    },
+    {
+     "tool": "navigate",
+     "route": "/channels/100/1006",
+     "wait": 1.5
+    },
+    {
+     "tool": "sleep",
+     "id": "channel-header",
+     "wait": 0.3
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "user-panel",
+     "dump": {
+      "cls": "panels_"
+     }
+    },
+    {
+     "phoenix": "sidebar",
+     "dump": {
+      "cls": "scroller_ysO7Gy"
+     }
+    },
+    {
+     "phoenix": "channel-header",
+     "dump": {
+      "cls": "title_z_gUBg"
+     }
+    },
+    {
+     "phoenix": "hdr-search",
+     "dump": {
+      "cls": "search_i16Ad0"
+     }
+    },
+    {
+     "phoenix": "hdr-pin",
+     "dump": {
+      "aria": "Messages épinglés"
+     }
+    },
+    {
+     "phoenix": "hdr-threads",
+     "dump": {
+      "aria": "Fils"
+     }
+    },
+    {
+     "phoenix": "hdr-bell",
+     "dump": {
+      "aria": "Paramètres de notification",
+      "within": [
+       33,
+       82
+      ]
+     }
+    },
+    {
+     "phoenix": "hdr-members",
+     "dump": {
+      "aria": "Masquer la liste des membres"
+     }
+    },
+    {
+     "phoenix": "chat",
+     "dump": {
+      "cls": "scroller_8AE1Qq"
+     }
+    },
+    {
+     "phoenix": "composer",
+     "dump": {
+      "cls": "channelTextArea_z_gUBg"
+     }
+    },
+    {
+     "phoenix": "members",
+     "dump": {
+      "cls": "membersWrap_"
+     }
+    }
+   ]
+  },
+  "dm": {
+   "view": "Direct message (demo DM 900)",
+   "steps": [
+    {
+     "tool": "navigate",
+     "route": "/channels/@me/900",
+     "wait": 1.5
+    },
+    {
+     "tool": "sleep",
+     "id": "channel-header",
+     "wait": 0.3
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "user-panel",
+     "dump": {
+      "cls": "panels_"
+     }
+    },
+    {
+     "phoenix": "sidebar",
+     "dump": {
+      "cls": "privateChannels_"
+     }
+    },
+    {
+     "phoenix": "channel-header",
+     "dump": {
+      "cls": "title_z_gUBg"
+     }
+    },
+    {
+     "phoenix": "hdr-search",
+     "dump": {
+      "cls": "search_i16Ad0"
+     }
+    },
+    {
+     "phoenix": "hdr-pin",
+     "dump": {
+      "aria": "Messages épinglés"
+     }
+    },
+    {
+     "phoenix": "hdr-dm-call",
+     "dump": {
+      "aria": "Démarrer un appel vocal"
+     }
+    },
+    {
+     "phoenix": "hdr-dm-video",
+     "dump": {
+      "aria": "Démarrer un appel vidéo"
+     }
+    },
+    {
+     "phoenix": "hdr-dm-add",
+     "dump": {
+      "aria": "Ajouter au MP"
+     }
+    },
+    {
+     "phoenix": "hdr-dm-profile",
+     "dump": {
+      "aria": "Masquer le profil d'utilisateur"
+     }
+    },
+    {
+     "phoenix": "chat",
+     "dump": {
+      "cls": "scroller_8AE1Qq"
+     }
+    },
+    {
+     "phoenix": "composer",
+     "dump": {
+      "cls": "channelTextArea_z_gUBg"
+     }
+    }
+   ]
+  },
+  "home": {
+   "view": "Home / Friends",
+   "steps": [
+    {
+     "tool": "click",
+     "id": "guildsnav___home",
+     "wait": 1
+    }
+   ],
+   "pairs": [
+    {
+     "phoenix": "user-panel",
+     "dump": {
+      "cls": "panels_"
+     }
+    },
+    {
+     "phoenix": "sidebar",
+     "dump": {
+      "cls": "privateChannels_"
+     }
+    }
+   ]
+  },
+  "settings": {
+   "view": "User Settings",
+   "steps": [],
    "pairs": [
     {
      "phoenix": "settings-sidebar",
@@ -674,8 +2358,7 @@
       "cls": "contentBody_3Rvb29"
      }
     }
-   ],
-   "rows": []
+   ]
   }
  }
 }

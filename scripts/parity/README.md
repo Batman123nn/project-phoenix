@@ -11,6 +11,8 @@ Pairs come from three sources: explicit `pairs` of a dump, the `labels` table (P
 
 Reports (`<dump>.json` with the Phoenix tree, `<dump>.md`, `summary.json` with the throughput) go to `/mnt/windata/project-phoenix/compare/parity-<timestamp>/`, never into git.
 
+A dump with `"isolate": true` gets its own instance (views such as the channel browser survive the reset between dumps). A dump may name a `scene` (shared steps and pairs from `scenes`), add its own `steps` and `pairs`, `drop` scene pairs, and carry a `note` printed in its report.
+
 `--apply` edits the rows listed under `rows` of a dump when every listed element is OK and the row's status cell starts with ✅: it becomes `✅ measured <date>: measured against reference dump <file> (...)`. Run `python3 scripts/progress/treemap.py` afterwards.
 
 `PHX_BIN` selects the directory holding `automation_host` (default `~/discord-phoenix/int-bin`).

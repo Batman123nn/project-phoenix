@@ -46,11 +46,13 @@ class Instance:
                    PHOENIX_LOCALE=os.environ.get("PHOENIX_LOCALE", "fr"))
         self.log = open(self.run / "host.log", "w")
         self.host = subprocess.Popen(["phoenix-nice", str(BIN)], env=env, stdout=self.log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
-        deadline = time.time() + 120
+        deadline = time.time() + 300
         while not (self.sock.exists() and self.sock.with_suffix(".token").exists()):
             if time.time() > deadline or self.host.poll() is not None:
+                keep = OUT / f"host-fail-{name}.log"
+                shutil.copy(self.run / "host.log", keep)
                 self.stop()
-                raise RuntimeError(f"automation host did not start, see {self.run / 'host.log'}")
+                raise RuntimeError(f"automation host did not start, see {keep}")
             time.sleep(0.2)
         self.token = self.sock.with_suffix(".token").read_text().strip()
         self.conn = socket.socket(socket.AF_UNIX)
@@ -196,6 +198,15 @@ def compare(spec, dump, tree, labels):
     return rows
 
 
+def resolve(cfg, name):
+    spec = dict(cfg["dumps"][name])
+    scene = cfg.get("scenes", {}).get(spec.get("scene"), {})
+    spec["steps"] = list(scene.get("steps", [])) + list(spec.get("steps", []))
+    spec["pairs"] = [p for p in scene.get("pairs", []) if p["phoenix"] not in spec.get("drop", [])] + list(spec.get("pairs", []))
+    spec.setdefault("view", scene.get("view", ""))
+    return spec
+
+
 def run_steps(inst, steps):
     for s in steps:
         s = dict(s)
@@ -239,6 +250,7 @@ def reset(inst):
 def report_md(name, spec, rows, when):
     ok = sum(r["status"] == "OK" for r in rows)
     lines = [f"# {name}", "", f"Measured {when} against reference dump `{name}` ({spec.get('view', '')}).", "",
+             *([f"Note: {spec['note']}", ""] if spec.get("note") else []),
              f"{ok}/{len(rows)} elements within {TOL:g} px. Phoenix does not expose colours or font sizes through ui_tree yet, so only geometry decides the verdict; the dump's computed style is listed for reference.", "",
              "| element | match | Phoenix x y w h | dump x y w h | delta | verdict | dump bg / color / font |", "|---|---|---|---|---|---|---|"]
     for r in rows:
@@ -295,13 +307,24 @@ def main():
             print(f"skip {n}: no such dump", file=sys.stderr)
             continue
         d = Dump(p)
-        groups.setdefault(d.viewport, []).append((n, d))
+        groups.setdefault((*d.viewport, n if cfg["dumps"][n].get("isolate") else ""), []).append((n, d))
     summary, changed, t0 = [], [], time.time()
-    for (w, h), items in groups.items():
-        inst = Instance(w, h, f"parity-{os.getpid()}-{w}x{h}")
+    for (w, h, solo), items in sorted(groups.items(), key=lambda g: g[0][2]):
+        inst = None
+        for attempt in range(2):
+            try:
+                inst = Instance(w, h, f"parity-{os.getpid()}-{w}x{h}{'-' + str(len(summary)) if solo else ''}")
+                break
+            except RuntimeError as e:
+                err = str(e)
+                time.sleep(5)
+        if inst is None:
+            summary += [{"dump": n, "error": err} for n, _ in items]
+            print(f"{w}x{h}: {err}", file=sys.stderr)
+            continue
         try:
             for n, d in items:
-                spec = cfg["dumps"][n]
+                spec = resolve(cfg, n)
                 try:
                     reset(inst)
                     run_steps(inst, spec["steps"])
@@ -316,7 +339,7 @@ def main():
                 (out / f"{stem}.json").write_text(json.dumps({"dump": n, "viewport": [w, h], "measured": when, "elements": rows, "phoenix_tree": tree}, indent=1, ensure_ascii=False))
                 (out / f"{stem}.md").write_text(report_md(n, spec, rows, when))
                 ok = sum(r["status"] == "OK" for r in rows)
-                summary.append({"dump": n, "matched": sum("delta" in r for r in rows), "ok": ok, "total": len(rows)})
+                summary.append({"dump": n, "view": spec.get("view", ""), "note": spec.get("note", ""), "matched": sum("delta" in r for r in rows), "ok": ok, "total": len(rows)})
                 print(f"{n}: {ok}/{len(rows)} OK")
                 if a.apply:
                     changed += apply_rows(spec, n, rows, when)
