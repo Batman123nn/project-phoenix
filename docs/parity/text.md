@@ -84,3 +84,7 @@ Every non-zero `letter-spacing` of the 2026 client CSS (`current-client/css`, 48
 
 Channel category headers, placeholders of the composer and search, mention pills and tags have `letter-spacing: normal` in the 2026 CSS: no change there.
 
+
+## Needs live CDP
+
+Audit 2026-12-02: no ✅ row of this page could be matched one-to-one between a vanilla dump and the Phoenix ui_tree of the demo instance. Every ✅ row not annotated "measured" needs a live CDP capture of the same view.
