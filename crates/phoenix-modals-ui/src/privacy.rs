@@ -56,6 +56,7 @@ fn row(id: &'static str, title: SharedString, desc: SharedString, on: bool) -> g
         .child(
             div()
                 .flex_1()
+                .min_w_0()
                 .flex()
                 .flex_col()
                 .gap(z(4.))
@@ -63,7 +64,7 @@ fn row(id: &'static str, title: SharedString, desc: SharedString, on: bool) -> g
                 .child(div().text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_MUTED))).child(desc)),
         )
         .group(phoenix_ui_kit::controls::SWITCH_ROW)
-        .child(switch("privacy-switch", on))
+        .child(div().flex_none().child(switch(id, on)))
 }
 
 pub fn render_privacy<H: ModalsHost>(app: &H, p: &Privacy, cx: &mut Context<H>) -> AnyElement {
