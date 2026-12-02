@@ -17,20 +17,24 @@ ROOT = Path(__file__).resolve().parents[2]
 DUMPS = Path("/mnt/windata/project-phoenix/dumps")
 OUT = Path("/mnt/windata/project-phoenix/compare")
 MAP = Path(__file__).with_name("dump_map.json")
+ROWS = Path(__file__).with_name("row_map.json")
 BIN = Path(os.environ.get("PHX_BIN", Path.home() / "discord-phoenix/int-bin")) / "automation_host"
 TOL = 1.0
 INTERACTIVE = {"link", "button", "tab", "menuitem", "menuitemradio", "menuitemcheckbox", "switch", "checkbox", "radio", "option", "treeitem", "listitem", "dialog", "textbox", "combobox", "searchbox", "slider"}
 
 
 class Instance:
-    def __init__(self, w, h, name):
+    def __init__(self, w, h, name, widths=None):
         self.name = name
+        widths = widths or {}
         base = Path(os.environ["XDG_RUNTIME_DIR"]) / "discord-phoenix-automation"
         self.run = base / "private" / name
         self.sock = base / f"{name}.sock"
         if self.run.exists():
             shutil.rmtree(self.run)
         (self.run / "config").mkdir(parents=True, mode=0o700)
+        if widths.get("thread"):
+            (self.run / "config" / "thread_sidebar_width").write_text(f"{widths['thread']:g}\n")
         d = 300 + os.getpid() % 500
         while Path(f"/tmp/.X{d}-lock").exists():
             d += 1
@@ -44,6 +48,8 @@ class Instance:
         env.update(DISPLAY=self.display, PHOENIX_MOCK="1", PHOENIX_MULTI_INSTANCE="1", PHX_AGENT="1", PHX_AUTOMATION="1", PHX_DEV="1",
                    PHOENIX_CONFIG_DIR=str(self.run / "config"), PHX_AUTOMATION_NAME=name, PHX_W=str(w), PHX_H=str(h),
                    PHOENIX_LOCALE=os.environ.get("PHOENIX_LOCALE", "fr"))
+        if widths.get("sidebar"):
+            env["PHX_SIDEBAR_W"] = f"{widths['sidebar']:g}"
         self.log = open(self.run / "host.log", "w")
         self.host = subprocess.Popen(["phoenix-nice", str(BIN)], env=env, stdout=self.log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
         deadline = time.time() + 300
@@ -92,6 +98,10 @@ class Dump:
         self.path = path
         self.viewport = tuple(d["viewport"])
         self.nodes = d["nodes"]
+        self.widths = {k: w for k, w in (("sidebar", self.width("sidebarList_")), ("thread", self.width("threadSidebar"))) if w}
+
+    def width(self, cls):
+        return next((n["box"][2] for n in self.nodes if n["box"][2] > 0 and any(c.startswith(cls) for c in n["cls"].split())), None)
 
     def ancestors(self, n):
         while n is not None:
@@ -143,7 +153,61 @@ def rel(box, anchor):
 
 def style_of(n):
     s = n.get("style", {})
-    return {"background": s.get("background-color"), "color": s.get("color"), "font_size": s.get("font-size")}
+    return {"background": s.get("background-color"), "color": s.get("color"), "font_size": s.get("font-size"),
+            "font_weight": s.get("font-weight"), "font_family": s.get("font-family"), "radius": s.get("border-radius"), "opacity": s.get("opacity")}
+
+
+def srgb(x):
+    x = max(0.0, min(1.0, x))
+    return 12.92 * x if x <= 0.0031308 else 1.055 * x ** (1 / 2.4) - 0.055
+
+
+def rgba(v):
+    if not v or v in ("transparent", "none"):
+        return None
+    nums = [float(t.rstrip("%")) / (100 if t.endswith("%") else 1) for t in re.findall(r"-?[\d.]+%?", v.split("/")[0] if v.startswith("oklab") else v)]
+    alpha = 1.0
+    if v.startswith("oklab"):
+        if "/" in v:
+            alpha = float(re.findall(r"[\d.]+", v.split("/")[1])[0])
+        L, a, b = nums[:3]
+        l_, m_, s_ = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, (L - 0.0894841775 * a - 1.2914855480 * b) ** 3
+        r, g, bl = (4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_, -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_,
+                    -0.0041960863 * l_ - 0.7034186147 * m_ + 1.7076147010 * s_)
+        return [round(srgb(c) * 255) for c in (r, g, bl)] + [alpha]
+    if len(nums) < 3:
+        return None
+    return [round(c) for c in nums[:3]] + [nums[3] if len(nums) > 3 else 1.0]
+
+
+def px(v):
+    m = re.match(r"-?[\d.]+", str(v or ""))
+    return float(m.group()) if m else None
+
+
+def style_gaps(dump_node, pe):
+    ps = pe.get("style") or {}
+    ds = style_of(dump_node)
+    gaps = []
+    if dump_node.get("text") and pe.get("text"):
+        dc, pc = rgba(ds["color"]), rgba(ps.get("color"))
+        if dc and pc and (max(abs(a - b) for a, b in zip(dc[:3], pc[:3])) > 2 or abs(dc[3] - pc[3]) > 0.02):
+            gaps.append(f"color {ps.get('color')} vs {ds['color']}")
+        if px(ds["font_size"]) and px(ps.get("font_size")) and abs(px(ds["font_size"]) - px(ps.get("font_size"))) > 0.1:
+            gaps.append(f"font-size {ps.get('font_size')} vs {ds['font_size']}")
+        if ds["font_weight"] and ps.get("font_weight") and int(float(ds["font_weight"])) != int(ps["font_weight"]):
+            gaps.append(f"font-weight {ps['font_weight']} vs {ds['font_weight']}")
+        if ds["font_family"] and ps.get("font_family") and norm(ps["font_family"]) not in norm(ds["font_family"]).split(",")[0].strip('" '):
+            gaps.append(f"font-family {ps['font_family']} vs {ds['font_family'].split(',')[0]}")
+    if ps.get("background"):
+        db, pb = rgba(ds["background"]), rgba(ps["background"])
+        if pb and pb[3] > 0 and (db is None or max(abs(a - b) for a, b in zip(db[:3], pb[:3])) > 2 or abs(db[3] - pb[3]) > 0.02):
+            gaps.append(f"background {ps['background']} vs {ds['background']}")
+    if ps.get("radius") is not None and px(ds["radius"]) is not None and abs(px(ps["radius"]) - px(ds["radius"])) > 0.5:
+        gaps.append(f"radius {ps['radius']} vs {ds['radius']}")
+    if ps.get("opacity") is not None and ds["opacity"] and abs(float(ps["opacity"]) - float(ds["opacity"])) > 0.02:
+        gaps.append(f"opacity {ps['opacity']} vs {ds['opacity']}")
+    return gaps
 
 
 def unscroll(dump, u):
@@ -189,11 +253,12 @@ def compare(spec, dump, tree, labels):
         best, db = min(boxes, key=lambda nb: sum(abs(a - b) for a, b in zip(nb[1], pb)))
         delta = [round(a - b, 1) for a, b in zip(pb, db)]
         worst = max(abs(v) for v in delta)
+        sg = style_gaps(best, pe)
         rows.append({
             "element": name, "match": p.get("auto", "map"), "dump_node": best["i"], "dump_cls": best["cls"][:60],
             "phoenix": [round(v, 1) for v in pb], "dump": db, "delta": delta, "worst": worst,
-            "status": "OK" if worst <= TOL else "⚠",
-            "dump_style": style_of(best), "phoenix_style": None,
+            "status": "OK" if worst <= TOL and not sg else "⚠", "geometry_ok": worst <= TOL, "style_gaps": sg,
+            "dump_style": style_of(best), "phoenix_style": pe.get("style"),
         })
     return rows
 
@@ -251,14 +316,13 @@ def report_md(name, spec, rows, when):
     ok = sum(r["status"] == "OK" for r in rows)
     lines = [f"# {name}", "", f"Measured {when} against reference dump `{name}` ({spec.get('view', '')}).", "",
              *([f"Note: {spec['note']}", ""] if spec.get("note") else []),
-             f"{ok}/{len(rows)} elements within {TOL:g} px. Phoenix does not expose colours or font sizes through ui_tree yet, so only geometry decides the verdict; the dump's computed style is listed for reference.", "",
-             "| element | match | Phoenix x y w h | dump x y w h | delta | verdict | dump bg / color / font |", "|---|---|---|---|---|---|---|"]
+             f"{ok}/{len(rows)} elements within {TOL:g} px with the same colour and font (colour and font compared on text nodes, background, radius and opacity where Phoenix reports them).", "",
+             "| element | match | Phoenix x y w h | dump x y w h | delta | verdict | style gaps (Phoenix vs dump) |", "|---|---|---|---|---|---|---|"]
     for r in rows:
         if "delta" not in r:
             lines.append(f"| `{r['element']}` | | | | | {r['status']} | |")
             continue
-        st = r["dump_style"]
-        lines.append(f"| `{r['element']}` | {r['match']} | {' '.join(map(str, r['phoenix']))} | {' '.join(map(str, r['dump']))} | {' '.join(map(str, r['delta']))} | {r['status']} | {st['background']} / {st['color']} / {st['font_size']} |")
+        lines.append(f"| `{r['element']}` | {r['match']} | {' '.join(map(str, r['phoenix']))} | {' '.join(map(str, r['dump']))} | {' '.join(map(str, r['delta']))} | {r['status']} | {'; '.join(r['style_gaps'])} |")
     return "\n".join(lines) + "\n"
 
 
@@ -289,13 +353,75 @@ def apply_rows(spec, name, rows, when):
     return changed
 
 
+def gap_text(r):
+    parts = []
+    if not r.get("geometry_ok", True):
+        parts.append(f"{r['element']} off by {' '.join(f'{v:g}' for v in r['delta'])} px (x y w h)")
+    parts += [f"{r['element']} {g}" for g in r.get("style_gaps", [])]
+    return "; ".join(parts)
+
+
+def set_cell(doc, contains, make):
+    path = ROOT / doc
+    text = path.read_text().split("\n")
+    for i, line in enumerate(text):
+        if contains not in line or not line.startswith("|"):
+            continue
+        cells = line.split("|")
+        last = max(k for k, c in enumerate(cells) if c.strip())
+        new = make(cells[last].strip())
+        if new is None:
+            return None
+        cells[last] = f" {new} "
+        text[i] = "|".join(cells)
+        path.write_text("\n".join(text))
+        return f"{doc}:{i + 1}"
+    return None
+
+
+def apply_row_map(results, when):
+    if not ROWS.exists():
+        return []
+    changed = []
+    for row in json.loads(ROWS.read_text())["rows"]:
+        hits = []
+        for name, rows in results.items():
+            if not any(fnmatch.fnmatch(name, g) for g in row["dumps"]):
+                continue
+            by = {r["element"]: r for r in rows}
+            res = [by.get(e) for e in row["elements"]]
+            if all(r is not None and "delta" in r for r in res):
+                hits.append((name, res))
+        if not hits:
+            continue
+        bad = [(n, r) for n, res in hits for r in res if r["status"] != "OK"]
+        if not bad:
+            name = hits[0][0]
+            proof = f"✅ measured {when}: measured against reference dump {name} ({len(row['elements'])} elements within {TOL:g} px, same colour and font, {len(hits)} dumps)"
+            make = lambda c: None if not c.startswith("✅") or "✅ measured" in c else f"{proof}{'; ' + c[1:].strip(' ,;') if c[1:].strip(' ,;') else ''}"
+        else:
+            name, r = bad[0]
+            warn = f"⚠ measured {when} against reference dump {name}: {gap_text(r)}"
+            make = lambda c: None if not (c.startswith("✅") or c.startswith("⚠ measured")) else f"{warn}{'; was ' + c if c.startswith('✅') else ''}"
+        ref = set_cell(row["doc"], row["contains"], make)
+        if ref:
+            changed.append(ref)
+    return changed
+
+
 def main():
     ap = argparse.ArgumentParser(description="Compare Phoenix demo renders with the reference DOM dumps")
     ap.add_argument("dumps", nargs="*", help="dump names or globs (default: every mapped dump)")
     ap.add_argument("--apply", action="store_true", help="mark mapped docs/parity rows whose elements are all within tolerance")
     ap.add_argument("--out", type=Path, default=None)
+    ap.add_argument("--reuse", type=Path, default=None, help="apply the row table to the reports of an earlier run instead of measuring")
     a = ap.parse_args()
     cfg = json.loads(MAP.read_text())
+    if a.reuse:
+        results = {json.loads(f.read_text())["dump"]: json.loads(f.read_text())["elements"] for f in sorted(a.reuse.glob("*.json")) if f.name != "summary.json"}
+        changed = apply_row_map(results, json.loads((a.reuse / "summary.json").read_text())["measured"]) if a.apply else []
+        print("updated rows:", *changed, sep="\n  ")
+        return
     names = [n for n in cfg["dumps"] if not a.dumps or any(fnmatch.fnmatch(n, g) or fnmatch.fnmatch(n, g + ".json") for g in a.dumps)]
     when = datetime.date.today().isoformat()
     out = a.out or OUT / f"parity-{datetime.datetime.now():%Y%m%d-%H%M%S}"
@@ -307,13 +433,13 @@ def main():
             print(f"skip {n}: no such dump", file=sys.stderr)
             continue
         d = Dump(p)
-        groups.setdefault((*d.viewport, n if cfg["dumps"][n].get("isolate") else ""), []).append((n, d))
-    summary, changed, t0 = [], [], time.time()
-    for (w, h, solo), items in sorted(groups.items(), key=lambda g: g[0][2]):
+        groups.setdefault((*d.viewport, json.dumps(d.widths, sort_keys=True), n if cfg["dumps"][n].get("isolate") else ""), []).append((n, d))
+    summary, changed, t0, results = [], [], time.time(), {}
+    for (w, h, wk, solo), items in sorted(groups.items(), key=lambda g: (g[0][3], g[0][2])):
         inst = None
         for attempt in range(2):
             try:
-                inst = Instance(w, h, f"parity-{os.getpid()}-{w}x{h}{'-' + str(len(summary)) if solo else ''}")
+                inst = Instance(w, h, f"parity-{os.getpid()}-{w}x{h}-{len(summary)}", json.loads(wk))
                 break
             except RuntimeError as e:
                 err = str(e)
@@ -340,11 +466,14 @@ def main():
                 (out / f"{stem}.md").write_text(report_md(n, spec, rows, when))
                 ok = sum(r["status"] == "OK" for r in rows)
                 summary.append({"dump": n, "view": spec.get("view", ""), "note": spec.get("note", ""), "matched": sum("delta" in r for r in rows), "ok": ok, "total": len(rows)})
-                print(f"{n}: {ok}/{len(rows)} OK")
+                print(f"{n}: {ok}/{len(rows)} OK", flush=True)
+                results[n] = rows
                 if a.apply:
                     changed += apply_rows(spec, n, rows, when)
         finally:
             inst.stop()
+    if a.apply:
+        changed += apply_row_map(results, when)
     secs = time.time() - t0
     done = sum("error" not in s for s in summary)
     (out / "summary.json").write_text(json.dumps({"measured": when, "seconds": round(secs, 1), "dumps_per_minute": round(done / secs * 60, 1) if secs else 0, "dumps": summary, "applied": changed}, indent=1, ensure_ascii=False))
