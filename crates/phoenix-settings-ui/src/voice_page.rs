@@ -76,11 +76,6 @@ fn note(t: impl Into<SharedString>) -> Div {
 }
 
 
-fn divider() -> Div {
-    div().my(z(50.)).h(z(1.)).bg(c(tok(idx::BORDER_SUBTLE)))
-}
-
-
 fn knob(id: ElementId, on: bool, disabled: bool) -> gpui::Stateful<Div> {
     controls::switch(id, on).when(disabled, |d| d.opacity(0.5))
 }
