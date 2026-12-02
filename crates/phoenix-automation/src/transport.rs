@@ -134,7 +134,12 @@ fn serve(stream: UnixStream, tx: &Sender<Request>, token: &str, lease: &Mutex<Op
     }
 }
 
+pub const OFF: &str = "automation is turned off: enable it in User Settings > Developer, or start Phoenix with PHX_AUTOMATION=1";
+
 fn handle(msg: &Value, tx: &Sender<Request>, token: &str, lease: &Mutex<Option<Lease>>) -> Result<Value, String> {
+    if !crate::allowed() {
+        return Err(OFF.into());
+    }
     let given = msg.get("token").and_then(Value::as_str).unwrap_or_default();
     if !same(given, token) {
         return Err("bad token".into());
@@ -161,6 +166,18 @@ mod tests {
         assert!(!same("abc", "abd"));
         assert!(!same("abc", "abcd"));
         assert!(!same("", "a"));
+    }
+
+    #[test]
+    fn requests_are_refused_while_automation_is_off() {
+        if crate::enabled() {
+            return;
+        }
+        crate::set_allowed(false);
+        let (tx, _rx) = channel();
+        let l = Mutex::new(None);
+        let msg = json!({ "token": "t", "tool": "state" });
+        assert_eq!(handle(&msg, &tx, "t", &l), Err(OFF.to_string()));
     }
 
     #[test]

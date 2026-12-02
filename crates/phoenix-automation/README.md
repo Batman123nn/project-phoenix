@@ -1,9 +1,9 @@
 # phoenix-automation
 
-UI automation behind the `AutomationHost` trait: the element tree (`ui_tree`), mouse and keyboard input, screenshots regions, navigation, app state, logs and the test-channel write guard. The local Unix socket transport and lease live here too.
+UI automation behind the `AutomationHost` trait: the element tree (`ui_tree`), mouse and keyboard input, screenshots regions, navigation, app state, logs and the test-channel write guard. The local Unix socket transport and lease live here too. It runs only when the user turns on User Settings › Developer › Allow AI automation (MCP) or when `PHX_AUTOMATION=1` is set. User documentation: [docs/MCP.md](../../docs/MCP.md).
 
 ## Contents
-- `lib.rs`: `AutomationHost`, `ListView`, `enabled`, frame stats, `serve` (on-screen window loop), tag reexports.
+- `lib.rs`: `AutomationHost`, `ListView`, `enabled` (environment bypass), `allowed`/`set_allowed` (setting), `serving`, frame stats, `serve` (on-screen window loop), tag reexports.
 - `tools.rs`: the MCP tools (`ui_tree`, `click`, `hover`, `scroll`, `drag`, `key`, `type_text`, `navigate`, `state`, `switch_account`, `attach_file`, `logs`, `screenshot`), generic over the host.
 - `transport.rs`: the socket server and its lease.
 

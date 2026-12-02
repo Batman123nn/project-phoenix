@@ -1,11 +1,11 @@
 # Automation (MCP)
 
-Phoenix can be driven by a test agent the way the official client is driven over CDP: screenshots, element tree, clicks, keys, navigation and state. The automation server is off by default and only starts when the process is launched with `PHX_AUTOMATION=1`. No setting, flag in the UI or network message can turn it on.
+Phoenix can be driven by a test agent the way the official client is driven over CDP: screenshots, element tree, clicks, keys, navigation and state. The automation server is off by default. It starts when the user turns on User Settings › Developer › Allow AI automation (MCP), or when the process is launched with `PHX_AUTOMATION=1` (demo, service and QA instances). User documentation: [MCP.md](MCP.md).
 
 There are two pieces:
 
 - the automation server inside Phoenix (`crates/phoenix-app/src/automation*`), which listens on a Unix socket;
-- `phoenix-mcp`, a stdio MCP bridge (`crates/phoenix-app/examples/phoenix-mcp.rs`) that speaks JSON-RPC 2.0 to the agent and relays each tool call to the socket.
+- `phoenix-mcp`, a stdio MCP bridge (`crates/phoenix-shots/examples/phoenix-mcp.rs`) that speaks JSON-RPC 2.0 to the agent and relays each tool call to the socket.
 
 ## Hosts
 
@@ -68,7 +68,7 @@ command = "/home/yohan/discord-phoenix/int-bin/phoenix-mcp"
 args = []
 ```
 
-The integrator builds the example `phoenix-mcp` (`crates/phoenix-app/examples/phoenix-mcp.rs`) and links it into `int-bin/` on every publish.
+The integrator builds the example `phoenix-mcp` (`crates/phoenix-shots/examples/phoenix-mcp.rs`) and links it into `int-bin/` on every publish.
 
 From a shell or a script, the same binary has a one-shot mode:
 
@@ -113,7 +113,7 @@ In the demo, guild `100` is the first server and `1006` its `#general`. The demo
 
 ## Safety
 
-- Off unless `PHX_AUTOMATION=1` is in the environment of the process. Nothing else enables it.
+- Off unless the Developer setting is on or `PHX_AUTOMATION=1` is in the environment of the process. With the setting off, a running server refuses every request.
 - Local only: a Unix socket in `$XDG_RUNTIME_DIR/discord-phoenix-automation/` (directory 0700, socket 0600). No TCP port. If `XDG_RUNTIME_DIR` is not set, the server does not start.
 - Every request carries a random 256-bit token read from `<name>.token` (0600, created next to the socket, removed on exit). A wrong token is refused before anything runs.
 - An automation process is an agent session: `agent_session()` is true, so the REST client refuses every write outside the test channel `1576039645127385188` (and its threads) and the test voice channel `1574900893613039696`, the protected-writes switch stays off, acks are not sent, and the agent posting rights on the other test channel are withdrawn too. The tools add their own check: `Enter` and newlines in `type_text` are refused unless the open channel is one of those two (the offscreen demo host has no network, so it allows them).
@@ -122,7 +122,7 @@ In the demo, guild `100` is the first server and `1006` its `#general`. The demo
 
 ## Cost when off
 
-With the variable absent, the code is inert: `main` never starts the server or its thread, and the only remaining work is one cached boolean read per render (frame counter) and per title bar render (badge). No socket, file, thread or allocation exists.
+With the variable absent and the setting off, the code is inert: `main` never starts the server or its thread, and the only remaining work is two atomic boolean reads per render (frame counter) and per title bar render (badge). No socket, file, thread or allocation exists. Turning the setting off after it started leaves the socket open but refuses every request, and the request loop slows down to one check every 250 ms.
 
 ## Visual proof with the shared instance
 

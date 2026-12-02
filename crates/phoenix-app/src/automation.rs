@@ -148,6 +148,25 @@ impl AutomationHost for PhoenixApp {
     }
 }
 
+thread_local! {
+    static MAIN_WINDOW: std::cell::Cell<Option<gpui::AnyWindowHandle>> = const { std::cell::Cell::new(None) };
+}
+
+pub fn start(win: Option<gpui::AnyWindowHandle>, cx: &mut App) {
+    MAIN_WINDOW.with(|w| w.set(win.or(w.get())));
+    if allowed()
+        && !serving()
+        && let Some(win) = MAIN_WINDOW.with(|w| w.get())
+    {
+        serve_window(win, cx);
+    }
+}
+
+pub fn sync(on: bool, cx: &mut App) {
+    set_allowed(on);
+    start(None, cx);
+}
+
 #[cfg(unix)]
 pub fn serve_window(win: gpui::AnyWindowHandle, cx: &mut App) {
     let Some(app) = crate::shortcuts::main_app() else {

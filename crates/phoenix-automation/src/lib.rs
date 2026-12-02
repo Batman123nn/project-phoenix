@@ -4,6 +4,7 @@ pub mod tools;
 pub mod transport;
 
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use gpui::{App, Bounds, Context, Entity, ListState, Pixels, Window};
@@ -13,6 +14,21 @@ pub use phoenix_api::rest::guard::AUTOMATION_ENV;
 
 pub fn enabled() -> bool {
     phoenix_api::rest::guard::automation_session()
+}
+
+static ALLOWED: AtomicBool = AtomicBool::new(false);
+static SERVING: AtomicBool = AtomicBool::new(false);
+
+pub fn set_allowed(on: bool) {
+    ALLOWED.store(on, Ordering::Relaxed);
+}
+
+pub fn allowed() -> bool {
+    enabled() || ALLOWED.load(Ordering::Relaxed)
+}
+
+pub fn serving() -> bool {
+    SERVING.load(Ordering::Relaxed)
 }
 
 pub use phoenix_ui_kit::tag::{Tag, note_text, tags, text_of};
@@ -57,7 +73,7 @@ const FRAMES_KEPT: usize = 120;
 static FRAMES: Mutex<Vec<Instant>> = Mutex::new(Vec::new());
 
 pub fn frame() {
-    if !enabled() {
+    if !allowed() {
         return;
     }
     phoenix_ui_kit::tag::clear();
@@ -82,18 +98,22 @@ pub fn frame_stats() -> (Option<f64>, Option<f64>) {
 
 #[cfg(unix)]
 pub fn serve<H: AutomationHost>(win: gpui::AnyWindowHandle, app: Entity<H>, cx: &mut App) {
+    if SERVING.swap(true, Ordering::Relaxed) {
+        return;
+    }
     let server = match transport::start(&format!("phoenix-{}", std::process::id())) {
         Ok(s) => s,
         Err(e) => {
             tracing::warn!("automation server not started: {e}");
+            SERVING.store(false, Ordering::Relaxed);
             return;
         }
     };
     let ctx = tools::Ctx { win, app, offline: false };
     cx.spawn(async move |cx| {
-        let tick = std::time::Duration::from_millis(25);
         loop {
             let Some(req) = server.try_next() else {
+                let tick = std::time::Duration::from_millis(if allowed() { 25 } else { 250 });
                 cx.background_executor().timer(tick).await;
                 continue;
             };
@@ -135,6 +155,8 @@ mod tests {
     fn automation_stays_off_without_the_variable() {
         if std::env::var_os(AUTOMATION_ENV).is_none() {
             assert!(!enabled());
+            set_allowed(false);
+            assert!(!allowed());
             frame();
             assert_eq!(frame_stats(), (None, None));
         }

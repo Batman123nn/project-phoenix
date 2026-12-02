@@ -243,6 +243,7 @@ No before and after build times have been measured for the split yet.
 
 Your token is only ever sent to Discord. The client has no telemetry and no analytics.
 See [SECURITY.md](SECURITY.md) for how credentials are handled and how to report a vulnerability.
+The local MCP server that lets AI agents drive the client is off by default, see [docs/MCP.md](docs/MCP.md).
 
 ## Contributing
 

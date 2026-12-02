@@ -1,0 +1,116 @@
+# MCP server
+
+Phoenix has a built-in automation server. An AI agent (Claude Code, Codex or any other MCP client) connects to it through the `phoenix-mcp` bridge and can then read the window's element tree, click, hover, type, scroll, open routes, take screenshots and read the app state. We use it for QA runs, visual checks against the official client and bug reproduction.
+
+It is off by default, including for profiles created before the setting existed.
+
+More internals (hosts, shared instance, QA scenarios): [AUTOMATION.md](AUTOMATION.md).
+
+## How it works
+
+- Inside Phoenix, `crates/phoenix-automation` listens on a Unix socket and runs each tool against the window (`tools.rs`, `transport.rs`). `crates/phoenix-app/src/automation.rs` implements its `AutomationHost` trait.
+- `phoenix-mcp` (`crates/phoenix-shots/examples/phoenix-mcp.rs`) is a stdio MCP server. It speaks JSON-RPC 2.0 with the agent and forwards every tool call to the socket.
+
+## Turning it on
+
+**In the app:** User Settings › Developer › **Allow AI automation (MCP)**. The server starts when you turn it on. When you turn it off, it keeps its socket open until Phoenix exits but refuses every request with `automation is turned off`. The setting is stored in `settings.json` as `"mcp-automation": 1` under `ui`. While automation is allowed, an `AUTOMATION` badge is shown in the title bar.
+
+**From the environment (demo and QA instances):** `PHX_AUTOMATION=1` turns automation on whatever the setting says. This is what `scripts/automation/phoenix-automation.service`, the offscreen `automation_host` example and `scripts/qa/run.sh` use. It also makes the process an *agent session*, with the stricter write guard described below. The offscreen host refuses to start without it.
+
+```sh
+PHX_AUTOMATION=1 PHX_AUTOMATION_NAME=mine ~/discord-phoenix/int-bin/automation_host
+```
+
+Note that on the on-screen client, `screenshot` returns an error: the window surface cannot be read back. Use the offscreen `automation_host` for pictures.
+
+## Connecting a client
+
+The bridge picks the socket in this order: `PHX_AUTOMATION_SOCKET` (full path), `PHX_AUTOMATION_NAME` (`$XDG_RUNTIME_DIR/discord-phoenix-automation/<name>.sock`), the shared `demo` instance, then the newest socket. `PHX_MCP_SESSION` gives the client a stable session name for the lease.
+
+Claude Code:
+
+```sh
+claude mcp add phoenix -- ~/discord-phoenix/int-bin/phoenix-mcp
+claude mcp add phoenix -e PHX_AUTOMATION_NAME=qa -e PHX_MCP_SESSION=qa-menus -- ~/discord-phoenix/int-bin/phoenix-mcp
+```
+
+Codex, in `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.phoenix]
+command = "/home/you/discord-phoenix/int-bin/phoenix-mcp"
+args = []
+env = { PHX_MCP_SESSION = "codex" }
+```
+
+Other clients (Claude Desktop, Cursor, Gemini CLI, Zed and so on) take the usual stdio server entry:
+
+```json
+{
+  "mcpServers": {
+    "phoenix": {
+      "command": "/home/you/discord-phoenix/int-bin/phoenix-mcp",
+      "args": [],
+      "env": { "PHX_MCP_SESSION": "desktop" }
+    }
+  }
+}
+```
+
+Without an MCP client, the same binary works from a shell:
+
+```sh
+phoenix-mcp tools
+phoenix-mcp call state
+phoenix-mcp call navigate '{"route":"settings"}'
+```
+
+Build it with `cargo build -p phoenix-shots --example phoenix-mcp`.
+
+## Tools
+
+Coordinates are logical window pixels after page zoom. Elements are addressed by the ids that `ui_tree` returns. A negative index counts from the end of a list (`chat#-1` is the last message on screen). Targeted tools accept either `id` (plus an optional `corner`: `c`, `tl`, `tr`, `bl`, `br`, `t`, `b`, `l`, `r`) or `x` and `y`, then `dx`, `dy` offsets and `modifiers` (`ctrl`, `alt`, `shift`, `super`).
+
+| Tool | Parameters | Example |
+| --- | --- | --- |
+| `ui_tree` | `filter`, `accessibility` (bool) | `{"filter":"settings-nav"}` |
+| `click` | target, `button` (`left`, `right`, `middle`) | `{"id":"sidebar#3"}` |
+| `double_click` | target | `{"id":"chat#-1","corner":"tl"}` |
+| `right_click` | target | `{"id":"guildsnav___100"}` |
+| `hover` | target | `{"id":"chat#-1"}` |
+| `scroll` | target, `delta_x`, `delta_y` (positive goes up, towards older messages) | `{"id":"chat","delta_y":600}` |
+| `drag` | `from_id` or `from_x`/`from_y`, `to_id` or `to_x`/`to_y`, with `from_`/`to_` corners and offsets | `{"from_id":"guildsnav___101","to_id":"guildsnav___103"}` |
+| `key` | `keys`: a string or a list, GPUI syntax | `{"keys":["ctrl-k","escape"]}` |
+| `type_text` | `text` | `{"text":"[Test Phoenix] hello"}` |
+| `navigate` | `route`: `home`, `settings`, `/channels/<guild>/<channel>`, `/channels/@me/<dm>`, a channel link, `/channels/<guild>/customize-community`, `/channels/<guild>/channel-browser` | `{"route":"/channels/100/1006"}` |
+| `wait_for` | `id`, `text`, `state` (dotted keys), `timeout_ms` (default 5000, max 120000) | `{"state":{"menus.message":true},"timeout_ms":2000}` |
+| `state` | none | `{}` |
+| `screenshot` | `id` or `region` `[x, y, w, h]`, `path` (offscreen host only) | `{"id":"settings","path":"/tmp/dev.png"}` |
+| `logs` | `lines` (default 100, max 2000) | `{"lines":50}` |
+| `attach_file` | `path`, under `/mnt/windata/project-phoenix/qa/assets/` | `{"path":"/mnt/windata/project-phoenix/qa/assets/cat.png"}` |
+| `switch_account` | `account`: only `demo` | `{"account":"demo"}` |
+| `release` | none | `{}` |
+| `restart` | none (offscreen host only, its service starts it again) | `{}` |
+
+What they return:
+
+- `ui_tree`: `zoom` and `elements`, each with `id`, `role`, `text` and `bounds` `[x, y, w, h]`. With `accessibility: true`, the AccessKit tree too, when an assistive technology made it available.
+- Pointer tools return the point they used. `drag` returns `from` and `to`.
+- `state`: route, screen, account, guild and channel, open menus and modal, focus, composer text, version, fps and frame time over the last 2 s, RSS in MB.
+- `screenshot`: an image block plus `width`, `height` and `scale`.
+- `logs`: the last lines of `phoenix.log`, redacted again before they leave the app.
+
+## Guards
+
+- **Writes.** `key` refuses a plain `Enter`, `type_text` refuses a newline and `attach_file` refuses to run unless the open channel is the test text channel `1576039645127385188` or the test voice channel `1574900893613039696`. The offline demo host allows them everywhere, since it has no network. With `PHX_AUTOMATION=1`, the REST client also refuses every write outside those channels (and threads created in them), acks are not sent, protected actions stay off and voice joins elsewhere are refused.
+- **Shared instance and lease.** One client at a time. The first call takes a 180 s lease that every call renews. Other sessions get `instance busy` with the time left until the holder calls `release` (the bridge also releases when its stdin closes) or the lease runs out.
+- **Demo or real account.** `switch_account` accepts only `demo`. It never signs out or changes the account of a Phoenix that a person is using: on the on-screen client it is refused unless the demo is already active. The real-account QA host (`PHX_QA_REAL=1`) is started by hand, one at a time, and never opens the mic, camera or screen capture.
+- `navigate` refuses invites and templates.
+
+## Security
+
+- Local only. The server is a Unix socket in `$XDG_RUNTIME_DIR/discord-phoenix-automation/` (directory 0700, socket 0600). There is no TCP port. Without `XDG_RUNTIME_DIR`, it does not start.
+- Each request carries a random 256-bit token from `<name>.token` (0600, next to the socket, removed on exit). Requests with a wrong token are refused before anything runs. Any program running as your user can read that file, so only turn the setting on when you trust what runs in your session.
+- What an agent can see: everything shown in the window (messages, names, avatars, servers, DMs, settings pages), the text of on-screen elements, the composer text, the current route and the redacted log. With the setting on, it acts as you: a click on a button does what your click would do, only sends through `Enter`, newlines and attachments are limited to the test channels.
+- What it cannot see: the login token, the keyring, request headers and files outside the QA assets folder. No tool reads them.
+- Turning the setting off makes the server refuse every request right away.

@@ -50,8 +50,12 @@ fn config_path() -> Option<PathBuf> {
 }
 
 pub const PROTECTED_WRITES: &str = "protected-writes";
+pub const MCP_AUTOMATION: &str = "mcp-automation";
 
 impl LocalPrefs {
+    pub fn mcp_automation(&self) -> bool {
+        self.flag(MCP_AUTOMATION, false)
+    }
     pub fn protected_writes(&self) -> bool {
         self.flag(PROTECTED_WRITES, false)
     }
@@ -147,5 +151,19 @@ fn write_prefs(p: &std::path::Path, data: &[u8]) {
     let tmp = p.with_extension("json.tmp");
     if std::fs::write(&tmp, data).is_ok() {
         let _ = std::fs::rename(tmp, p);
+    }
+}
+
+#[cfg(test)]
+mod mcp_tests {
+    use super::*;
+
+    #[test]
+    fn ai_automation_stays_off_for_new_and_existing_profiles() {
+        assert!(!LocalPrefs::from_json(&serde_json::json!({})).mcp_automation());
+        assert!(!LocalPrefs::from_json(&serde_json::json!({ "ui": { "protected-writes": 1 } })).mcp_automation());
+        let mut p = LocalPrefs::from_json(&serde_json::json!({}));
+        p.ui.insert(MCP_AUTOMATION.to_owned(), 1);
+        assert!(p.mcp_automation());
     }
 }

@@ -142,6 +142,7 @@ pub fn local_prefs_changed(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     crate::notifications::set_enabled(app.prefs.local.notifications_on());
     crate::sounds::sync_prefs(&app.prefs.local);
     crate::voice::dave_key::sync_prefs(&app.prefs.local);
+    crate::automation::sync(app.prefs.local.mcp_automation(), cx);
     app.prefs.local.save();
     cx.notify();
 }

@@ -1,7 +1,7 @@
 use std::marker::PhantomData;
 
 use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*};
-use phoenix_backend::types::{local_prefs::{LocalPrefs, PROTECTED_WRITES}, synced::{SettingsPatch, SyncedSettings}};
+use phoenix_backend::types::{local_prefs::{LocalPrefs, MCP_AUTOMATION, PROTECTED_WRITES}, synced::{SettingsPatch, SyncedSettings}};
 use phoenix_theme::{AppTheme, c, generated::idx, tok, z};
 use phoenix_ui_kit::controls::{self, BtnKind};
 
@@ -386,6 +386,7 @@ impl<H: PagesHost> Pages<H> {
                 phoenix_api::rest::guard::set_writes_enabled(v);
             }),
         ),
+        B::Custom("sp.dv.mcp", mcp_row::<H>),
     ];
 
     pub const PROFILES: &'static [B<H>] = &[B::Custom("sp.pf.main", |app, _| crate::view::profiles(app).into_any_element())];
@@ -579,4 +580,22 @@ fn updates_section<H: PagesHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
         );
     }
     row.into_any_element()
+}
+
+pub const MCP_DOC_URL: &str = "https://github.com/RoxasYTB/project-phoenix/blob/main/docs/MCP.md";
+
+fn mcp_row<H: PagesHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
+    let style = gpui::HighlightStyle { color: Some(c(tok(idx::TEXT_LINK))), ..Default::default() };
+    let (text, highlights) = crate::widgets::bracket_runs(&tr("sp.dv.mcp_d"), style);
+    let links = highlights.iter().map(|(range, _)| range.clone()).collect();
+    let desc = div().text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_SUBTLE))).child(
+        gpui::InteractiveText::new("mcp-doc-link", gpui::StyledText::new(text).with_highlights(highlights)).on_click(links, |_, _, cx| {
+            cx.stop_propagation();
+            cx.open_url(MCP_DOC_URL);
+        }),
+    );
+    let bind = Bind::Local(LocalPrefs::mcp_automation, |p, v| {
+        p.ui.insert(MCP_AUTOMATION.to_owned(), u64::from(v));
+    });
+    switch_row(app, MCP_AUTOMATION, tr("sp.dv.mcp"), Some(desc.into_any_element()), bind, cx)
 }
