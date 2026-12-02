@@ -508,24 +508,18 @@ pub fn card<H: EditorHost>(app: &H, e: &EditorState, bio_focused: bool, cx: &mut
                 .child(
                     div()
                         .flex()
+                        .flex_wrap()
                         .items_center()
-                        .gap(z(6.))
-                        .h(z(32.))
+                        .gap_x(z(6.))
+                        .gap_y(z(4.))
+                        .min_h(z(32.))
                         .mt(z(4.))
                         .text_size(z(14.))
                         .line_height(z(18.))
                         .text_color(strong)
                         .child(me.name.clone())
                         .child(div().size(z(4.)).mx(z(1.)).rounded_full().bg(strong))
-                        .child(div().flex_none().rounded(z(8.)).hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))).italic().child(pronouns)),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .flex_wrap()
-                        .items_center()
-                        .gap(z(6.))
-                        .mt(z(11.))
+                        .child(div().flex_none().rounded(z(8.)).hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))).italic().child(pronouns))
                         .when_some(me.tag.clone(), |d, t| d.child(tag_select(t, strong)))
                         .when_some(badges_row(e.profile.as_ref()), |d, b| d.child(b)),
                 ),

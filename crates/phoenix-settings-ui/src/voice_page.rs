@@ -588,7 +588,7 @@ fn mic_test_controls<H: VoicePageHost>(place: MicTestPlace, in_call: bool, cx: &
         .when(!compact, |d| {
             d.child(
                 div()
-                    .mt(z(36.))
+                    .mt(z(34.))
                     .flex()
                     .gap(z(4.))
                     .text_size(z(14.))
@@ -660,11 +660,11 @@ pub fn render_top<H: VoicePageHost>(app: &H, cx: &mut Context<H>) -> Div {
         .when(top[2], |d| {
             d.child(div().mt(z(35.)).child(mic_test_controls(MicTestPlace::Settings, app.voice_connected(), cx)))
         })
-        .when(top.iter().any(|v| *v), |d| d.child(divider()))
+        .when(top.iter().any(|v| *v), |d| d.child(div().mt(z(61.)).mb(z(41.)).h(z(1.)).bg(c(tok(idx::BORDER_SUBTLE)))))
 }
 
 pub fn adv_divider<H: VoicePageHost>(_: &H, _: &mut Context<H>) -> AnyElement {
-    div().mt(z(40.)).mb(z(50.)).h(z(1.)).bg(c(tok(idx::BORDER_SUBTLE))).into_any_element()
+    div().mt(z(40.)).mb(z(42.)).h(z(1.)).bg(c(tok(idx::BORDER_SUBTLE))).into_any_element()
 }
 
 pub fn profile_row<H: VoicePageHost>(_: &H, cx: &mut Context<H>) -> AnyElement {

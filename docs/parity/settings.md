@@ -412,7 +412,7 @@ Sources: settings module 783832 (`ut`, `ue`, `c3`, `c8`) and the Enable Communit
 - ✅ `navigate settings:<label>` (MCP), `PHX_OPEN=settings:<label>` (real_shots) and `mcp_cdp.py --open settings:<label>` use the exact sidebar label (`Compte`, `Apparence`; client strings `ldCE/p`, `iHH+ky`), or the page name. "Mon compte" is refused instead of falling back to the account page.
 ## Dump comparison pass (2026-12-02, measured against reference dump)
 
-Phoenix demo instance (int-bin `cad54fe4`, window 1280×800, English locale) against the official client dumps `vanilla-settings-*` in `/mnt/windata/project-phoenix/dumps` (1280×700, French, Onyx/midnight). Each element is compared with its anchor (modal edge, previous row, section divider), not by absolute position: the reference window is 100 px shorter, and French labels wrap differently. Method: `ui_tree` bounds for the nav and content column, dump JSON boxes for the reference, and ink rows / switch pills measured the same way on both PNGs (Phoenix 2x capture, dump 1.5x). Tolerance 1 px. Captures are private and not committed. Pages 16-1..3 (1536×840) and the four `profile-editor*` dumps were not measured in this pass.
+Phoenix demo instance (int-bin `cad54fe4`, window 1280×800, English locale) against the official client dumps `vanilla-settings-*` in `/mnt/windata/project-phoenix/dumps` (1280×700, French, Onyx/midnight). Each element is compared with its anchor (modal edge, previous row, section divider), not by absolute position: the reference window is 100 px shorter, and French labels wrap differently. Method: `ui_tree` bounds for the nav and content column, dump JSON boxes for the reference, and ink rows / switch pills measured the same way on both PNGs (Phoenix 2x capture, dump 1.5x). Tolerance 1 px. Captures are private and not committed. Pages 16-1..3 (1536×840) were not measured in this pass; the four `profile-editor*` dumps are measured in the table below.
 
 | page | element | reference | Phoenix | delta | state |
 |---|---|---|---|---|---|
@@ -423,30 +423,44 @@ Phoenix demo instance (int-bin `cad54fe4`, window 1280×800, English locale) aga
 | 02 Data & Privacy | rows, descriptions, switches | switches x 1066, y 332 / 422 | x 1066.5, y 332 / 422 | ≤ 0.7 | ✅ measured against reference dump |
 | 03 Message Permissions | filter tabs, select rows, switches | tab rule x 124 (column), selects x 692, row step 48.7, switch right 1114 | 124, 692.5, 49, 1114 | ≤ 0.5 | ✅ measured against reference dump |
 | 04 Notifications | first switch | y 220 | 219.5–220 | ≤ 0.5 | ✅ measured against reference dump |
-| 04 Notifications | rows under "Notify me when…" | legend 300 h 30, first switch 356, step 58 | first switch 353.5, step 58 | 2.5–3 | ⚠ the rows under the legend sit 3 px higher (legend to first row gap) |
+| 04 Notifications | rows under "Notify me when…" | legend 300 h 30, first switch 356, step 58 | first switch 353.5, step 58 | 2.5–3 | fixed in code: `fieldset` legend 30 px (pt 10) then stack pt 16 + wrapper 10 = 26 px to the first row, Phoenix legend pb 4 → 7; to remeasure on the demo after merge |
 | 05 Nitro | page | dump account is a Nitro subscriber (hero card first) | demo is not subscribed (gift card first) | n/a | ⚠ different state, only the card inset x 418 / right 1114 matches |
 | 06c Billing | gift balance row, Add button, dividers, second title | button to divider 48, divider to Add 21, Add h 39, Add to divider 60 | 48, 21, 40, 60 | ≤ 1 | ✅ measured against reference dump (the real card row is account data) |
 | 07 Voice & Video | device selects, sliders, Mic Test | selects y 248 h 40, bar 356, button 404 | 248, 356.5, 405 | ≤ 1 | ✅ measured against reference dump |
-| 07 Voice & Video | help line and divider | help 482.7, divider 558, Input Profile 622.7 | help 485, divider 549, Input Profile 623 | 2 / 9 | ⚠ the divider is 9 px higher (help line 2 px lower), the next section lines up |
+| 07 Voice & Video | help line and divider | help 482.7, divider 558, Input Profile 622.7 | help 485, divider 549, Input Profile 623 | 2 / 9 | fixed in code: help mt 36 → 34, top divider margins 61 / 41 (help → divider 75, divider → Input Profile 65 like the dump); to remeasure after merge |
 | 07b Voice & Video | Input Profile radios | 216 / 274 / 332 | 216 / 274 / 332 | 0 | ✅ measured against reference dump (demo is on Custom, so the Input Sensitivity block below differs by state) |
 | 07d Voice & Video | Push to Talk → Advanced → divider | 63 / 170 | 66 ink (≈63 box) / 169.5 | ≤ 0.5 | ✅ measured against reference dump |
-| 07d Voice & Video | Camera title under its divider | box 51 below (ink ≈ 58.7) | ink 66.5 below | 8 | ⚠ the Camera title sits 8 px lower |
+| 07d Voice & Video | Camera title under its divider | box 51 below (ink ≈ 58.7) | ink 66.5 below | 8 | fixed in code: `adv_divider` mb 50 → 42; to remeasure after merge |
 | 07c Voice & Video | preview switch → Camera select → Video Background tiles | 72, 98, tiles 44 below label, row step 109, col x 952 | 73, 97.5, 43, 109, 952.5 | ≤ 1 | ✅ measured against reference dump |
 | 08 Appearance | title, Theme preview button, Match device switch | title 157, button top 153 right 1114, switch 228 | same | ≤ 1 | ✅ measured against reference dump |
-| 08 Appearance | "Default themes" legend and swatches | legend ink 313.3, swatches 354 (48, step 56, x 418) | 310.5, 350 (48, step 56, x 418.5) | 3–4 | ⚠ the legend and the swatch row sit 3–4 px higher, the Nitro banner too |
-| 09 Accessibility | preview box | h 175 | h 200 | 25 | ⚠ preview 25 px taller |
-| 09 Accessibility | Text Readability and below | title box 404, slider bar 555, first switch 599 | title ink 398, bar ≈ 548, switch 614 | 6–15 | ⚠ title 13 px closer to the preview, Phoenix adds description lines under Chat font size and Always underline links that the reference does not show |
+| 08 Appearance | "Default themes" legend and swatches | legend ink 313.3, swatches 354 (48, step 56, x 418) | 310.5, 350 (48, step 56, x 418.5) | 3–4 | fixed in code: switch → « Default themes » 40 px (wrapper 10 + stack gap 20 + wrapper 10), heading → swatches 44 (`stack` pt 24): `theme_row` pt 16 → 19, title pb 24 → 25; to remeasure after merge |
+| 09 Accessibility | preview box | h 175 | h 200 | 25 | ✅ not a defect: `.preview_TpS9Es{max-height:25vh}` (226867.e8e787df73a59037.css), 175 = 25 % of the 700 px reference window, 200 = 25 % of the 800 px demo window; Phoenix uses the same rule (`viewport_h_css() * 0.25`) |
+| 09 Accessibility | Text Readability and below | title box 404, slider bar 555, first switch 599 | title ink 398, bar ≈ 548, switch 614 | 6–15 | ⚠ the absolute offsets mix in the 25 px preview difference above; the reference does show both descriptions (« Ajuste la taille de la police du chat. », « Fait davantage ressortir les liens. », dump nodes 2772 / 2809), so the extra lines are not extra. Relative offsets still to remeasure on the demo |
 | 10 System | General switches | 220 / 278 / 350 | 220 / 278 / 350 | 0 | ✅ measured against reference dump (reference shows the hardware acceleration warning and Custom keybinds next; Phoenix shows Updates) |
 | 11 Language & Time | language label | box 164 | ink 169 (box ≈ 165) | 1 | ✅ measured against reference dump |
-| 11 Language & Time | Time format label and radios | label 284, radios 320 / 356 / 392 (step 36) | label ink 297 (box ≈ 293), radios 328 / 361 / 394 (step 33) | 8–9, step 3 | ⚠ Time format block 8 px lower, radio stride 33 instead of 36 |
+| 11 Language & Time | Time format label and radios | label 284, radios 320 / 356 / 392 (step 36) | label ink 297 (box ≈ 293), radios 328 / 361 / 394 (step 33) | 8–9, step 3 | fixed in code: `.group_oJuRbG{gap:16px;padding:8px 0 4px}`, rows without padding (stride 20 + 16 = 36, title → first radio 8 + 8), language select gap after the description 12 → 8 (`labelContainer` mb 8); to remeasure after merge |
 | 12 Registered Games | Current Game card | y 220 h 77 | y 220 h 76 | 1 | ✅ measured against reference dump |
-| 12 Registered Games | divider and Added Games | divider 358, title box 409 | divider 356, title 2.7 px higher | 2–3 | ⚠ divider and Added Games 2 px higher |
+| 12 Registered Games | divider and Added Games | divider 358, title box 409 | divider 356, title 2.7 px higher | 2–3 | fixed in code: Current Game name box 23 px like `gameName_kQPUsd` (card 77 high), 1 px; the other px still to remeasure after merge |
 | 13 Activity Privacy | switches | 220 / 310 / 382 | 220 / 310 / 382 | 0 | ✅ measured against reference dump |
 | 13 Activity Privacy | Related Settings block | header box 470, item 514 | header ink 478, icon 518 | 4 | ⚠ 4 px lower (French wrap of the streaming description not ruled out) |
 | 14b Connected Apps | connection buttons | 44×44, row step 53 | 44×44, step 53 | 0 | ✅ measured against reference dump (the reference lead wraps to 3 lines, +18 px) |
-| 14b Connected Apps | Nitro Rewards header | 39 below the last button row | 10 below | 29 | ⚠ the section gap before Nitro Rewards is 29 px short |
+| 14b Connected Apps | Nitro Rewards header | 39 below the last button row | 10 below | 29 | fixed in code: connection tiles block pb 29 (last row → header 39 like the dump: control end + wrapper 10 + gap 10 + wrapper 10); to remeasure after merge |
 | 14b Connected Apps | Nitro Rewards card | 44 under header, h 121, CTA 45 from top, right 1090 | 44.5, 120, 44.5, 1089 | ≤ 1 | ✅ measured against reference dump |
 | 15 Developer | switches | 164 / 254 | 163 / 253 | 1 | ✅ measured against reference dump (Phoenix adds "Allow protected actions") |
+
+### Profile editor (2026-12-02, dumps `vanilla-settings-profile-editor*`, demo 1280×800 @2x, reference @1.5x)
+
+| dump | element | reference | Phoenix | delta | state |
+|---|---|---|---|---|---|
+| profile-editor | left column titles (Nameplate, Avatar, Display Name Style, Theme, Effect) | 105 / 197 / 347 / 439 / 589, column edge x 289 | 106 / 198 / 348 / 440 / 590, x 289 | 1 | ✅ measured against reference dump |
+| profile-editor | preview card | x 338 y 80 w 400 | x 338 y 80 w 400 | 0 | ✅ measured against reference dump |
+| profile-editor | name, username line | 321 / 356 | 320 / 356.5 | ≤ 1 | ✅ measured against reference dump |
+| profile-editor | tag pill and badges | inline in `usernameAndPronounsRow_C2XpHA` (flex wrap, gap 4 6), action row 39 under the line | own line 11 px below, everything under it 36 px lower | 36 | fixed in code: tag and badges joined to the username row (wrap, gap 6 / 4, min height 32); to remeasure after merge |
+| profile-editor | tabs, Add widget | Board x 770 y 107, button right 1183 | 770 / 107.5, 1184 | ≤ 1 | ✅ measured against reference dump |
+| profile-editor | « Your widgets » header | 164 | 166 | 2 | ⚠ 2 px lower |
+| profile-editor-scrolled | left column scrolled by 34 px, preview fixed | same layout | same | ≤ 1 | ✅ measured against reference dump (bio content is account data) |
+| profile-editor-activity | « Current Activity » and card | 156, card top 172.7 x 770 right 1183 | 158, 174, 770, 1183.5 | ≤ 2 | ✅ measured against reference dump (reference is in a voice channel, demo plays a game; « Recent activity » needs history the demo does not have) |
+| profile-editor-switcher | profile switcher popout | top 80.7, x 57–320, rows 104.7 / 138 / 182.7 / 226.7 (step 44), bottom 300 | 80.5, 57.5–320.5, 105 / 139 / 183 / 227, 300 | ≤ 1 | ✅ measured against reference dump |
 
 ## Live CDP pass, read-only (2026-12-02, wt/live-a)
 

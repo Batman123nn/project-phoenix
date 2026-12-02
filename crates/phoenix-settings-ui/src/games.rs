@@ -63,7 +63,7 @@ pub fn current<H: SettingsHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
 
     let mut card = div().mt(z(10.)).flex().flex_col().gap(z(4.)).p(z(16.)).rounded(z(12.))
         .bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))
-        .child(div().text_size(z(16.)).line_height(z(22.)).font_weight(gpui::FontWeight::SEMIBOLD)
+        .child(div().text_size(z(16.)).line_height(z(22.)).min_h(z(23.)).font_weight(gpui::FontWeight::SEMIBOLD)
             .text_color(c(tok(idx::INTERACTIVE_TEXT_ACTIVE))).child(current))
         .child(div().flex().items_center().gap(z(4.)).text_size(z(14.)).line_height(z(18.))
             .child(div().text_color(c(tok(idx::TEXT_MUTED))).child(phoenix_i18n::t!("sp.rg.cant_find")))

@@ -91,7 +91,7 @@ pub fn language_row<H: SettingsHost>(app: &H, cx: &mut Context<H>) -> AnyElement
         .gap(z(4.))
         .child(title_text(tr("sp.la.select")))
         .child(desc_text(tr("sp.la.select_d")))
-        .child(div().pt(z(8.)).child(dd))
+        .child(div().pt(z(4.)).child(dd))
         .into_any_element()
 }
 
@@ -115,6 +115,7 @@ pub fn connection_tiles<H: SettingsHost>(_: &H, cx: &mut Context<H>) -> AnyEleme
         .flex()
         .flex_col()
         .pt(z(10.))
+        .pb(z(29.))
         .gap(z(16.))
         .child(title_text(tr("sp.cn.add")))
         .child(div().flex().flex_wrap().gap_x(z(8.)).gap_y(z(9.)).children(crate::art::connections().into_iter().map(tile)))

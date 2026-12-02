@@ -242,15 +242,14 @@ pub fn switch_row<H: SettingsHost>(app: &H, id: &'static str, title: SharedStrin
 
 pub fn radio_group<H: SettingsHost>(app: &H, id: &'static str, opts: &'static [(&'static str, &'static str)], p: Pick, cx: &mut Context<H>) -> Div {
     let cur = get_pick(app, id, p);
-    div().flex().flex_col().children(opts.iter().enumerate().map(|(i, (label, desc))| {
+    div().flex().flex_col().pt(z(8.)).pb(z(4.)).gap(z(16.)).children(opts.iter().enumerate().map(|(i, (label, desc))| {
         div()
             .id(eid(format!("rg-{id}-{i}")))
-            .py(z(6.))
             .flex()
             .gap(z(12.))
             .cursor_pointer()
             .on_click(cx.listener(move |a, _, _, cx| set_pick(a, id, p, i, cx)))
-            .child(div().pt(z(1.)).child(controls::radio_indicator(i == cur)))
+            .child(controls::radio_indicator(i == cur))
             .child(
                 div()
                     .flex_1()
@@ -386,7 +385,7 @@ pub fn render_block<H: SettingsHost>(app: &H, b: &'static B<H>, out: &mut Vec<An
         B::Legend(t) => out.push(
             div()
                 .pt(z(10.))
-                .pb(z(4.))
+                .pb(z(7.))
                 .text_size(z(16.))
                 .line_height(z(20.))
                 .font_weight(FontWeight::SEMIBOLD)

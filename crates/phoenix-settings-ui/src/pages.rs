@@ -483,8 +483,8 @@ fn theme_row<H: PagesHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
     div()
         .flex()
         .flex_col()
-        .pt(z(16.))
-        .child(title_text(tr("sp.ap.defaults")).font_weight(FontWeight::SEMIBOLD).pb(z(24.)))
+        .pt(z(19.))
+        .child(title_text(tr("sp.ap.defaults")).font_weight(FontWeight::SEMIBOLD).pb(z(25.)))
         .child(
             div()
                 .flex()
