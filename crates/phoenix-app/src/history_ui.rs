@@ -60,7 +60,7 @@ impl HistoryHost for PhoenixApp {
         ChatActionsHost::resume_pending_jump(self, id, cx);
     }
     fn layout_inline(&self) -> bool {
-        cfg!(test)
+        cfg!(test) || INLINE_LAYOUT.load(std::sync::atomic::Ordering::Relaxed)
     }
     fn lurking(&self, guild: Id) -> bool {
         crate::ui::join_flow::is_lurking(guild)
@@ -83,6 +83,12 @@ impl HistoryHost for PhoenixApp {
     fn history_failed(&mut self, cx: &mut Context<Self>) {
         self.parity_toast(crate::t!("chat.history_failed"), cx);
     }
+}
+
+static INLINE_LAYOUT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn use_inline_layout() {
+    INLINE_LAYOUT.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
 #[cfg(test)]
