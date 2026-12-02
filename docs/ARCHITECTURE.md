@@ -415,6 +415,7 @@ Depends on: `phoenix-api`, `phoenix-base`, `phoenix-i18n`, `phoenix-model`, `pho
 The contract between the UI and Discord: the `Backend` trait and `AppEvent` enum, state slices kept by the app, pure reducers, and the shared data types used as component props.
 
 About 8,331 lines.
+About 8,444 lines.
 
 **Contents**
 
@@ -463,13 +464,16 @@ Depends on: `phoenix-backend`, `phoenix-model`. Used by: `phoenix-actions`, `pho
 
 Reusable GPUI primitives with no app dependency: avatars, controls, context menus, tooltips, modal frame, scrollbars, focus rings, hover helpers, popout motion, shadows, squircles, backdrop, code copy button, role dot, emoji labels, nameplates, message component controls (checkbox, radio, poll checks, pill button).
 
-About 8,298 lines.
+About 8,454 lines.
 
 **Contents**
 
 `controls.rs`, `context_menu.rs`, `tooltip.rs`, `modal.rs`, `scrollbar.rs`, `avatar.rs`, `guild_icon.rs`, `focus_ring.rs`, `popout_motion.rs`, `a11y.rs`, `bidi.rs`, `unsaved.rs`, `backdrop.rs`, `code_copy.rs`, `role_dot.rs`, `emoji_text.rs`, `nameplate.rs`, `message_controls.rs`, `toast.rs` (top-of-window interaction toast), `count_badge.rs` (red unread count pill shared by the sidebar and the friends tabs), `ticker.rs`.
 - `a11y`: screen reader labels for channels, messages, reactions, members and attachments.
 - `hover_buttons`: composer, header and roll buttons shared by the chat and headers.
+- `deco`: avatar decoration geometry, animated sources and the hover gate (`may_animate`, `store_hover`, `guard`).
+- `color`: sRGB linearisation, luminance and the Lab lightness shift used by banners and profile buttons.
+- `hover::blur_all`: clears every hover when the window loses focus.
 
 Depends on: `phoenix-base`, `phoenix-i18n`, `phoenix-media`, `phoenix-model`, `phoenix-text`, `phoenix-theme`. Dev-dependencies: `phoenix-api`. Used by: `phoenix-app`, `phoenix-automation`, `phoenix-chat-ui`, `phoenix-forum-ui`, `phoenix-home-ui`, `phoenix-inbox-ui`, `phoenix-login-ui`, `phoenix-members-ui`, `phoenix-menus-ui`, `phoenix-modals-ui`, `phoenix-moderation-ui`, `phoenix-nav-ui`, `phoenix-pickers-ui`, `phoenix-profile-ui`, `phoenix-search-ui`, `phoenix-server-pages-ui`, `phoenix-settings-ui`, `phoenix-shell-ui`, `phoenix-shop-ui`, `phoenix-voice-ui`. [README](../crates/phoenix-ui-kit/README.md)
 
@@ -656,6 +660,7 @@ Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-host`, `p
 Login, MFA, suspension and appeal screens. For now it holds the login texts; the screens are still in phoenix-app.
 
 About 2,551 lines.
+About 2,572 lines.
 
 **Contents**
 
@@ -768,6 +773,7 @@ Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-base`, `phoenix-desktop`,
 Chat view components: message rows, reactions and burst reactions, replies, forwards, spoilers, files and upload previews, video player, voice messages, composer pieces, skeletons, the chat state and the unread and mention pills of the channel list (`channel_unread_bar.rs`, generic over `host::UnreadBarHost`).
 
 About 34,684 lines.
+About 34,694 lines.
 
 **Contents**
 
@@ -903,6 +909,7 @@ Depends on: `phoenix-api`, `phoenix-backend`, `phoenix-chat-ui`, `phoenix-home-u
 Profile popouts, panels and editor pieces: bio, notes, games, profile backgrounds and effects.
 
 About 9,536 lines.
+About 9,006 lines.
 
 **Contents**
 
@@ -917,6 +924,7 @@ Depends on: `phoenix-backend`, `phoenix-base`, `phoenix-chat-ui`, `phoenix-host`
 The desktop application and the only binary: `PhoenixApp`, the window, `AppHost` implementation, event handling and render root, plus every UI module not yet moved to a feature crate (see docs/REFACTOR_PLAN.md).
 
 About 30,014 lines.
+About 30,183 lines.
 
 **Contents**
 
