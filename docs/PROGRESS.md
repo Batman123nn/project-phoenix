@@ -332,3 +332,26 @@ Then the critical flows never proven: joining and speaking in voice, replying, s
 - Does not match: at 940 px, opening search with a thread open shrinks the chat and the thread to a few dozen pixels (text cut letter by letter). Client behaviour still to measure.
 - Off-focus profile effects: not testable off screen. The headless window is never active (`is_active` returns false), so since b4a4cd77 the effects stay frozen in real_shots. Resume and reduced motion to check in the app.
 - Row 46 (history refresh): still not reproduced.
+| 115 | Mise à jour automatique | important | présente, non vérifiée | `updater.rs`, jamais vue passer en réel |
+| 116 | Zone de notification, démarrage automatique | détail | présente, non vérifiée | `tray.rs`, `autostart.rs` |
+| 117 | Liens discord:// et invitations ouvertes depuis le navigateur | important | vérifiée en vrai | 27/11 : `xdg-open discord://-/channels/…/#phoenix` dans un environnement XDG isolé ; la 2e instance transmet le lien par le socket et l'instance déjà lancée (Xvfb, vrai compte) passe de #général à #phoenix en 80 ms ; invitations et liens de message : tests unitaires seulement (docs/parity/links.md) |
+| 118 | Stabilité en usage long (mémoire, plantages) | critique | cassée connue | fuite mesurée : RSS de 423 à 875 Mio (perf.md) ; correctif 9bc58282 non remesuré ; 2 paniques le 26/11 |
+| 119 | Performance et démarrage | important | présente, non vérifiée | CPU au repos de 0,45 % en release (25/11) ; pas de mesure de démarrage comparée |
+| 120 | Lecteur d'écran | important | absente | aucune intégration AT-SPI ou accesskit |
+| 121 | Raccourcis clavier | important | vérifiée en vrai | QA d'entrées du 28/11 sur le nouveau #phoenix (`1576039645127385188`, int-bin `6d24e386`/`eb489280`), vérifié en GET : Ctrl+I, Ctrl+P, Ctrl+U, Ctrl+/, Ctrl+S, Alt+haut/bas, Alt+gauche/droite, Ctrl+Alt+haut/bas, Ctrl+K, Ctrl+= et Ctrl+0 (config isolée) ; Ctrl+E et Ctrl+G ouvrent les sélecteurs depuis `863eaa6b` (deux intercepteurs ouvraient puis refermaient le sélecteur) |
+| 122 | Synthèse vocale (/tts) | détail | présente, non vérifiée | `tts.rs` |
+
+## QA du 28/11 au soir sur d1dd79a5 (real_shots hors écran, vrai compte, #phoenix)
+
+- Infobulles : « Modifier » sur la barre d'actions de trois réponses compactes identiques, puis un cran de molette sans bouger le pointeur. L'infobulle suit son ancre pendant la première image puis disparaît ; aucune infobulle orpheline sur 30 images. Conforme.
+- Lien de message au chargement à froid : « # 〢💬 · phoenix › 💬 », plus de « # inconnu » (ligne 57 fermée, corrigée par 92fb36f7).
+- Message vocal de 10 s (1576191696453116087) : lecture de 0,23 à 9,99 s puis fin normale (ligne 55 fermée).
+- Menu + puis sous-menu « Programmer un message » ouvert 6 s : pas de gel. La boucle de la ligne 50 est bornée depuis 92fb36f7 (placement par menu, deux rafraîchissements au plus par changement de sous-menu). Non reproduite.
+- Fils à 940 px : ouverture depuis l'aperçu, Échap ferme la recherche, puis le fil, et rend le focus au compositeur du salon ; changement de salon sans fil résiduel. Conforme.
+- Non conforme : à 940 px, la recherche ouverte avec un fil réduit le chat et le fil à quelques dizaines de pixels (texte coupé lettre par lettre). Comportement du client à mesurer.
+- Effets de profil hors focus : non testables hors écran. La fenêtre headless n'est jamais active (`is_active` renvoie false), donc depuis b4a4cd77 les effets restent figés dans real_shots. Reprise et mouvement réduit à vérifier dans l'application.
+- Ligne 46 (rafraîchissement d'historique) : toujours non reproduite.
+
+## Read-only QA (2026-12-02)
+
+The account is flagged, so this pass made no write at all. Only the chat layout could be compared, on the route the user already had open in the official client. No feature changes state: #23 was already verified. New layout gaps (rail +8 px, member list +4 px) are listed in [chat.md](parity/chat.md#read-only-layout-check-2026-12-02). Inbox, settings, popouts, search and the viewer were not compared because the user was not on those views and navigating there in the official client is not allowed.

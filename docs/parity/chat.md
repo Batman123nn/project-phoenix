@@ -301,3 +301,16 @@ velocity and restarts from the current scrollTop).
 - ❌ Backdrop opacity/blur not re-measured (layer backdrop is set from JS, not a CSS class). Needs a CDP measurement with a viewer open.
 - ✅ Viewer backdrop `--background-scrim-lightbox` = black 235/255 (css/960179 `.lightbox_od1dl1`, `lightbox` variant of the modal backdrop, web.b63d846b329d6470.js module 462824: opacity spring 0→1, no blur; the 8px blur is the `experimental_blur` variant, not used by the viewer). Top bar `.topBar_QGyCSa` (css e85776010ccdbaa1): no background and no gradient, grid only (row 1, columns 1/span 5, gap 12, padding-inline-end 52); nothing is drawn under the bar, like the client.
 - Demo: DM `900` holds three images generated at runtime in `$TMPDIR/phoenix-mock-viewer` (not committed): `panorama.png` 7680×1920, `tower.png` 1080×4320, `thumb.png` 300×200.
+## Read-only layout check (2026-12-02)
+
+Official client measured by CDP on the route the user already had open (no navigation, no write), page zoom 125 %, CSS px. Phoenix measured with MCP `ui_tree` on the demo account, window 1280x800. Captures (private): `/mnt/windata/project-phoenix/compare/qa-readonly-0212/official-chat.png`, `phoenix-demo-chat.png`.
+
+| item | official | Phoenix | state |
+|---|---|---|---|
+| Message avatar | 40x40 | 40x40 | ✅ verified 2026-12-02 |
+| Channel header height | 49 (48 + 1 border) | 48 | ✅ verified 2026-12-02 |
+| Composer height | 57 | 56 | ✅ verified 2026-12-02 (1 px border) |
+| User panel height | 57 | 56 | ✅ verified 2026-12-02 (1 px border) |
+| Guild rail width | 72 | 80 | ⚠ 8 px wider in Phoenix (`guilds` region) |
+| User panel width | 318 | 326 | ⚠ 8 px wider, follows the rail gap |
+| Member list width | 264 | 268 | ⚠ 4 px wider |
