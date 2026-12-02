@@ -145,3 +145,7 @@ require a tag (`flags` 16), `absence` sorts by creation (`default_sort_order` 1)
 
 ## Media channel (type 16), 2026-11-30
 - The account has one: guild 1199394703314010275, channel 1253692459691540510 (`📸〢médias`), found by `GET /channels/{id}` over the 65 forum-like channels of READY (`type` 16). Phoenix renders it with real data (real_shots, `compare/media-channel/phoenix-before.png`): gallery only, 16:9 media with the aspect kept, like `sx` in `10923e5c961551e9.js` (`t.isMediaPost()` → `SIXTEEN_BY_NINE`, `shouldMaintainAspectRatio`, classes `mediaPostContainer_x1LvFB` / `mediaPostThumbnail_x1LvFB` radius 0). ⚠ not compared live: opening it in the official client would send a read ack.
+
+## Needs live CDP
+
+Audit 2026-12-02: no ✅ row of this page could be matched one-to-one between a vanilla dump and the Phoenix ui_tree of the demo instance. Every ✅ row not annotated "measured" needs a live CDP capture of the same view.
