@@ -11,8 +11,8 @@ fn main() {
     phoenix_app::logging::init();
     phoenix_app::hwaccel::apply_at_startup();
     let prefs = phoenix_app::ui::settings::LocalPrefs::load();
-    phoenix_app::actions::guard::set_writes_enabled(prefs.protected_writes());
     phoenix_app::automation::set_allowed(prefs.mcp_automation());
+    phoenix_app::actions::guard::set_writes_enabled(prefs.protected_writes());
     phoenix_app::perf::start();
     phoenix_app::autostart::refresh();
     if phoenix_api::rest::guard::agent_session() {

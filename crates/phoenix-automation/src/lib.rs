@@ -21,6 +21,7 @@ static SERVING: AtomicBool = AtomicBool::new(false);
 
 pub fn set_allowed(on: bool) {
     ALLOWED.store(on, Ordering::Relaxed);
+    phoenix_api::rest::guard::set_automation_opt_in(on);
 }
 
 pub fn allowed() -> bool {

@@ -13,6 +13,7 @@ pub const AGENT_ENV: &str = "PHX_AGENT";
 pub const AUTOMATION_ENV: &str = "PHX_AUTOMATION";
 
 static WRITES_ENABLED: AtomicBool = AtomicBool::new(false);
+static AUTOMATION_OPT_IN: AtomicBool = AtomicBool::new(false);
 
 pub fn agent_session() -> bool {
     std::env::var_os(AGENT_ENV).is_some() || automation_session()
@@ -20,7 +21,14 @@ pub fn agent_session() -> bool {
 
 pub fn automation_session() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os(AUTOMATION_ENV).is_some_and(|v| v == "1"))
+    *ON.get_or_init(|| std::env::var_os(AUTOMATION_ENV).is_some_and(|v| v == "1")) || AUTOMATION_OPT_IN.load(Ordering::SeqCst)
+}
+
+pub fn set_automation_opt_in(on: bool) {
+    AUTOMATION_OPT_IN.store(on, Ordering::SeqCst);
+    if on {
+        WRITES_ENABLED.store(false, Ordering::SeqCst);
+    }
 }
 
 pub fn permitted(on: bool, agent: bool) -> bool {

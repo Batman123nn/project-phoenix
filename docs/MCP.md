@@ -15,7 +15,7 @@ More internals (hosts, shared instance, QA scenarios): [AUTOMATION.md](AUTOMATIO
 
 **In the app:** User Settings › Developer › **Allow AI automation (MCP)**. The server starts when you turn it on. When you turn it off, it keeps its socket open until Phoenix exits but refuses every request with `automation is turned off`. The setting is stored in `settings.json` as `"mcp-automation": 1` under `ui`. While automation is allowed, an `AUTOMATION` badge is shown in the title bar.
 
-**From the environment (demo and QA instances):** `PHX_AUTOMATION=1` turns automation on whatever the setting says. This is what `scripts/automation/phoenix-automation.service`, the offscreen `automation_host` example and `scripts/qa/run.sh` use. It also makes the process an *agent session*, with the stricter write guard described below. The offscreen host refuses to start without it.
+**From the environment (demo and QA instances):** `PHX_AUTOMATION=1` turns automation on whatever the setting says. This is what `scripts/automation/phoenix-automation.service`, the offscreen `automation_host` example and `scripts/qa/run.sh` use. Like the setting, it makes the process an *agent session*, with the write guard described below. The offscreen host refuses to start without it.
 
 ```sh
 PHX_AUTOMATION=1 PHX_AUTOMATION_NAME=mine ~/discord-phoenix/int-bin/automation_host
@@ -102,7 +102,7 @@ What they return:
 
 ## Guards
 
-- **Writes.** `key` refuses a plain `Enter`, `type_text` refuses a newline and `attach_file` refuses to run unless the open channel is the test text channel `1576039645127385188` or the test voice channel `1574900893613039696`. The offline demo host allows them everywhere, since it has no network. With `PHX_AUTOMATION=1`, the REST client also refuses every write outside those channels (and threads created in them), acks are not sent, protected actions stay off and voice joins elsewhere are refused.
+- **Writes.** `key` refuses a plain `Enter`, `type_text` refuses a newline and `attach_file` refuses to run unless the open channel is the test text channel `1576039645127385188` or the test voice channel `1574900893613039696`. The offline demo host allows them everywhere, since it has no network. While automation is allowed, from the setting or from `PHX_AUTOMATION=1`, the REST client also refuses every write outside those channels (and threads created in them), acks are not sent, protected actions are refused and voice joins elsewhere are refused. Both ways get the same guards, and there is no setting to loosen them. They apply to the whole window, so your own clicks are limited too until you turn the setting off. Turning it on also turns "Allow protected actions" off.
 - **Shared instance and lease.** One client at a time. The first call takes a 180 s lease that every call renews. Other sessions get `instance busy` with the time left until the holder calls `release` (the bridge also releases when its stdin closes) or the lease runs out.
 - **Demo or real account.** `switch_account` accepts only `demo`. It never signs out or changes the account of a Phoenix that a person is using: on the on-screen client it is refused unless the demo is already active. The real-account QA host (`PHX_QA_REAL=1`) is started by hand, one at a time, and never opens the mic, camera or screen capture.
 - `navigate` refuses invites and templates.
@@ -111,6 +111,6 @@ What they return:
 
 - Local only. The server is a Unix socket in `$XDG_RUNTIME_DIR/discord-phoenix-automation/` (directory 0700, socket 0600). There is no TCP port. Without `XDG_RUNTIME_DIR`, it does not start.
 - Each request carries a random 256-bit token from `<name>.token` (0600, next to the socket, removed on exit). Requests with a wrong token are refused before anything runs. Any program running as your user can read that file, so only turn the setting on when you trust what runs in your session.
-- What an agent can see: everything shown in the window (messages, names, avatars, servers, DMs, settings pages), the text of on-screen elements, the composer text, the current route and the redacted log. With the setting on, it acts as you: a click on a button does what your click would do, only sends through `Enter`, newlines and attachments are limited to the test channels.
+- What an agent can see: everything shown in the window (messages, names, avatars, servers, DMs, settings pages), the text of on-screen elements, the composer text, the current route and the redacted log. With the setting on, it acts as you inside the guards above: it can open menus, pages and settings, but anything that writes to Discord outside the test channels is refused, and so are protected actions.
 - What it cannot see: the login token, the keyring, request headers and files outside the QA assets folder. No tool reads them.
-- Turning the setting off makes the server refuse every request right away.
+- Turning the setting off makes the server refuse every request right away and lifts the write guard.

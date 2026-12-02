@@ -13,6 +13,7 @@ use gpui::SharedString;
 const LOCAL_EN: &str = include_str!("../../phoenix-app/locales/en.yml");
 const LOCAL_FR: &str = include_str!("../../phoenix-app/locales/fr.yml");
 const LOCAL_AR: &str = include_str!("../../phoenix-app/locales/ar.yml");
+const LOCAL_PHOENIX: &str = include_str!("../../phoenix-app/locales/phoenix.yml");
 const LOCAL_LOCALE_FILE: &str = "locale_local";
 
 static CURRENT: OnceLock<AtomicUsize> = OnceLock::new();
@@ -27,6 +28,11 @@ fn local_tables() -> &'static (Table, Table) {
 fn arabic_table() -> &'static Table {
     static T: OnceLock<Table> = OnceLock::new();
     T.get_or_init(|| parse_yml(LOCAL_AR))
+}
+
+fn phoenix_table() -> &'static HashMap<(&'static str, &'static str), &'static str> {
+    static T: OnceLock<HashMap<(&'static str, &'static str), &'static str>> = OnceLock::new();
+    T.get_or_init(|| parse_yml(LOCAL_PHOENIX).into_iter().filter_map(|(k, v)| k.split_once('/').map(|(code, key)| ((code, key), v))).collect())
 }
 
 fn parse_yml(src: &'static str) -> Table {
@@ -141,6 +147,9 @@ pub fn decimal(n: f64, frac: usize) -> String {
 
 fn local_lookup(code: &str, key: &str) -> Option<&'static str> {
     let (en, fr) = local_tables();
+    if let Some(s) = phoenix_table().get(&(code, key)) {
+        return Some(s);
+    }
     if code == "ar" {
         arabic_table().get(key).or_else(|| en.get(key)).copied()
     } else if code == "fr" {
@@ -300,6 +309,28 @@ mod tests {
         let (en, fr) = local_tables();
         for (k, v) in en.iter().chain(fr.iter()) {
             assert!(!glued.is_match(v) || v.contains("://") || v.contains('`'), "glued sentences in {k}: {v}");
+        }
+    }
+
+    #[test]
+    fn phoenix_only_strings_exist_in_every_language() {
+        let (en, _) = local_tables();
+        for key in ["sp.dv.mcp", "sp.dv.mcp_d"] {
+            let base = en.get(key).copied().unwrap_or_else(|| panic!("en.yml is missing {key}"));
+            for lang in languages::LANGUAGES {
+                let s = local_lookup(lang.code, key).unwrap_or_else(|| panic!("{key} missing for {}", lang.code));
+                if !lang.code.starts_with("en") {
+                    assert_ne!(s, base, "{key} falls back to English in {}", lang.code);
+                }
+                if key.ends_with("_d") {
+                    let open = s.matches('[').count();
+                    assert!(open == 1 && s.matches(']').count() == 1 && s.find('[') < s.find(']'), "{key} has no documentation link in {}", lang.code);
+                }
+            }
+        }
+        for (code, key) in phoenix_table().keys() {
+            assert!(languages::supported_code(code).is_some(), "phoenix.yml has an unknown language: {code}");
+            assert!(en.contains_key(key), "phoenix.yml has a key not in en.yml: {key}");
         }
     }
 
