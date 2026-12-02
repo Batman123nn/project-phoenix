@@ -8168,6 +8168,7 @@ dependencies = [
  "openmls",
  "openmls_basic_credential",
  "openmls_rust_crypto",
+ "pulseaudio",
  "rand 0.10.4",
  "serde",
  "serde_json",
