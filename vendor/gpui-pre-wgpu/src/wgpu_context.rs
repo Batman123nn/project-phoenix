@@ -20,6 +20,11 @@ pub struct WgpuContext {
     dual_source_blending: bool,
     color_texture_format: wgpu::TextureFormat,
     errors: Arc<DeviceErrorState>,
+    /// Persistent compiled-pipeline store (Vulkan). Loaded from disk on launch
+    /// and written back once the renderer has created its pipelines, so later
+    /// launches reuse the compiled shaders instead of compiling them again.
+    pipeline_cache: Option<Arc<wgpu::PipelineCache>>,
+    pipeline_cache_path: Option<std::path::PathBuf>,
 }
 
 /// Errors reported by wgpu's device-wide callbacks.
@@ -129,6 +134,20 @@ pub struct CompositorGpuHint {
     pub device_id: u32,
 }
 
+/// Where the compiled-pipeline blob for this adapter lives.
+///
+/// `wgpu::util::pipeline_cache_key` returns `None` for backends whose drivers
+/// already manage their own cache, so only Vulkan gets a file here.
+fn pipeline_cache_path(adapter: &wgpu::Adapter) -> Option<std::path::PathBuf> {
+    let key = wgpu::util::pipeline_cache_key(&adapter.get_info())?;
+    let base = std::env::var_os("XDG_CACHE_HOME")
+        .map(std::path::PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME").map(|home| std::path::PathBuf::from(home).join(".cache"))
+        })?;
+    Some(base.join("discord-phoenix").join(format!("{key}.bin")))
+}
+
 impl WgpuContext {
     #[cfg(not(target_family = "wasm"))]
     pub fn new(
@@ -213,7 +232,7 @@ impl WgpuContext {
         let device_id_filter = Self::device_id_filter();
         let (adapter, device, queue, dual_source_blending, color_texture_format, target_format) =
             gpui::block_on(async {
-                let mut adapters = instance.enumerate_adapters(wgpu::Backends::all()).await;
+                let mut adapters = instance.enumerate_adapters(Self::instance_backends()).await;
                 Self::sort_adapters(&mut adapters, device_id_filter, None);
 
                 for adapter in adapters {
@@ -310,6 +329,7 @@ impl WgpuContext {
             adapter.get_info().backend
         );
         let backend = WgpuBackend::Native(adapter.get_info().backend);
+        let (pipeline_cache, pipeline_cache_path) = Self::load_pipeline_cache(&device, &adapter);
 
         Self {
             instance,
@@ -320,7 +340,95 @@ impl WgpuContext {
             dual_source_blending,
             color_texture_format,
             errors,
+            pipeline_cache,
+            pipeline_cache_path,
         }
+    }
+
+    /// The persistent pipeline cache for this device, if the backend supports it.
+    pub fn pipeline_cache(&self) -> Option<Arc<wgpu::PipelineCache>> {
+        self.pipeline_cache.clone()
+    }
+
+    /// Persist the compiled pipelines so the next launch can load them.
+    ///
+    /// Called once per renderer after its pipelines have been created. The write
+    /// is atomic (temp file + rename) so a crash cannot leave a half-written
+    /// cache behind.
+    pub fn save_pipeline_cache(&self) {
+        let (Some(cache), Some(path)) = (&self.pipeline_cache, &self.pipeline_cache_path) else {
+            return;
+        };
+        let Some(data) = cache.get_data() else {
+            return;
+        };
+        if let Some(dir) = path.parent()
+            && let Err(err) = std::fs::create_dir_all(dir)
+        {
+            log::debug!("pipeline cache: cannot create {}: {err}", dir.display());
+            return;
+        }
+        let tmp = path.with_extension("tmp");
+        if let Err(err) = std::fs::write(&tmp, &data) {
+            log::debug!("pipeline cache: cannot write {}: {err}", tmp.display());
+            return;
+        }
+        if let Err(err) = std::fs::rename(&tmp, path) {
+            log::debug!("pipeline cache: cannot replace {}: {err}", path.display());
+        } else {
+            log::info!(
+                "pipeline cache: saved {} KiB to {}",
+                data.len() / 1024,
+                path.display()
+            );
+        }
+    }
+
+    /// Load the pipeline cache for this adapter from the user cache directory.
+    ///
+    /// `wgpu::util::pipeline_cache_key` names the file by backend + vendor +
+    /// device, so a cache built on another GPU or driver is never used.
+    fn load_pipeline_cache(
+        device: &wgpu::Device,
+        adapter: &wgpu::Adapter,
+    ) -> (Option<Arc<wgpu::PipelineCache>>, Option<std::path::PathBuf>) {
+        // Escape hatch for A/B testing or if a driver rejects a cached blob.
+        if std::env::var_os("PHOENIX_PIPELINE_CACHE").is_some_and(|v| v.as_os_str() == "0") {
+            log::info!("pipeline cache: disabled by PHOENIX_PIPELINE_CACHE=0");
+            return (None, None);
+        }
+        // Guard against adapters that do not expose the feature: using an
+        // invalid cache would make every render pipeline invalid.
+        if !device
+            .features()
+            .contains(wgpu::Features::PIPELINE_CACHE)
+        {
+            log::debug!("pipeline cache: PIPELINE_CACHE not enabled; skipping");
+            return (None, None);
+        }
+        let Some(path) = pipeline_cache_path(adapter) else {
+            return (None, None);
+        };
+        let data = std::fs::read(&path).ok();
+        if let Some(bytes) = &data {
+            log::info!(
+                "pipeline cache: loading {} KiB from {}",
+                bytes.len() / 1024,
+                path.display()
+            );
+        }
+        let descriptor = wgpu::PipelineCacheDescriptor {
+            label: Some("phoenix_pipeline_cache"),
+            data: data.as_deref(),
+            // Invalid or stale data (new driver, corrupted file) falls back to
+            // an empty cache instead of failing startup.
+            fallback: true,
+        };
+        // SAFETY: `data`, when present, is the blob written by
+        // `PipelineCache::get_data` in `save_pipeline_cache` for the same
+        // adapter key; `fallback` covers the stale/corrupt case.
+        let cache = unsafe { device.create_pipeline_cache(&descriptor) };
+        (Some(Arc::new(cache)), Some(path))
     }
 
     #[cfg(not(target_family = "wasm"))]
@@ -419,6 +527,8 @@ impl WgpuContext {
             dual_source_blending,
             color_texture_format,
             errors,
+            pipeline_cache: None,
+            pipeline_cache_path: None,
         };
         Ok(PreparedWebGraphics { context, surface })
     }
@@ -431,6 +541,16 @@ impl WgpuContext {
             .contains(wgpu::Features::DUAL_SOURCE_BLENDING);
 
         let mut required_features = wgpu::Features::empty();
+        // Required for `create_pipeline_cache`. Without it the cache is an
+        // invalid object, and every pipeline created with it fails validation
+        // (the window stays blank). Not all backends expose it, so ask only
+        // when the adapter supports it.
+        if adapter
+            .features()
+            .contains(wgpu::Features::PIPELINE_CACHE)
+        {
+            required_features |= wgpu::Features::PIPELINE_CACHE;
+        }
         if dual_source_blending {
             required_features |= wgpu::Features::DUAL_SOURCE_BLENDING;
         } else {
@@ -476,10 +596,22 @@ impl WgpuContext {
         ))
     }
 
+    /// Backends this build will use. Linux is unconditionally Vulkan-only: it
+    /// is faster and avoids probing the GL backend, which maps Mesa's
+    /// `libgallium`/`libLLVM` (~60 MB) even when Vulkan is selected.
+    #[cfg(not(target_family = "wasm"))]
+    fn instance_backends() -> wgpu::Backends {
+        if cfg!(target_os = "linux") {
+            wgpu::Backends::VULKAN
+        } else {
+            wgpu::Backends::VULKAN | wgpu::Backends::GL
+        }
+    }
+
     #[cfg(not(target_family = "wasm"))]
     pub fn instance(display: Option<Box<dyn wgpu::wgt::WgpuHasDisplayHandle>>) -> wgpu::Instance {
         wgpu::Instance::new(wgpu::InstanceDescriptor {
-            backends: wgpu::Backends::VULKAN | wgpu::Backends::GL,
+            backends: Self::instance_backends(),
             flags: wgpu::InstanceFlags::default(),
             backend_options: wgpu::BackendOptions::default(),
             memory_budget_thresholds: wgpu::MemoryBudgetThresholds::default(),
@@ -522,7 +654,9 @@ impl WgpuContext {
         bool,
         TextureFormat,
     )> {
-        let mut adapters: Vec<_> = instance.enumerate_adapters(wgpu::Backends::all()).await;
+        let mut adapters: Vec<_> = instance
+            .enumerate_adapters(Self::instance_backends())
+            .await;
 
         if adapters.is_empty() {
             anyhow::bail!("No GPU adapters found");

@@ -290,7 +290,11 @@ pub fn message<H: ChatViewHost>(
         let (ru, (preview, mranges), rnick) = match found {
             Some(p) => (
                 app.member_user(app.selected_guild(), entry.msgs[p].author),
-                (entry.rendered[p].preview.clone(), entry.rendered[p].preview_mentions.clone()),
+                entry
+                    .rendered
+                    .get(p)
+                    .map(|r| (r.preview.clone(), r.preview_mentions.clone()))
+                    .unwrap_or_default(),
                 entry.msgs[p].author_nick.clone().or_else(|| app.member_nick(entry.msgs[p].author)).or_else(|| {
                     let a = entry.msgs[p].author;
                     entry.msgs.iter().rev().take(64).filter(|m| m.author == a).find_map(|m| m.author_nick.clone())

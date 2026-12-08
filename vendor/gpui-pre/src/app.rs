@@ -3935,15 +3935,28 @@ mod test {
 
 // PHOENIX PATCH: bounded cache of the images GPUI decodes for `img` sources that
 // have no image cache of their own.
-const IMAGE_ASSET_BUDGET: u64 = 64 * 1024 * 1024;
+const IMAGE_ASSET_BUDGET: u64 = 16 * 1024 * 1024;
 const IMAGE_ASSET_GRACE: Duration = Duration::from_secs(5);
 const IMAGE_ASSET_SWEEP: Duration = Duration::from_secs(1);
 
-#[derive(Default)]
+fn image_asset_budget() -> u64 {
+    std::env::var("PHX_IMAGE_ASSET_MB")
+        .ok()
+        .and_then(|v| v.parse::<u64>().ok())
+        .map_or(IMAGE_ASSET_BUDGET, |mb| mb.saturating_mul(1024 * 1024))
+}
+
 pub(crate) struct ImageAssetLru {
     entries: FxHashMap<(TypeId, u64), (Instant, u64, Arc<RenderImage>)>,
     bytes: u64,
     next_sweep: Option<Instant>,
+    budget: u64,
+}
+
+impl Default for ImageAssetLru {
+    fn default() -> Self {
+        Self { entries: FxHashMap::default(), bytes: 0, next_sweep: None, budget: image_asset_budget() }
+    }
 }
 
 impl ImageAssetLru {
@@ -3958,7 +3971,7 @@ impl ImageAssetLru {
                 self.bytes += bytes;
             }
         }
-        self.bytes > IMAGE_ASSET_BUDGET && self.next_sweep.is_none_or(|t| now >= t)
+        self.bytes > self.budget && self.next_sweep.is_none_or(|t| now >= t)
     }
 
     fn forget(&mut self, id: &(TypeId, u64)) {
@@ -3978,7 +3991,7 @@ impl ImageAssetLru {
         idle.sort_unstable_by_key(|(used, _)| *used);
         let mut out = Vec::new();
         for (_, id) in idle {
-            if self.bytes <= IMAGE_ASSET_BUDGET {
+            if self.bytes <= self.budget {
                 break;
             }
             if let Some((_, bytes, image)) = self.entries.remove(&id) {

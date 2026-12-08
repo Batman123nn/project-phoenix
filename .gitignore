@@ -1,5 +1,11 @@
 /target
 /target-*
+# Local AppImage packaging output
+/AppDir
+/AppRun
+/dist
+/*.AppImage
+/Discord_Phoenix-x86_64.AppImage
 *.token
 .env
 __pycache__/

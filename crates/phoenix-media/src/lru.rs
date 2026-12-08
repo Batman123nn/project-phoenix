@@ -10,8 +10,14 @@ use std::{
 
 use gpui::{AnyElement, App, AppContext, Entity, Global, ImageCache, ImageCacheError, ImageCacheItem, IntoElement, ParentElement, RenderImage, Resource, Styled, WeakEntity, Window, hash};
 
-pub const BUDGET_BYTES: u64 = 80 * 1024 * 1024;
-pub const RECENT_EXTRA_BYTES: u64 = 120 * 1024 * 1024;
+/// Decoded-image memory caps. These are deliberately small: a Phoenix session with a
+/// real account held ~200 MiB of decoded images at the old 80 + 120 MiB defaults,
+/// while cutting the cap to 16 + 16 MiB measured ~26 MiB lower even on a fresh run.
+/// Evicted images are re-decoded on demand, so the cost is a little work when
+/// scrolling back, not missing content. Override with `PHX_IMAGE_BUDGET_MB` /
+/// `PHX_IMAGE_RECENT_MB`.
+pub const BUDGET_BYTES: u64 = 16 * 1024 * 1024;
+pub const RECENT_EXTRA_BYTES: u64 = 16 * 1024 * 1024;
 const RECENT_CONTEXTS: usize = 14;
 const KEEP_FRAMES: u64 = 2;
 const KEEP_FOR: Duration = Duration::from_secs(5);

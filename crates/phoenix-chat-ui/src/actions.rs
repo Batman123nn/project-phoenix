@@ -31,6 +31,9 @@ pub trait ChatActionsHost: ChatStateHost {
     fn ca_replace_message(&mut self, m: Message, cx: &mut Context<Self>);
     fn ca_append_message(&mut self, m: Message, cx: &mut Context<Self>);
     fn ca_insert_history(&mut self, ch: Id, page: Vec<Message>, older: bool, cx: &mut Context<Self>);
+    /// Rebuild pre-rendered markdown that was dropped while `ch` was in the
+    /// background (see `ChannelMessages::needs_render`).
+    fn ca_rebuild_rendered(&mut self, _ch: Id) {}
     fn ca_send_optimistic(&mut self, ch: Id, text: String, reply: Option<(Id, bool)>, files: Vec<Upload>, upload: Option<u64>, cx: &mut Context<Self>) -> u64;
     fn ca_send_scheduled(&mut self, ch: Id, at: i64, msg: phoenix_api::rest::CreateMessage, cx: &mut Context<Self>);
     fn ca_leave_detached(&mut self, cx: &mut Context<Self>) -> bool;
@@ -439,6 +442,9 @@ pub trait ChatActionsHost: ChatStateHost {
                 let _ = this.update(cx, |this, cx| this.ca_insert_history(id, res.unwrap_or_default(), false, cx));
             })
             .detach();
+        } else {
+            // The thread may have been trimmed in the background.
+            self.ca_rebuild_rendered(id);
         }
         cx.notify();
     }

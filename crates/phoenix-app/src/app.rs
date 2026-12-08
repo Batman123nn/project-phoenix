@@ -385,7 +385,9 @@ impl PhoenixApp {
         let entry = self.messages.entry(id).or_default();
         entry.last_used = tick;
         self.lists.message_list.reset(entry.msgs.len() + 1);
-        phoenix_chat_ui::history_cache::trim(&mut self.messages, id);
+        let open_thread = self.chat.thread.as_ref().map(|t| t.thread.id);
+        phoenix_chat_ui::history_cache::trim(&mut self.messages, id, open_thread);
+        self.rebuild_rendered(id);
         let entry = self.messages.entry(id).or_default();
         crate::perf::channel_opened(id.0);
         let cached = entry.loaded_once;

@@ -18,7 +18,6 @@ gpui-platform = { package = "gpui-pre-platform", version = "=0.3.12", features =
 gpui-component = "0.10.0"
 gpui-base = "0.10.0"
 futures = "0.3"
-mimalloc = { version = "0.1", default-features = false }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 phoenix-actions = { path = "../phoenix-actions" }
@@ -79,9 +78,15 @@ wayland-client = { version = "0.31", features = ["system"] }
 wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 
 [features]
+# glibc/system allocator is the default (lowest measured RSS on Linux/glibc).
+# `--features mimalloc` enables Phoenix's mimalloc wrapper for A/B or musl.
+default = []
 hot-reload = ["dep:notify", "phoenix-theme/hot-reload"]
 dev-tools = []
 captcha-webview = ["phoenix-captcha/webview"]
+mimalloc = ["phoenix-base/mimalloc"]
+# Developer aid: build-time heap attribution (`phoenix_base::memprof`).
+memprof = ["phoenix-base/memprof"]
 
 [dev-dependencies]
 phoenix-voice-session = { path = "../phoenix-voice-session", features = ["testing"] }

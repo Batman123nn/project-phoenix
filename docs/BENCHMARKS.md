@@ -140,8 +140,9 @@ why idle CPU stays near zero.
   `MESSAGE_CREATE` used to scan the whole channel. They now use a binary search over the
   snowflake-ordered history, falling back to a scan only for out-of-order entries. Updates no
   longer clone the previous message.
-- **mimalloc**: tried as the global allocator, then dropped. Idle RSS was 199/204 MiB against
-  217/193 MiB with glibc, inside the run-to-run noise, and the binary grew by 0.3 MiB.
+- **mimalloc**: an early mimalloc 2 build measured higher/noisy RSS than glibc here. Phoenix keeps
+  a mimalloc 3 wrapper in `phoenix-base/src/alloc.rs` (immediate purge, on-demand commit) as an
+  opt-in (`--features mimalloc`) for A/B and musl targets; glibc remains the default on Linux.
 - **Not done yet**: per-frame allocations, about 6000 for a full window. Most come from
   building GPUI element trees, which is inherent to an immediate-mode UI. No sampling
   profiler is available on this machine (`perf_event_paranoid = 3`, no perf or heaptrack), so

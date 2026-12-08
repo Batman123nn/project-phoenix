@@ -1,4 +1,3 @@
-use phoenix_chat_ui::history::HistoryHost as _;
 use super::*;
 
 pub(super) struct Wiring {
@@ -19,6 +18,9 @@ pub(super) fn wire(
         this.profile_fx_clock.set_active(window.is_window_active());
         if !window.is_window_active() {
             ui::states::blur_all();
+            // Leaving the window is the clearest idle signal: trim the heap
+            // once the blur animation has settled so background memory drops.
+            crate::memory::release_soon();
         }
         cx.notify();
     }));

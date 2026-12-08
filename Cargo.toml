@@ -39,7 +39,10 @@ opt-level = 2
 debug = false
 
 [patch.crates-io]
-gpui-pre = { git = "https://github.com/RoxasYTB/project-phoenix", rev = "6156d887c3d2fc715c73e1d81f68d515f4ae1e16" }
-gpui-pre-wgpu = { git = "https://github.com/RoxasYTB/project-phoenix", rev = "6156d887c3d2fc715c73e1d81f68d515f4ae1e16" }
+# Vendored copies of the same revision. `gpui-pre` carries the frame-scoped
+# layout/arena shrink (see vendor/gpui-pre/src/{taffy,arena}.rs); `gpui-pre-wgpu`
+# carries the Vulkan-only backend switch and pipeline cache.
+gpui-pre = { path = "vendor/gpui-pre" }
+gpui-pre-wgpu = { path = "vendor/gpui-pre-wgpu" }
 gpui-base = { git = "https://github.com/RoxasYTB/project-phoenix", rev = "6156d887c3d2fc715c73e1d81f68d515f4ae1e16" }
 gpui-pre-linux = { git = "https://github.com/RoxasYTB/project-phoenix", rev = "6156d887c3d2fc715c73e1d81f68d515f4ae1e16" }

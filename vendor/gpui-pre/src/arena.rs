@@ -154,6 +154,15 @@ impl Arena {
         for chunk_index in 0..=self.current_chunk_index {
             self.chunks[chunk_index].reset();
         }
+        // PHOENIX PATCH (arena shrink): a single heavy draw (for example
+        // measuring a whole channel) grows the chunk list, and `reset` alone
+        // never gives that memory back. Drop chunks the latest frame did not
+        // need once the working set is far below the high-water mark, so one
+        // expensive frame cannot pin its arena for the rest of the session.
+        let used = self.current_chunk_index + 1;
+        if self.chunks.len() > used.saturating_mul(4).max(4) {
+            self.chunks.truncate(used);
+        }
         self.current_chunk_index = 0;
     }
 

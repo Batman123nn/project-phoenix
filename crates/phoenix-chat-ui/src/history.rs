@@ -34,6 +34,18 @@ pub struct ChannelMessages {
 }
 
 impl ChannelMessages {
+    /// `rendered` was dropped to save memory (a background channel). It must be
+    /// rebuilt from `msgs` before this channel is drawn or edited.
+    pub fn needs_render(&self) -> bool {
+        self.rendered.is_empty() && !self.msgs.is_empty()
+    }
+
+    /// `rendered[i]` is valid for every message. False when a background
+    /// channel had its pre-rendered markdown dropped.
+    pub fn is_rendered(&self) -> bool {
+        self.rendered.len() == self.msgs.len()
+    }
+
     pub fn index_of(&self, id: Id) -> Option<usize> {
         match self.msgs.binary_search_by_key(&id.0, |m| m.id.0) {
             Ok(i) if self.msgs[i].id == id => Some(i),
@@ -556,8 +568,15 @@ pub fn load_older<H: HistoryHost>(app: &mut H, cx: &mut Context<H>) {
     app.history_entry(id).loading = true;
     let fut = app.history_backend().load_messages(id, before, 50);
     cx.spawn(async move |this, cx| {
-        let msgs = fut.await.unwrap_or_default();
-        let laid = if msgs.is_empty() { Some((msgs, Vec::new())) } else { layout(&this, cx, msgs).await };
+        // Only a successful, empty page means the start was reached. A failed
+        // request must leave `loading` clear so scrolling can retry; treating it
+        // as the end of history made a rate-limited or offline channel stop
+        // loading older messages until it was reopened.
+        let laid = match fut.await {
+            Ok(msgs) if msgs.is_empty() => Some((msgs, Vec::new())),
+            Ok(msgs) => layout(&this, cx, msgs).await,
+            Err(_) => None,
+        };
         let _ = this.update(cx, |a, cx| match laid {
             Some((msgs, rendered)) => insert_older(a, id, msgs, rendered, cx),
             None => {
@@ -571,14 +590,18 @@ pub fn load_older<H: HistoryHost>(app: &mut H, cx: &mut Context<H>) {
 }
 
 fn insert_older<H: HistoryHost>(app: &mut H, ch: Id, page: Vec<Message>, mut rendered: Vec<RenderedMessage>, cx: &mut Context<H>) {
-    if app.history(ch).is_none() {
-        return;
-    }
+    let Some(mut entry) = app.take_history(ch) else { return };
     let off = app.utc_offset();
-    let entry = app.history_entry(ch);
     entry.loading = false;
     if page.len() < 50 {
         entry.reached_start = true;
+    }
+    // Rendered markdown is dropped for background channels; rebuild it before
+    // merging so `rendered` still lines up with `msgs`.
+    if entry.needs_render() {
+        entry.rendered = (0..entry.msgs.len())
+            .map(|i| app.render_row(&entry.msgs[i], i.checked_sub(1).map(|p| &entry.msgs[p])))
+            .collect();
     }
     let n = page.len();
     let mut all = page;
@@ -596,8 +619,13 @@ fn insert_older<H: HistoryHost>(app: &mut H, ch: Id, page: Vec<Message>, mut ren
     if app.selected_channel() == Some(ch) {
         app.prepend_rows(ch, n, len);
     }
+    // `take_history` removed the entry so the page could be merged without
+    // borrowing the host twice; put it back, otherwise the channel looks empty
+    // after its first older page and no further page is ever requested.
+    *app.history_entry(ch) = entry;
     app.resume_pending_jump(ch, cx);
     cx.notify();
+    phoenix_base::memory::release_soon();
 }
 
 fn insert_first_page<H: HistoryHost>(app: &mut H, ch: Id, page: Vec<Message>, rendered: Vec<RenderedMessage>, cx: &mut Context<H>) {

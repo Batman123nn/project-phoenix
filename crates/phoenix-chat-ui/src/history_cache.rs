@@ -1,44 +1,77 @@
 use std::collections::HashMap;
+use std::sync::OnceLock;
 
 use phoenix_model::{Id, Message, ThreadRef};
 
 use crate::history::ChannelMessages;
 
-const MAX_CACHED_CHANNELS: usize = 32;
-pub const MAX_BG_CHANNEL_MSGS: usize = 200;
-const FULL_HISTORY_CHANNELS: usize = 8;
+const MAX_CACHED_CHANNELS: usize = 24;
+pub const MAX_BG_CHANNEL_MSGS: usize = 120;
+const FULL_HISTORY_CHANNELS: usize = 4;
 
-pub fn trim(messages: &mut HashMap<Id, ChannelMessages>, current: Id) {
-    if messages.len() > MAX_CACHED_CHANNELS {
-        let evict = messages
-            .iter()
-            .filter(|(k, e)| **k != current && !e.loading)
-            .min_by_key(|(_, e)| e.last_used)
-            .map(|(k, _)| *k);
-        if let Some(old) = evict {
-            messages.remove(&old);
-        }
-    }
-    trim_old_histories(messages, current);
+fn env_usize(name: &str, default: usize, min: usize) -> usize {
+    std::env::var(name).ok().and_then(|v| v.parse::<usize>().ok()).unwrap_or(default).max(min)
 }
 
-fn trim_old_histories(messages: &mut HashMap<Id, ChannelMessages>, current: Id) {
-    let mut recent: Vec<u64> = messages.iter().filter(|(k, _)| **k != current).map(|(_, e)| e.last_used).collect();
-    if recent.len() <= FULL_HISTORY_CHANNELS {
+fn max_cached_channels() -> usize {
+    static V: OnceLock<usize> = OnceLock::new();
+    *V.get_or_init(|| env_usize("PHX_HISTORY_CHANNELS", MAX_CACHED_CHANNELS, 2))
+}
+
+pub fn max_bg_msgs() -> usize {
+    static V: OnceLock<usize> = OnceLock::new();
+    *V.get_or_init(|| env_usize("PHX_BG_MSG_CAP", MAX_BG_CHANNEL_MSGS, 20))
+}
+
+fn full_history_channels() -> usize {
+    static V: OnceLock<usize> = OnceLock::new();
+    *V.get_or_init(|| env_usize("PHX_FULL_HISTORY_CHANNELS", FULL_HISTORY_CHANNELS, 1))
+}
+
+pub fn trim(messages: &mut HashMap<Id, ChannelMessages>, current: Id, open_thread: Option<Id>) {
+    let protected = |k: Id| k == current || Some(k) == open_thread;
+    let cap = max_cached_channels();
+    while messages.len() > cap {
+        let Some(old) = messages
+            .iter()
+            .filter(|(k, e)| !protected(**k) && !e.loading)
+            .min_by_key(|(_, e)| e.last_used)
+            .map(|(k, _)| *k)
+        else {
+            break;
+        };
+        messages.remove(&old);
+    }
+    trim_old_histories(messages, protected);
+}
+
+fn trim_old_histories(messages: &mut HashMap<Id, ChannelMessages>, protected: impl Fn(Id) -> bool) {
+    let mut recent: Vec<u64> = messages.iter().filter(|(k, _)| !protected(**k)).map(|(_, e)| e.last_used).collect();
+    let keep_full = full_history_channels();
+    if recent.len() <= keep_full {
         return;
     }
     recent.sort_unstable_by_key(|u| std::cmp::Reverse(*u));
-    let cutoff = recent[FULL_HISTORY_CHANNELS - 1];
+    let cutoff = recent[keep_full - 1];
+    let bg_cap = max_bg_msgs();
     for (k, e) in messages.iter_mut() {
-        if *k == current || e.last_used >= cutoff || e.loading || e.detached || e.msgs.len() <= MAX_BG_CHANNEL_MSGS {
+        let keep = protected(*k) || e.detached || e.loading || e.last_used >= cutoff;
+        if keep {
             continue;
         }
-        let drop_n = e.msgs.len() - MAX_BG_CHANNEL_MSGS;
-        e.msgs.drain(..drop_n);
-        e.rendered.drain(..drop_n.min(e.rendered.len()));
+        // Pre-rendered markdown costs ~8 KiB per message and is only needed for
+        // the channel on screen and a few recent ones. Background/detached
+        // channels keep raw messages and rebuild `rendered` when opened again.
+        if !e.rendered.is_empty() {
+            e.rendered.clear();
+            e.rendered.shrink_to_fit();
+        }
+        if e.msgs.len() > bg_cap {
+            let drop_n = e.msgs.len() - bg_cap;
+            e.msgs.drain(..drop_n);
+            e.reached_start = false;
+        }
         e.msgs.shrink_to_fit();
-        e.rendered.shrink_to_fit();
-        e.reached_start = false;
     }
 }
 

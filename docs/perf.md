@@ -474,7 +474,7 @@ Switching across 10 guilds, 10 channels and 10 DMs (dev build, under `phoenix-ni
 ### Leaks and idle redraws fixed
 
 1. **GPU sprite atlas leaks on eviction**: `ui/profile_fx.rs`, `ui/squircle.rs`, `ui/nameplate.rs` and `media/lottie.rs` evicted `Arc<RenderImage>` entries from their global caches without calling `cx.drop_image(img, None)`, leaving evicted textures (including multi-frame APNG profile effects and Lottie stickers) in the GPU atlas for the lifetime of the process.
-2. **Unbounded channel message cache (`app.rs`)**: `PhoenixApp::messages` kept every visited channel forever and appended gateway `MESSAGE_CREATE` events without bound. Now capped at 32 channels (LRU eviction on channel switch) and 200 messages per background channel.
+2. **Unbounded channel message cache (`app.rs`)**: `PhoenixApp::messages` kept every visited channel forever and appended gateway `MESSAGE_CREATE` events without bound. Now capped at 24 channels (LRU eviction on channel switch) and 120 messages per background channel, both runtime-tunable.
 3. **Failed image entries in `LruImageCache` (`media/lru.rs`)**: `Err(_)` entries were skipped by `evict()` and accumulated indefinitely; stale failed entries are now pruned once `items.len() > 512`.
 4. **Unbounded global caches**: capped `commands/store.rs` (`interactions` and `slot` at 2,048 entries, evicting oldest snowflake), `voice/soundboard.rs` (`decoded` PCM cache at 64 entries), and `ui/profile_board.rs` (`Store` at 128 entries).
 5. **Idle 60 fps redraws**: `ui/profile_fx.rs` now calls `window.request_animation_frame()` only while an effect is actively animating (stopped/reduced-motion effects no longer redraw continuously); `ui/voice_panel.rs` (`meter_row`) only requests animation frames while a live mic level is present.
@@ -558,19 +558,26 @@ untouched), audio buffers.
 
 The layout memory is a high-water mark: GPUI's list `measure_all()` lays out every
 message of the channel in one frame when the list is reset, and neither taffy's node
-storage nor the element arena shrink afterwards. Fixing it means changing GPUI's
-list (measure across frames) or the message list, so it is left for later.
+storage nor the element arena shrink afterwards. Lazy rows now avoid `measure_all()`
+by default, and `vendor/gpui-pre` adds a shrink on both sides: `TaffyLayoutEngine::clear`
+rebuilds the tree once a later frame needs less than a quarter of the peak node count,
+and `Arena::force_clear` truncates chunks the latest frame did not use. A one-off
+heavy layout therefore cannot pin its high-water mark for the session. `PHX_MEASURE_ALL=1`
+still restores the old measure-everything behaviour for comparison.
 
 ### Fixes and their effect (8d6829b8, 5c2a9cd0, eb8c7993)
 
 1. `memory.rs`: `malloc_trim(0)` on a background thread 2 s after a server or channel
-   switch and every 90 s (1–53 ms per call, `PHX_TIMINGS` event `malloc_trim`). A fixed
+   switch, 2 s after the window loses focus, and every 30 s while idle
+   (`PHX_TRIM_SECS` overrides the interval, `0` disables it; 1–53 ms per call,
+   `PHX_TIMINGS` event `malloc_trim`). A fixed
    `M_MMAP_THRESHOLD` was tried first and reverted: it sent every large per-frame buffer
    through mmap/munmap and made frames several times slower.
-2. `media/lru.rs`: the root view provides one shared LRU (192 MiB of decoded pixels) to
-   every `img()`, so avatars, emoji, icons, GIF and APNG frames no longer pile up in
-   GPUI's asset cache. An image drawn in the last two frames or the last 5 s is never
-   evicted. Popouts drawn with `deferred()` still use GPUI's cache.
+2. `media/lru.rs`: the root view provides one shared LRU (16 MiB of decoded pixels
+   plus a 16 MiB recent-channel allowance) to every `img()`, so avatars, emoji,
+   icons, GIF and APNG frames no longer pile up in GPUI's asset cache. An image
+   drawn in the last two frames or the last 5 s is never evicted. Popouts drawn
+   with `deferred()` also use the shared LRU.
 3. `profile_fx.rs`: an effect animation not drawn for 3 s is released (each is 36–91 MiB
    of frames).
 4. `fonts/built.rs`: cached fallback fonts are mapped from disk (`memory::map_file`)
@@ -643,8 +650,112 @@ Allocators, same `int-bin/frames 2000` run under `phoenix-nice`, one after the o
 
 | allocator | RSS after load | RSS end | idle p50 | hover p50 / p95 | guild switch p50 / p95 |
 |---|---|---|---|---|---|
-| glibc, 2 arenas (shipping) | 461 MB | **519 MB** | 15.7 ms | **15.8 / 33.4 ms** | **46.7 / 278 ms** |
+| glibc, 2 arenas (old default) | 461 MB | **519 MB** | 15.7 ms | **15.8 / 33.4 ms** | **46.7 / 278 ms** |
 | mimalloc 2 (`LD_PRELOAD`, built from `libmimalloc-sys` 0.1.49) | 479 MB | 557 MB | 23.8 ms | 20.6 / 46.6 ms | 109 / 388 ms |
 | jemalloc 5 (Debian) | 450 MB | 543 MB | 28.2 ms | 17.2 / 36.4 ms | 56.3 / 346 ms |
 
-glibc with two arenas stays: lowest RSS at the end and the fastest frames. mimalloc is not added.
+glibc with a single arena is the default on Linux/glibc: it keeps all allocations
+in one heap instead of leaving a second arena's live pages behind (65 MB in the
+release split above). `PHX_ARENA_MAX=2` restores the old per-thread behaviour
+for an A/B. `malloc_trim` runs on the idle trimmer (`PHX_TRIM_SECS`).
+
+### Phoenix allocator (opt-in / musl)
+
+`crates/phoenix-base/src/alloc.rs` is our global allocator: a small wrapper
+around mimalloc 3 whose defaults are chosen for resident memory, not
+throughput. Freed pages are purged immediately (`mi_option_purge_delay = 0`),
+page memory is committed on first touch (`mi_option_page_commit_on_demand =
+1`), and the idle trimmer calls `mi_collect`, which also returns abandoned
+segments left by exited threads. This is not a from-scratch malloc: correctness
+for every size, alignment, thread and realloc case is what mimalloc is for.
+
+It is **opt-in** because mimalloc measured higher RSS than glibc on Linux/glibc
+in this app; use it for A/B or for musl targets where glibc `mallopt`/`malloc_trim`
+are unavailable.
+
+```sh
+cargo build --release --locked -p phoenix-app                       # glibc default
+cargo build --release --locked -p phoenix-app --features mimalloc   # Phoenix allocator
+```
+
+Do **not** test mimalloc with `LD_PRELOAD` on this binary: glibc's internal
+allocations (not interposed) are then freed by mimalloc, and libstdc++ crashes
+in `newlocale` at start-up. Phoenix installs it as Rust's global allocator
+instead. `PHX_MI_PURGE_DELAY`, `PHX_MI_COMMIT_ON_DEMAND`,
+`PHX_MI_RECLAIM_ON_FREE`, `PHX_MI_VISIT_ABANDONED` and `PHX_MI_AGGRESSIVE`
+tune it at runtime.
+
+The table above measured mimalloc 2 through `LD_PRELOAD` before these settings
+existed; it is kept as history, not as the current comparison.
+
+### Background channels keep messages, not rendered markdown
+
+`rendered` (parsed markdown, block layout, reply previews) costs most of the
+8.6 KB per message above. Only the channel on screen and the most recently
+viewed ones (current + the 4 newest, plus the open split thread and detached
+windows) need it. `history_cache::trim` now clears `rendered` for older
+channels and keeps the raw `msgs`; `ChannelMessages::needs_render` marks them
+and they are rebuilt when opened (`rebuild_rendered` in
+`phoenix-app/src/app/history.rs`, called from `open_channel_chat`, `open_thread`
+and `insert_older`). Edits, deletes and live messages on a background channel
+update `msgs` only, so nothing re-renders until you look at it. This saves up
+to ~40 MB in heavy multi-channel use (a few MB at start-up); it does not change
+the channel LRU (32) or the 200-message background cap.
+
+### Vulkan-only rendering
+
+On Linux the wgpu instance is built with `wgpu::Backends::VULKAN` only, and the
+`wgpu` dependency is compiled without its `gles` feature. There is no OpenGL
+fallback to probe: EGL/GLX are never opened and Mesa's `libgallium`/`libLLVM`
+stack cannot be mapped. The Windows and macOS paths keep the upstream
+cross-platform defaults because they are not built or tested here; only the
+Linux binary is Vulkan-only.
+
+### Runtime memory knobs
+
+All of these are read once at start-up, so they can be A/B tested without a
+rebuild:
+
+| variable | default | effect |
+|---|---|---|
+| `PHX_ARENA_MAX` | `1` | glibc arenas for the default build. `1` removes the second arena's heap (tens of MiB) at the cost of lock contention; `2` restores per-thread arenas. |
+| `PHX_MI_PURGE_DELAY` | `0` | mimalloc purge delay in ms; `0` returns freed pages at once, `-1` keeps them. |
+| `PHX_MI_COMMIT_ON_DEMAND` | `1` | mimalloc commits page memory on first touch instead of eagerly. |
+| `PHX_MI_RECLAIM_ON_FREE` | `1` | let a free reclaim an abandoned page owned by another thread. |
+| `PHX_MI_VISIT_ABANDONED` | `1` | let a collect visit exited threads' heaps so their segments return. |
+| `PHX_MI_AGGRESSIVE` | off | `1` makes idle trim use `mi_collect(true)` for lower RSS at a small CPU cost. |
+| `PHX_HISTORY_CHANNELS` | `24` | in-memory channel histories kept by the UI (LRU). |
+| `PHX_BG_MSG_CAP` | `120` | messages kept for background channels. |
+| `PHX_FULL_HISTORY_CHANNELS` | `4` | most recent non-active channels that keep rendered markdown. |
+| `PHX_MSG_CHANNELS` | `24` | channels whose messages stay in the API cache (matches the UI history LRU). |
+| `PHX_MSG_CAP` | `200` | messages kept per cached channel. |
+| `PHX_IMAGE_BUDGET_MB` | `16` | shared decoded-image LRU. |
+| `PHX_IMAGE_RECENT_MB` | `16` | extra allowance for recent channels. |
+| `PHX_IMAGE_ASSET_MB` | `16` | GPUI's fallback decoded-image cache for `img` sources without the shared LRU. |
+| `PHX_TRIM_SECS` | `30` | idle `malloc_trim` interval; `0` disables it. |
+
+Profile banners and faded profile artwork now use small LRUs (64 and 24 entries) in
+`phoenix-profile-ui`, so browsing many profiles no longer keeps every baked bitmap
+for the rest of the session.
+
+The API cache used to keep 96 channels while the UI keeps 32, so the two caps
+are now aligned; `PHX_MSG_CHANNELS=16` halves it again if scrolling history
+back into the API cache is acceptable.
+
+### Heap attribution (`--features memprof`)
+
+`perf` and `heaptrack` are not available here, so `crates/phoenix-base/src/memprof.rs`
+is a built-in allocator wrapper (borrowed from RustCord): live bytes by size
+class, and every allocation ≥128 KiB remembered with a backtrace and its
+thread. It wraps the system allocator and takes precedence over the allocator
+feature, so it measures the default glibc build. `dump()` runs on each idle
+trim, so the log gets a picture every 30 s.
+
+```sh
+CARGO_PROFILE_RELEASE_STRIP=false CARGO_PROFILE_RELEASE_DEBUG=1 \
+  cargo build --release --locked -p phoenix-app --features memprof
+```
+
+Then look for `memprof: live ...` in `~/.cache/discord-phoenix/logs/phoenix.log`.
+Without `STRIP=false`/`DEBUG=1` the frames are unresolved but the thread names
+and size classes still identify the owner.

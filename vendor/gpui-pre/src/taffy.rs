@@ -38,6 +38,9 @@ pub struct TaffyLayoutEngine {
     snap_bases: FxHashMap<LayoutId, Point<f32>>,
     computed_layouts: FxHashSet<LayoutId>,
     layout_bounds_scratch_space: Vec<LayoutId>,
+    /// Largest node count seen in a single frame. Used to release the tree's
+    /// retained storage once the working set shrinks.
+    peak_nodes: usize,
 }
 
 const EXPECT_MESSAGE: &str = "we should avoid taffy layout errors by construction if possible";
@@ -55,11 +58,24 @@ impl TaffyLayoutEngine {
             snap_bases: FxHashMap::default(),
             computed_layouts: FxHashSet::default(),
             layout_bounds_scratch_space: Vec::new(),
+            peak_nodes: 0,
         }
     }
 
     pub fn clear(&mut self) {
-        self.taffy.clear();
+        let node_count = self.taffy.total_node_count();
+        // PHOENIX PATCH (layout shrink): `TaffyTree::clear` keeps the capacity
+        // of its node storage, so one frame that lays out a whole channel can
+        // pin tens of MiB for the session. Once a later frame needs far fewer
+        // nodes, replace the tree to hand that memory back.
+        if self.peak_nodes > 4096 && node_count.saturating_mul(4) < self.peak_nodes {
+            self.taffy = TaffyTree::new();
+            self.taffy.disable_rounding();
+            self.peak_nodes = node_count;
+        } else {
+            self.peak_nodes = self.peak_nodes.max(node_count);
+            self.taffy.clear();
+        }
         self.absolute_layout_bounds.clear();
         self.absolute_outer_origins.clear();
         self.root_origins.clear();

@@ -270,6 +270,8 @@ struct WgpuRendererCore {
     target_format: wgpu::TextureFormat,
     max_texture_size: u32,
     backdrop: Option<crate::backdrop_blur::Blurrer>,
+    /// Shared persistent pipeline cache, used for every pipeline this core creates.
+    pipeline_cache: Option<Arc<wgpu::PipelineCache>>,
 }
 
 /// GPU resources of a windowed renderer. A surface is only ever configured against the
@@ -755,6 +757,7 @@ impl WgpuRendererCore {
         path_sample_count: u32,
         dual_source_blending: bool,
         uses_webgl_instance_data: bool,
+        pipeline_cache: Option<&wgpu::PipelineCache>,
     ) -> WgpuPipelines {
         // Diagnostic guard: verify the device actually has
         // DUAL_SOURCE_BLENDING. We have a crash report (ZED-5G1) where a
@@ -860,7 +863,7 @@ impl WgpuRendererCore {
                     alpha_to_coverage_enabled: false,
                 },
                 multiview_mask: None,
-                cache: None,
+                cache: pipeline_cache,
             })
         };
 
@@ -1181,6 +1184,7 @@ impl WgpuRenderer {
             core.rendering_params.path_sample_count,
             core.dual_source_blending,
             core.uses_webgl_instance_data,
+            core.pipeline_cache.as_deref(),
         );
 
         if let RendererState::Ready { surface, core } = &self.state {
@@ -1335,6 +1339,7 @@ impl WgpuRendererCore {
         let dual_source_blending =
             context.supports_dual_source_blending() && !uses_webgl_instance_data;
         let bind_group_layouts = Self::create_bind_group_layouts(&device, uses_webgl_instance_data);
+        let pipeline_cache = context.pipeline_cache();
         let pipelines = Self::create_pipelines(
             &device,
             &bind_group_layouts,
@@ -1343,7 +1348,11 @@ impl WgpuRendererCore {
             rendering_params.path_sample_count,
             dual_source_blending,
             uses_webgl_instance_data,
+            pipeline_cache.as_deref(),
         );
+        // First launch compiles the shaders; write the result so the next launch
+        // loads it instead of compiling again.
+        context.save_pipeline_cache();
         let atlas_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("atlas_sampler"),
             mag_filter: wgpu::FilterMode::Linear,
@@ -1495,6 +1504,7 @@ impl WgpuRendererCore {
             target_format,
             max_texture_size,
             backdrop: None,
+            pipeline_cache,
         }
     }
 
@@ -1641,8 +1651,15 @@ impl WgpuRendererCore {
         if backdrop_target.is_some() {
             let device = self.resources.device.clone();
             let format = self.target_format;
+            let pipeline_cache = self.pipeline_cache.clone();
             self.backdrop
-                .get_or_insert_with(|| crate::backdrop_blur::Blurrer::new(&device, format))
+                .get_or_insert_with(|| {
+                    crate::backdrop_blur::Blurrer::new(
+                        &device,
+                        format,
+                        pipeline_cache.as_deref(),
+                    )
+                })
                 .begin_frame(&device, scene.backdrop_blurs.len());
         }
 

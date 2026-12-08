@@ -138,13 +138,12 @@ version = "1.10"
 
 [target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies.wgpu]
 version = "30.0.1"
+# Linux ships Vulkan only: no GL/GLES backend is compiled in, so EGL/GLX are
+# never probed and Mesa's GL driver stack cannot be mapped by mistake.
 features = [
     "std",
-    "metal",
-    "gles",
     "vulkan",
     "wgsl",
-    "webgpu",
 ]
 default-features = false
 package = "wgpu"

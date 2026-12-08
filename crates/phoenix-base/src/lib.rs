@@ -1,6 +1,10 @@
+#[cfg(feature = "mimalloc")]
+pub mod alloc;
 pub mod discord_cache;
 pub mod idle;
 pub mod logging;
+#[cfg(feature = "memprof")]
+pub mod memprof;
 pub mod memory;
 pub mod paths;
 pub mod perf;

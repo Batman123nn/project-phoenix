@@ -29,9 +29,13 @@ impl PhoenixApp {
         let ids: Vec<Id> = self.messages.keys().copied().collect();
         for ch in ids {
             let Some(mut entry) = self.messages.remove(&ch) else { continue };
-            entry.rendered = (0..entry.msgs.len())
-                .map(|i| self.render_msg(&entry.msgs[i], i.checked_sub(1).map(|p| &entry.msgs[p])))
-                .collect();
+            // Background channels that dropped `rendered` pick up the new style
+            // when they are next opened; don't re-render the whole cache here.
+            if !entry.needs_render() {
+                entry.rendered = (0..entry.msgs.len())
+                    .map(|i| self.render_msg(&entry.msgs[i], i.checked_sub(1).map(|p| &entry.msgs[p])))
+                    .collect();
+            }
             self.messages.insert(ch, entry);
         }
         self.lists.message_list.remeasure();
@@ -268,6 +272,9 @@ impl ChatActionsHost for PhoenixApp {
     }
     fn ca_insert_history(&mut self, ch: Id, page: Vec<Message>, older: bool, cx: &mut Context<Self>) {
         self.insert_history(ch, page, older, cx);
+    }
+    fn ca_rebuild_rendered(&mut self, ch: Id) {
+        self.rebuild_rendered(ch);
     }
     fn ca_send_optimistic(&mut self, ch: Id, text: String, reply: Option<(Id, bool)>, files: Vec<Upload>, upload: Option<u64>, cx: &mut Context<Self>) -> u64 {
         self.send_optimistic(ch, text, reply, files, upload, cx)

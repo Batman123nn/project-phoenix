@@ -30,8 +30,14 @@ impl ThreadCreateHost for PhoenixApp {
     fn thread_source_preview(&self, channel: Id, msg: Id, cx: &mut Context<Self>) -> Option<AnyElement> {
         let entry = self.messages.get(&channel)?;
         let i = entry.index_of(msg)?;
+        // A background channel may have its pre-rendered markdown dropped.
+        let r = entry
+            .rendered
+            .get(i)
+            .cloned()
+            .unwrap_or_else(|| self.render_msg(&entry.msgs[i], i.checked_sub(1).map(|p| &entry.msgs[p])));
         let entity = cx.entity();
-        Some(crate::ui::chat::message(self, &entity, &entry.msgs[i], &entry.rendered[i], entry, cx).into_any_element())
+        Some(crate::ui::chat::message(self, &entity, &entry.msgs[i], &r, entry, cx).into_any_element())
     }
 }
 

@@ -218,7 +218,7 @@ La liste des salons et la liste des membres sont des `list` GPUI (seules les lig
 
 ## Allocateur mimalloc (01/12, cible 5)
 
-- `discord-phoenix` et l'example `frames` utilisent `mimalloc::MiMalloc` (`default-features = false`, 2 crates de plus : `mimalloc`, `libmimalloc-sys`). Le réglage glibc `mallopt(M_ARENA_MAX, 2)` de `main.rs` est retiré, il ne s'applique plus.
+- Historique : `discord-phoenix` et l'example `frames` ont utilisé `mimalloc::MiMalloc`, puis le build par défaut est revenu à glibc (RSS plus bas ici). `crates/phoenix-base/src/alloc.rs` garde l'allocateur Phoenix (mimalloc 3, purge immédiate) en option `--features mimalloc`. Le réglage glibc `mallopt(M_ARENA_MAX, 1)` est appliqué par `main.rs` pour le build par défaut.
 - Profils Cargo : déjà au maximum utile. `[profile.dev.package."*"]` opt-level 2 sans debug, `[profile.dev]` debug line-tables-only, `dev-fast` (Cranelift, voir DEV_LOOP.md), release LTO fat + codegen-units 1 + panic abort + strip. Rien d'autre retenu sans mesure.
 - Mesure A/B à faire au repos : `~/.cache/frames-system-1d3f20373` (System, int-bin 1d3f20373) contre `int-bin/frames` après merge, même commande hors écran (Xvfb), p50/p95 et RSS.
 

@@ -126,10 +126,15 @@ pub fn poly_with_sequence(pad: u32, sequence: u32) -> u32 {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[repr(C)]
 pub struct CutoutHole {
+    /// Top-left corner of the hole in device pixels.
     pub origin: [f32; 2],
+    /// Width and height of the hole in device pixels.
     pub size: [f32; 2],
+    /// Horizontal corner radius of the hole in device pixels.
     pub radius: f32,
+    /// Vertical corner radius of the hole in device pixels.
     pub radius_y: f32,
+    /// Reserved GPU padding; always zero.
     pub pad: [f32; 2],
 }
 
@@ -165,6 +170,7 @@ impl CutoutHole {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[repr(C)]
 pub struct CutoutSet {
+    /// The holes in this set. A hole with an empty size cuts nothing.
     pub holes: [CutoutHole; 2],
 }
 

@@ -90,7 +90,11 @@ pub(crate) struct Blurrer {
 }
 
 impl Blurrer {
-    pub(crate) fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
+    pub(crate) fn new(
+        device: &wgpu::Device,
+        format: wgpu::TextureFormat,
+        pipeline_cache: Option<&wgpu::PipelineCache>,
+    ) -> Self {
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("backdrop_blur"),
             source: wgpu::ShaderSource::Wgsl(include_str!("shaders_blur.wgsl").into()),
@@ -158,7 +162,7 @@ impl Blurrer {
                 depth_stencil: None,
                 multisample: wgpu::MultisampleState::default(),
                 multiview_mask: None,
-                cache: None,
+                cache: pipeline_cache,
             })
         };
         let blur = pipeline(

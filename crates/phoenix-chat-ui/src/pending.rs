@@ -163,7 +163,9 @@ pub fn take_echo<H: PendingHost>(app: &mut H, m: &Message, cx: &mut Context<H>) 
     };
     PAYLOADS.with(|p| p.borrow_mut().remove(&nonce));
     let Some(mut entry) = take_entry(app, ch) else { return false };
-    entry.rendered[ix] = app.render_message(m, ix.checked_sub(1).map(|p| &entry.msgs[p]));
+    if entry.is_rendered() {
+        entry.rendered[ix] = app.render_message(m, ix.checked_sub(1).map(|p| &entry.msgs[p]));
+    }
     entry.msgs[ix] = m.clone();
     put_entry(app, ch, entry);
     app.record_sent(m);
@@ -179,7 +181,9 @@ fn set_send_state<H: PendingHost>(app: &mut H, ch: Id, id: Id, state: SendState,
     let ix = entry.index_of(id);
     if let Some(ix) = ix {
         entry.msgs[ix].send_state = state;
-        entry.rendered[ix] = app.render_message(&entry.msgs[ix], ix.checked_sub(1).map(|p| &entry.msgs[p]));
+        if entry.is_rendered() {
+            entry.rendered[ix] = app.render_message(&entry.msgs[ix], ix.checked_sub(1).map(|p| &entry.msgs[p]));
+        }
         if app.selected_channel() == Some(ch) {
             rows::refresh(app.message_list(), ix + 1);
         }
@@ -222,9 +226,11 @@ fn insert_system_notice<H: PendingHost>(app: &mut H, ch: Id, at: usize, nonce: u
     };
     let Some(mut entry) = take_entry(app, ch) else { return };
     let at = at.min(entry.msgs.len());
-    let r = app.render_message(&notice, at.checked_sub(1).map(|p| &entry.msgs[p]));
+    let r = entry.is_rendered().then(|| app.render_message(&notice, at.checked_sub(1).map(|p| &entry.msgs[p])));
     entry.msgs.insert(at, notice);
-    entry.rendered.insert(at, r);
+    if let Some(r) = r {
+        entry.rendered.insert(at, r);
+    }
     put_entry(app, ch, entry);
     if app.selected_channel() == Some(ch) {
         rows::insert(app.message_list(), at + 1, 1);

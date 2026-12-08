@@ -4,10 +4,22 @@ use std::sync::Arc;
 
 use phoenix_app::{assets::Assets, backend::Backend, discord_backend::DiscordBackend, mock::MockBackend};
 
+/// Phoenix's allocator: our wrapper around mimalloc 3 with memory-first
+/// settings (`crates/phoenix-base/src/alloc.rs`). Opt-in via `--features mimalloc`;
+/// glibc stays the default because it measured lower RSS on Linux/glibc.
+#[cfg(all(feature = "mimalloc", not(feature = "memprof")))]
 #[global_allocator]
-static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+static GLOBAL_ALLOC: phoenix_base::alloc::PhoenixAlloc = phoenix_base::alloc::PhoenixAlloc;
+
+/// Developer heap attribution (`--features memprof`). Wraps the system
+/// allocator and writes the live size-class picture to the log on each idle
+/// trim. Takes precedence over the default allocator when both are set.
+#[cfg(feature = "memprof")]
+#[global_allocator]
+static GLOBAL_ALLOC: phoenix_base::memprof::Prof = phoenix_base::memprof::Prof;
 
 fn main() {
+    phoenix_app::memory::tune_allocator();
     phoenix_app::logging::init();
     phoenix_app::hwaccel::apply_at_startup();
     let prefs = phoenix_app::ui::settings::LocalPrefs::load();

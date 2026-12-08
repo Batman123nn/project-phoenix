@@ -23,6 +23,19 @@ impl PhoenixApp {
         }
     }
 
+    /// Rebuild the pre-rendered markdown of a channel that had it dropped while
+    /// in the background. No-op when the channel is already rendered.
+    pub(crate) fn rebuild_rendered(&mut self, ch: Id) {
+        if !self.messages.get(&ch).is_some_and(|e| e.needs_render()) {
+            return;
+        }
+        let Some(mut entry) = self.messages.remove(&ch) else { return };
+        entry.rendered = (0..entry.msgs.len())
+            .map(|i| self.render_msg(&entry.msgs[i], i.checked_sub(1).map(|p| &entry.msgs[p])))
+            .collect();
+        self.messages.insert(ch, entry);
+    }
+
     pub(crate) fn insert_history(&mut self, ch: Id, page: Vec<Message>, older: bool, cx: &mut Context<Self>) {
         if !older {
             crate::perf::channel_messages_ready(ch.0, "load");
@@ -40,7 +53,9 @@ impl PhoenixApp {
         } else {
             phoenix_chat_ui::history_cache::merge_live_tail(&mut all, std::mem::take(&mut entry.msgs), |m| m.id);
         }
-        let rendered: Vec<RenderedMessage> = if older {
+        // `older` merges a page in front of the cached messages; if the cached
+        // `rendered` was dropped in the background (empty), render everything.
+        let rendered: Vec<RenderedMessage> = if older && !entry.rendered.is_empty() {
             let mut r: Vec<_> = (0..n.min(all.len()))
                 .map(|i| self.render_msg(&all[i], i.checked_sub(1).map(|p| &all[p])))
                 .collect();
@@ -104,14 +119,24 @@ impl PhoenixApp {
             self.messages.insert(ch, entry);
             return;
         }
-        let r = self.render_msg(&m, entry.msgs.last());
+        // Background channels that had `rendered` dropped stay dropped: skip
+        // rendering until the channel is opened again.
+        let rendered = entry.is_rendered();
+        let r = rendered.then(|| self.render_msg(&m, entry.msgs.last()));
         let (own, ts) = (m.author == self.me.id, m.timestamp);
         entry.msgs.push(m);
-        entry.rendered.push(r);
-        if !selected && entry.msgs.len() > phoenix_chat_ui::history_cache::MAX_BG_CHANNEL_MSGS {
-            let drop_n = entry.msgs.len() - phoenix_chat_ui::history_cache::MAX_BG_CHANNEL_MSGS;
+        if let Some(r) = r {
+            entry.rendered.push(r);
+        }
+        let bg_cap = phoenix_chat_ui::history_cache::max_bg_msgs();
+        if !selected && entry.msgs.len() > bg_cap {
+            let drop_n = entry.msgs.len() - bg_cap;
             entry.msgs.drain(..drop_n);
-            entry.rendered.drain(..drop_n);
+            entry.msgs.shrink_to_fit();
+            if rendered {
+                entry.rendered.drain(..drop_n);
+                entry.rendered.shrink_to_fit();
+            }
             entry.reached_start = false;
         }
         let len = entry.msgs.len();
@@ -130,7 +155,9 @@ impl PhoenixApp {
         let ch = m.channel;
         let Some(mut entry) = self.messages.remove(&ch) else { return };
         if let Some(ix) = entry.index_of(m.id) {
-            entry.rendered[ix] = self.render_msg(&m, ix.checked_sub(1).map(|p| &entry.msgs[p]));
+            if entry.is_rendered() {
+                entry.rendered[ix] = self.render_msg(&m, ix.checked_sub(1).map(|p| &entry.msgs[p]));
+            }
             entry.msgs[ix] = m;
             if self.sel.channel == Some(ch) {
                 ui::chat::rows::refresh(&self.lists.message_list, ix + 1);
