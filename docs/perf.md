@@ -22,7 +22,6 @@ process start> <event> [<duration>ms]` on stderr:
 | `messages_cache_fresh` / `messages_cache_stale` | page served from the message cache |
 | `channel_messages_ready[load\|memory]` | channel opened → messages in app state |
 | `channel_switch_frame` | channel opened → first frame rendered with them (only frames where the open channel has its page) |
-| `page_layout_bg` | first, older or refreshed page laid out on a `phoenix-layout` thread |
 | `snapshot_applied` / `ready_applied` | now also give the time spent applying it on the UI thread |
 | `media_disk` / `media_net` | avatar / emoji / attachment GET, disk cache hit or network |
 
@@ -654,6 +653,23 @@ in one heap instead of leaving a second arena's live pages behind.
 `PHX_ARENA_MAX=2` restores the old per-thread behaviour for an A/B.
 `malloc_trim` runs on the idle trimmer (`PHX_TRIM_SECS`).
 
+Settled A/B, same mock `frames 2000` run, dev build: the default glibc tuning
+(`MALLOC_ARENA_MAX=1`) against the Phoenix allocator (`--features mimalloc`,
+mimalloc 3 with its defaults). The harness does not run the app's idle trimmer,
+so each run ends with one explicit trim, `malloc_trim(0)` for glibc and
+`mi_collect` for mimalloc, exactly what the app does every `PHX_TRIM_SECS`:
+
+| allocator | RSS after load | RSS after idle trim | idle p50 | wheel p50 | fast p50 |
+|---|---|---|---|---|---|
+| glibc, `M_ARENA_MAX=1` | **607 MB** | **664 MB** | 17.4 ms | 36.8 ms | 32.0 ms |
+| Phoenix allocator (mimalloc 3, purge 0, commit on demand) | 637 MB | 703 MB | **16.7 ms** | **35.6 ms** | **29.0 ms** |
+
+Both release their idle heap (glibc ends at 784 MB and mimalloc at 718 MB
+without the explicit trim), but glibc settles 39 MB lower. mimalloc keeps more
+per-thread and segment state and does not return most of it even with immediate
+purge. The timings are inside run-to-run noise on this machine, so there is no
+throughput reason to switch either way.
+
 ### Phoenix allocator (opt-in / musl)
 
 `crates/phoenix-base/src/alloc.rs` is our global allocator: a small wrapper
@@ -664,9 +680,9 @@ page memory is committed on first touch (`mi_option_page_commit_on_demand =
 segments left by exited threads. This is not a from-scratch malloc: correctness
 for every size, alignment, thread and realloc case is what mimalloc is for.
 
-It is **opt-in** because mimalloc measured higher RSS than glibc on Linux/glibc
-in this app; use it for A/B or for musl targets where glibc `mallopt`/`malloc_trim`
-are unavailable.
+It stays **opt-in**: in the settled A/B above it ends 39 MB higher than glibc
+here, so the default Linux build keeps glibc. Use it for A/B and for musl
+targets where glibc `mallopt`/`malloc_trim` are unavailable.
 
 ```sh
 cargo build --release --locked -p phoenix-app                       # glibc default
@@ -683,18 +699,40 @@ tune it at runtime.
 The table above measured mimalloc 2 through `LD_PRELOAD` before these settings
 existed; it is kept as history, not as the current comparison.
 
-### Background channels keep messages, not rendered markdown
+### Rendered markdown is built on demand
 
-`rendered` (parsed markdown, block layout, reply previews) costs most of the
-per-message heap. Only the channel on screen and the most recently viewed ones
-(current + the 8 newest, plus the open split thread and detached windows) need
-it. `history_cache::trim` clears `rendered` for older channels and keeps the raw
-`msgs`; `ChannelMessages::needs_render` marks them and they are rebuilt when
-opened (`rebuild_rendered` in `phoenix-app/src/app/history.rs`, called from
-`open_channel_chat`, `open_thread` and `insert_older`). Edits, deletes and live
-messages on a background channel update `msgs` only, so nothing re-renders until
-you look at it. The message caps stay at 32 channels and 200 background
-messages, and all three thresholds are runtime-tunable.
+`RenderedMessage` (parsed blocks, block layout, reply previews) costs most of
+the per-message heap. `ChannelMessages` now keeps only `msgs`; a row is
+rendered when the list asks for it and kept in a thread-local LRU
+(`phoenix-chat-ui/src/rendered.rs`) keyed by `(channel, message)`, 512 rows by
+default (`PHX_RENDERED_ROWS`). The cache hands out `Rc<RenderedMessage>` so a
+frame does not clone the blocks, is cleared when the theme generation changes,
+and drops a channel's rows when that history is trimmed or evicted. Edits,
+deletes and pending-message echoes invalidate only the rows they touch. The old
+`RenderedMessage::parsed` AST copy is gone; accessibility text is built from the
+rendered blocks.
+
+Memory therefore tracks the rows seen and recently visible, not the whole
+history: 2000 loaded messages no longer pin 2000 rendered rows. The message caps
+stay at 32 channels and 200 background messages; the 8 most recent non-active
+channels keep their full message history.
+
+The same mock `frames 2000` run before and after, dev build, counting mimalloc
+2 allocator (compare rows only; timings are noisy and absolute values are not
+release numbers):
+
+| run | RSS after load | RSS end | idle p50 | wheel p50 | cached wheel p50 | fast p50 |
+|---|---|---|---|---|---|---|
+| rendered rows kept per channel | 719 MB | **747 MB** | **13.6 ms** | **29.6 ms** | 14.2 ms | **26.6 ms** |
+| on demand, `PHX_RENDERED_ROWS=512` | **697 MB** | 755 MB | 15.7 ms | 30.5 ms | **13.6 ms** | 31.5 ms |
+| on demand, `PHX_RENDERED_ROWS=256` | 699 MB | 772 MB | 20.5 ms | 33.6 ms | 14.0 ms | 27.4 ms |
+
+512 rows stays the default. It saves 22 MiB once 2000 messages are loaded, but
+the first uninterrupted pass over that history parses what used to be parsed at
+load time: the end-of-run RSS is 8 MB higher and fast scrolling is about 5 ms
+slower per frame. A 256-row cap is worse, because scrolling back evicts and
+re-parses rows. Normal use revisits far fewer than 2000 rows between edits or
+channel evictions, so it pays this cost once instead of pinning every row.
 
 ### Runtime memory knobs
 
@@ -711,12 +749,14 @@ rebuild:
 | `PHX_MI_AGGRESSIVE` | off | `1` makes idle trim use `mi_collect(true)` for lower RSS at a small CPU cost. |
 | `PHX_HISTORY_CHANNELS` | `32` | in-memory channel histories kept by the UI (LRU). |
 | `PHX_BG_MSG_CAP` | `200` | messages kept for background channels. |
-| `PHX_FULL_HISTORY_CHANNELS` | `8` | most recent non-active channels that keep rendered markdown. |
+| `PHX_FULL_HISTORY_CHANNELS` | `8` | most recent non-active channels that keep their full message history. |
+| `PHX_RENDERED_ROWS` | `512` | rendered rows kept in the on-demand LRU per UI thread. |
 | `PHX_MSG_CHANNELS` | `32` | channels whose messages stay in the API cache (matches the UI history LRU). |
 | `PHX_MSG_CAP` | `200` | messages kept per cached channel. |
 | `PHX_IMAGE_BUDGET_MB` | `80` | shared decoded-image LRU. |
 | `PHX_IMAGE_RECENT_MB` | `120` | extra allowance for recent channels. |
-| `PHX_TRIM_SECS` | `30` | idle `malloc_trim` interval; `0` disables it. |
+| `PHX_IMAGE_HOT_MB` | `32` | decoded images kept while the window is idle. |
+| `PHX_TRIM_SECS` | `30` | idle trim interval (`malloc_trim` for glibc, `mi_collect` for the Phoenix allocator); `0` disables it. |
 
 Profile banners and faded profile artwork now use small LRUs (64 and 24 entries) in
 `phoenix-profile-ui`, so browsing many profiles no longer keeps every baked bitmap

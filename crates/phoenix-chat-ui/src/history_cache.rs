@@ -18,7 +18,11 @@ pub fn local_only(e: &ChannelMessages) -> bool {
 pub fn unload_left(messages: &mut HashMap<Id, ChannelMessages>, shown: &[Id], reloadable: impl Fn(Id, &ChannelMessages) -> bool) {
     let previous = messages.iter().filter(|(k, _)| !shown.contains(k)).max_by_key(|(_, e)| e.last_used).map(|(k, _)| *k);
     messages.retain(|k, e| {
-        shown.contains(k) || Some(*k) == previous || e.loading || e.detached || !e.loaded_once || local_only(e) || !reloadable(*k, e)
+        let keep = shown.contains(k) || Some(*k) == previous || e.loading || e.detached || !e.loaded_once || local_only(e) || !reloadable(*k, e);
+        if !keep {
+            crate::rendered::invalidate_channel(*k);
+        }
+        keep
     });
 }
 
@@ -52,6 +56,7 @@ pub fn trim(messages: &mut HashMap<Id, ChannelMessages>, current: Id, open_threa
             .map(|(k, _)| *k);
         if let Some(old) = evict {
             messages.remove(&old);
+            crate::rendered::invalidate_channel(old);
         }
     }
     trim_old_histories(messages, protected);
@@ -71,15 +76,12 @@ fn trim_old_histories(messages: &mut HashMap<Id, ChannelMessages>, protected: im
         if keep {
             continue;
         }
-        if !e.rendered.is_empty() {
-            e.rendered.clear();
-            e.rendered.shrink_to_fit();
-        }
         if e.msgs.len() > bg_cap {
             let drop_n = e.msgs.len() - bg_cap;
             e.msgs.drain(..drop_n);
             e.msgs.shrink_to_fit();
             e.reached_start = false;
+            crate::rendered::invalidate_channel(*k);
         }
     }
 }

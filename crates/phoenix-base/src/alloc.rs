@@ -31,7 +31,7 @@ unsafe impl GlobalAlloc for PhoenixAlloc {
 
     #[inline]
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
-        // SAFETY: `ptr` came from this allocator and `new_size` is the new
+        // SAFETY: `ptr` came from this allocator and `new_size` is the new size.
         unsafe { mi::mi_realloc_aligned(ptr as *mut c_void, new_size, layout.align()) as *mut u8 }
     }
 }

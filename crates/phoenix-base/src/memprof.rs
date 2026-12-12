@@ -64,12 +64,14 @@ fn untrack(ptr: *mut u8, size: usize) {
 
 unsafe impl GlobalAlloc for Prof {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        // SAFETY: `layout` is a valid allocation request.
         let p = unsafe { System.alloc(layout) };
         track(p, layout.size());
         p
     }
 
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
+        // SAFETY: `layout` is a valid allocation request.
         let p = unsafe { System.alloc_zeroed(layout) };
         track(p, layout.size());
         p
@@ -77,11 +79,13 @@ unsafe impl GlobalAlloc for Prof {
 
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
         untrack(ptr, layout.size());
+        // SAFETY: `ptr` was allocated by `System` with this `layout`.
         unsafe { System.dealloc(ptr, layout) };
     }
 
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
         untrack(ptr, layout.size());
+        // SAFETY: `ptr` was allocated by `System` with `layout` and `new_size` is its new size.
         let p = unsafe { System.realloc(ptr, layout, new_size) };
         track(p, new_size);
         p
