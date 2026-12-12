@@ -35,6 +35,14 @@ pub struct ChannelMessages {
 }
 
 impl ChannelMessages {
+    pub fn needs_render(&self) -> bool {
+        self.rendered.is_empty() && !self.msgs.is_empty()
+    }
+
+    pub fn is_rendered(&self) -> bool {
+        self.rendered.len() == self.msgs.len()
+    }
+
     pub fn index_of(&self, id: Id) -> Option<usize> {
         match self.msgs.binary_search_by_key(&id.0, |m| m.id.0) {
             Ok(i) if self.msgs[i].id == id => Some(i),
@@ -540,8 +548,11 @@ pub fn load_older<H: HistoryHost>(app: &mut H, cx: &mut Context<H>) {
     app.history_entry(id).loading = true;
     let fut = app.history_backend().load_messages(id, before, 50);
     cx.spawn(async move |this, cx| {
-        let msgs = fut.await.unwrap_or_default();
-        let laid = if msgs.is_empty() { Some((msgs, Vec::new())) } else { layout(&this, cx, msgs).await };
+        let laid = match fut.await {
+            Ok(msgs) if msgs.is_empty() => Some((msgs, Vec::new())),
+            Ok(msgs) => layout(&this, cx, msgs).await,
+            Err(_) => None,
+        };
         let _ = this.update(cx, |a, cx| match laid {
             Some((msgs, rendered)) => insert_older(a, id, msgs, rendered, cx),
             None => {
@@ -557,6 +568,15 @@ pub fn load_older<H: HistoryHost>(app: &mut H, cx: &mut Context<H>) {
 fn insert_older<H: HistoryHost>(app: &mut H, ch: Id, page: Vec<Message>, mut rendered: Vec<RenderedMessage>, cx: &mut Context<H>) {
     if app.history(ch).is_none() {
         return;
+    }
+    let n = app.history(ch).map_or(0, |e| e.msgs.len());
+    if app.history(ch).is_some_and(|e| e.needs_render()) {
+        let mut rebuilt = Vec::with_capacity(n);
+        for i in 0..n {
+            let entry = app.history(ch).expect("checked above");
+            rebuilt.push(app.render_row(&entry.msgs[i], i.checked_sub(1).map(|p| &entry.msgs[p])));
+        }
+        app.history_entry(ch).rendered = rebuilt;
     }
     let off = app.utc_offset();
     let entry = app.history_entry(ch);
@@ -582,6 +602,7 @@ fn insert_older<H: HistoryHost>(app: &mut H, ch: Id, page: Vec<Message>, mut ren
     }
     app.resume_pending_jump(ch, cx);
     cx.notify();
+    phoenix_base::memory::release_soon();
 }
 
 fn insert_first_page<H: HistoryHost>(app: &mut H, ch: Id, page: Vec<Message>, rendered: Vec<RenderedMessage>, cx: &mut Context<H>) {

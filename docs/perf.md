@@ -564,7 +564,9 @@ list (measure across frames) or the message list, so it is left for later.
 ### Fixes and their effect (8d6829b8, 5c2a9cd0, eb8c7993)
 
 1. `memory.rs`: `malloc_trim(0)` on a background thread 2 s after a server or channel
-   switch and every 90 s (1–53 ms per call, `PHX_TIMINGS` event `malloc_trim`). A fixed
+   switch, 2 s after the window loses focus, and every 30 s while idle
+   (`PHX_TRIM_SECS` overrides the interval, `0` disables it; 1–53 ms per call,
+   `PHX_TIMINGS` event `malloc_trim`). A fixed
    `M_MMAP_THRESHOLD` was tried first and reverted: it sent every large per-frame buffer
    through mmap/munmap and made frames several times slower.
 2. `media/lru.rs`: the root view provides one shared LRU (192 MiB of decoded pixels) to
@@ -643,8 +645,101 @@ Allocators, same `int-bin/frames 2000` run under `phoenix-nice`, one after the o
 
 | allocator | RSS after load | RSS end | idle p50 | hover p50 / p95 | guild switch p50 / p95 |
 |---|---|---|---|---|---|
-| glibc, 2 arenas (shipping) | 461 MB | **519 MB** | 15.7 ms | **15.8 / 33.4 ms** | **46.7 / 278 ms** |
+| glibc, 2 arenas (old default) | 461 MB | **519 MB** | 15.7 ms | **15.8 / 33.4 ms** | **46.7 / 278 ms** |
 | mimalloc 2 (`LD_PRELOAD`, built from `libmimalloc-sys` 0.1.49) | 479 MB | 557 MB | 23.8 ms | 20.6 / 46.6 ms | 109 / 388 ms |
 | jemalloc 5 (Debian) | 450 MB | 543 MB | 28.2 ms | 17.2 / 36.4 ms | 56.3 / 346 ms |
 
-glibc with two arenas stays: lowest RSS at the end and the fastest frames. mimalloc is not added.
+glibc with a single arena is the default on Linux/glibc: it keeps all allocations
+in one heap instead of leaving a second arena's live pages behind.
+`PHX_ARENA_MAX=2` restores the old per-thread behaviour for an A/B.
+`malloc_trim` runs on the idle trimmer (`PHX_TRIM_SECS`).
+
+### Phoenix allocator (opt-in / musl)
+
+`crates/phoenix-base/src/alloc.rs` is our global allocator: a small wrapper
+around mimalloc 3 whose defaults are chosen for resident memory, not
+throughput. Freed pages are purged immediately (`mi_option_purge_delay = 0`),
+page memory is committed on first touch (`mi_option_page_commit_on_demand =
+1`), and the idle trimmer calls `mi_collect`, which also returns abandoned
+segments left by exited threads. This is not a from-scratch malloc: correctness
+for every size, alignment, thread and realloc case is what mimalloc is for.
+
+It is **opt-in** because mimalloc measured higher RSS than glibc on Linux/glibc
+in this app; use it for A/B or for musl targets where glibc `mallopt`/`malloc_trim`
+are unavailable.
+
+```sh
+cargo build --release --locked -p phoenix-app                       # glibc default
+cargo build --release --locked -p phoenix-app --features mimalloc   # Phoenix allocator
+```
+
+Do **not** test mimalloc with `LD_PRELOAD` on this binary: glibc's internal
+allocations (not interposed) are then freed by mimalloc, and libstdc++ crashes
+in `newlocale` at start-up. Phoenix installs it as Rust's global allocator
+instead. `PHX_MI_PURGE_DELAY`, `PHX_MI_COMMIT_ON_DEMAND`,
+`PHX_MI_RECLAIM_ON_FREE`, `PHX_MI_VISIT_ABANDONED` and `PHX_MI_AGGRESSIVE`
+tune it at runtime.
+
+The table above measured mimalloc 2 through `LD_PRELOAD` before these settings
+existed; it is kept as history, not as the current comparison.
+
+### Background channels keep messages, not rendered markdown
+
+`rendered` (parsed markdown, block layout, reply previews) costs most of the
+per-message heap. Only the channel on screen and the most recently viewed ones
+(current + the 8 newest, plus the open split thread and detached windows) need
+it. `history_cache::trim` clears `rendered` for older channels and keeps the raw
+`msgs`; `ChannelMessages::needs_render` marks them and they are rebuilt when
+opened (`rebuild_rendered` in `phoenix-app/src/app/history.rs`, called from
+`open_channel_chat`, `open_thread` and `insert_older`). Edits, deletes and live
+messages on a background channel update `msgs` only, so nothing re-renders until
+you look at it. The message caps stay at 32 channels and 200 background
+messages, and all three thresholds are runtime-tunable.
+
+### Runtime memory knobs
+
+All of these are read once at start-up, so they can be A/B tested without a
+rebuild:
+
+| variable | default | effect |
+|---|---|---|
+| `PHX_ARENA_MAX` | `1` | glibc arenas for the default build. `1` removes the second arena's heap (tens of MiB) at the cost of lock contention; `2` restores per-thread arenas. |
+| `PHX_MI_PURGE_DELAY` | `0` | mimalloc purge delay in ms; `0` returns freed pages at once, `-1` keeps them. |
+| `PHX_MI_COMMIT_ON_DEMAND` | `1` | mimalloc commits page memory on first touch instead of eagerly. |
+| `PHX_MI_RECLAIM_ON_FREE` | `1` | let a free reclaim an abandoned page owned by another thread. |
+| `PHX_MI_VISIT_ABANDONED` | `1` | let a collect visit exited threads' heaps so their segments return. |
+| `PHX_MI_AGGRESSIVE` | off | `1` makes idle trim use `mi_collect(true)` for lower RSS at a small CPU cost. |
+| `PHX_HISTORY_CHANNELS` | `32` | in-memory channel histories kept by the UI (LRU). |
+| `PHX_BG_MSG_CAP` | `200` | messages kept for background channels. |
+| `PHX_FULL_HISTORY_CHANNELS` | `8` | most recent non-active channels that keep rendered markdown. |
+| `PHX_MSG_CHANNELS` | `32` | channels whose messages stay in the API cache (matches the UI history LRU). |
+| `PHX_MSG_CAP` | `200` | messages kept per cached channel. |
+| `PHX_IMAGE_BUDGET_MB` | `80` | shared decoded-image LRU. |
+| `PHX_IMAGE_RECENT_MB` | `120` | extra allowance for recent channels. |
+| `PHX_TRIM_SECS` | `30` | idle `malloc_trim` interval; `0` disables it. |
+
+Profile banners and faded profile artwork now use small LRUs (64 and 24 entries) in
+`phoenix-profile-ui`, so browsing many profiles no longer keeps every baked bitmap
+for the rest of the session.
+
+The API cache used to keep 96 channels while the UI keeps 32, so the two caps
+are now aligned; `PHX_MSG_CHANNELS=16` halves it again if refetching history
+back into the API cache is acceptable.
+
+### Heap attribution (`--features memprof`)
+
+`perf` and `heaptrack` are not available here, so `crates/phoenix-base/src/memprof.rs`
+is a built-in allocator wrapper (borrowed from RustCord): live bytes by size
+class, and every allocation ≥128 KiB remembered with a backtrace and its
+thread. It wraps the system allocator and takes precedence over the allocator
+feature, so it measures the default glibc build. `dump()` runs on each idle
+trim, so the log gets a picture every 30 s.
+
+```sh
+CARGO_PROFILE_RELEASE_STRIP=false CARGO_PROFILE_RELEASE_DEBUG=1 \
+  cargo build --release --locked -p phoenix-app --features memprof
+```
+
+Then look for `memprof: live ...` in `~/.cache/discord-phoenix/logs/phoenix.log`.
+Without `STRIP=false`/`DEBUG=1` the frames are unresolved but the thread names
+and size classes still identify the owner.
