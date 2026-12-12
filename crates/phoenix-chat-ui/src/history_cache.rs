@@ -7,7 +7,7 @@ use crate::history::ChannelMessages;
 
 const MAX_CACHED_CHANNELS: usize = 32;
 pub const MAX_BG_CHANNEL_MSGS: usize = 200;
-const FULL_HISTORY_CHANNELS: usize = 8;
+const FULL_HISTORY_CHANNELS: usize = 2;
 
 pub const PAGE_LEN: usize = 50;
 

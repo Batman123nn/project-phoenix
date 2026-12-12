@@ -129,9 +129,9 @@ why idle CPU stays near zero.
 
 - **Bounded chat image cache** (`media/lru.rs`). GPUI's default `img()` keeps every decoded
   image and its texture for the life of the window. Chat attachments and embeds now go
-  through an LRU with an 80 MiB budget of decoded pixels, plus a 120 MiB allowance while
+  through an LRU with a 32 MiB budget of decoded pixels, plus a 16 MiB allowance while
   recent channels are on screen. Images drawn in the last frames of a recent context are
-  never evicted, and the idle sweep compresses the rest to ~32 MiB of hot decoded frames.
+  never evicted, and the idle sweep compresses the rest to ~16 MiB of hot decoded frames.
   Images are requested from Discord's media proxy at 2× their display size, and GPUI decodes
   them on its background executor, never on the UI thread.
 - **Embed markdown is parsed once.** Embed descriptions and field values used to be parsed and

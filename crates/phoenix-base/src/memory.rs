@@ -92,6 +92,7 @@ fn run() {
         drop(due);
         let t0 = Instant::now();
         trim();
+        trim_font_pages();
         crate::perf::span("malloc_trim", t0);
         #[cfg(feature = "memprof")]
         crate::memprof::dump();
@@ -131,6 +132,48 @@ pub fn map_file(path: &std::path::Path) -> Option<&'static [u8]> {
 pub fn map_file(_: &std::path::Path) -> Option<&'static [u8]> {
     None
 }
+
+#[cfg(target_os = "linux")]
+pub fn trim_font_pages() {
+    use std::sync::OnceLock;
+    const EXT: [&str; 8] = ["ttf", "ttc", "otf", "otc", "pfb", "pcf", "woff", "woff2"];
+    static OFF: OnceLock<bool> = OnceLock::new();
+    if *OFF.get_or_init(|| std::env::var_os("PHX_KEEP_FONT_PAGES").is_some()) {
+        return;
+    }
+    let Ok(maps) = std::fs::read_to_string("/proc/self/maps") else { return };
+    for line in maps.lines() {
+        let mut fields = line.split_whitespace();
+        let Some(range) = fields.next() else { continue };
+        let Some(perms) = fields.next() else { continue };
+        if !perms.starts_with('r') || fields.nth(2).is_none() {
+            continue;
+        }
+        let Some((start, end)) = range.split_once('-') else { continue };
+        let Some(rest) = fields.next() else { continue };
+        let mut path = rest.to_string();
+        for more in fields {
+            path.push(' ');
+            path.push_str(more);
+        }
+        if !path.contains('/') {
+            continue;
+        }
+        let Some(ext) = path.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()) else { continue };
+        if !EXT.contains(&ext.as_str()) {
+            continue;
+        }
+        let (Ok(start), Ok(end)) = (usize::from_str_radix(start, 16), usize::from_str_radix(end, 16)) else { continue };
+        // SAFETY: the range comes from this process's own mapping table; dropping the resident pages of a read-only
+        // private file mapping only makes the next access read them from the file again.
+        unsafe {
+            libc::madvise(start as *mut libc::c_void, end.saturating_sub(start), libc::MADV_DONTNEED);
+        }
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn trim_font_pages() {}
 
 #[cfg(all(any(feature = "memprof", not(feature = "mimalloc")), not(all(target_os = "linux", target_env = "gnu"))))]
 fn trim() {}

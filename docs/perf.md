@@ -619,6 +619,36 @@ Changes:
 2. **Tighter profile effect streaming (`ui/profile_fx.rs`)**: reduced `AHEAD` buffer from 4 to 2 frames per active layer, capped `streams` (4), `bytes` (8) and metadata caches (128) with `cx.drop_image` on stream eviction, and routed profile frame `img()` calls through `media::lru::cached`.
 3. **Deferred popouts & modals in `LruImageCache` (`media/lru.rs` + popout/modal call sites)**: added `lru::deferred` and `lru::deferred_full` so images rendered inside `gpui::deferred(...)` layers (modals, settings, boost layer, pickers, profile toolbar, context menus, autocomplete, voice/quest/burst popouts) use the shared LRU cache instead of GPUI's unbounded asset cache.
 
+## Font mappings and live RSS (2026-12-12)
+
+GPUI's text system loads every system font with fontdb and mmaps each face. On
+this machine fontconfig lists 1,177 font files; only pages touched by shaping
+are resident, but after text that needs the CJK fallbacks the mapped font pages
+reached 175 MB. They are clean, private, file-backed pages, so they can be
+dropped without invalidating the mapping. `memory::trim_font_pages` reads
+`/proc/self/maps` and calls `madvise(MADV_DONTNEED)` on read-only
+`.ttf/.ttc/.otf/.otc/.pfb/.pcf/.woff/.woff2` mappings from the idle trimmer and
+after font extraction; the next shaping faults them back from the file.
+
+Live release process, real account, `/proc/<pid>/smaps`:
+
+| | before (`1502f026`) | after |
+|---|---|---|
+| RSS | 569–605 MB | 327–428 MB |
+| USS | 565 MB | 340–370 MB |
+| anonymous | 198–235 MB | 136–167 MB |
+| file-backed | 367 MB | 184–268 MB |
+| `[heap]` | 177 MB | 114–119 MB |
+| mapped font pages | 175 MB | 0 MB |
+
+The before process had been browsing; the after numbers are four fresh starts
+over 75–125 s. The spread is the GPU driver's file-backed pages, which vary
+between 109 and 167 MB as shader code is faulted in; the app-owned heap is
+stable at 114–119 MB. `PHX_KEEP_FONT_PAGES=1` disables the font trim for an
+A/B. The heap profile of the after build (`--features memprof`) shows 85 MB
+live: 54 MB in 113 allocations ≥128 KiB (39 MB on the image-decode worker,
+bounded by the 32 + 16 MiB image LRU) and 31 MB in small allocations.
+
 ## Memory split and allocator choice (2026-11-29)
 
 Live release process (9d6de98cf, real account, `/proc/<pid>/smaps`): RSS 424 MB, peak (VmHWM) 479 MB. Anonymous 254 MB (main heap 141 MB, the second glibc arena 65 MB, other anonymous 30 MB), file backed 180 MB (binary 64 MB, NVIDIA libraries 65 MB, fonts under 10 MB, all mapped and shared). 37 threads, `MALLOC_ARENA_MAX` already 2 (`main.rs`).
@@ -714,7 +744,7 @@ rendered blocks.
 
 Memory therefore tracks the rows seen and recently visible, not the whole
 history: 2000 loaded messages no longer pin 2000 rendered rows. The message caps
-stay at 32 channels and 200 background messages; the 8 most recent non-active
+stay at 32 channels and 200 background messages; the 2 most recent non-active
 channels keep their full message history.
 
 The same mock `frames 2000` run before and after, dev build, counting mimalloc
@@ -749,13 +779,14 @@ rebuild:
 | `PHX_MI_AGGRESSIVE` | off | `1` makes idle trim use `mi_collect(true)` for lower RSS at a small CPU cost. |
 | `PHX_HISTORY_CHANNELS` | `32` | in-memory channel histories kept by the UI (LRU). |
 | `PHX_BG_MSG_CAP` | `200` | messages kept for background channels. |
-| `PHX_FULL_HISTORY_CHANNELS` | `8` | most recent non-active channels that keep their full message history. |
+| `PHX_FULL_HISTORY_CHANNELS` | `2` | most recent non-active channels that keep their full message history. |
 | `PHX_RENDERED_ROWS` | `512` | rendered rows kept in the on-demand LRU per UI thread. |
 | `PHX_MSG_CHANNELS` | `32` | channels whose messages stay in the API cache (matches the UI history LRU). |
 | `PHX_MSG_CAP` | `200` | messages kept per cached channel. |
-| `PHX_IMAGE_BUDGET_MB` | `80` | shared decoded-image LRU. |
-| `PHX_IMAGE_RECENT_MB` | `120` | extra allowance for recent channels. |
-| `PHX_IMAGE_HOT_MB` | `32` | decoded images kept while the window is idle. |
+| `PHX_IMAGE_BUDGET_MB` | `32` | shared decoded-image LRU. |
+| `PHX_IMAGE_RECENT_MB` | `16` | extra allowance for recent channels. |
+| `PHX_IMAGE_HOT_MB` | `16` | decoded images kept while the window is idle. |
+| `PHX_KEEP_FONT_PAGES` | off | set to keep mmapped font pages resident instead of dropping them on idle. |
 | `PHX_TRIM_SECS` | `30` | idle trim interval (`malloc_trim` for glibc, `mi_collect` for the Phoenix allocator); `0` disables it. |
 
 Profile banners and faded profile artwork now use small LRUs (64 and 24 entries) in

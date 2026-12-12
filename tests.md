@@ -1,5 +1,18 @@
 # Tests
 
+Live release, real account.
+
+## Live memory
+
+| Test | Before | After |
+|---|---|---|
+| RSS | 569–605 MB | 327–428 MB |
+| USS | 565 MB | 340–370 MB |
+| Anonymous | 198–235 MB | 136–167 MB |
+| File-backed | 367 MB | 184–268 MB |
+| Heap | 177 MB | 114–119 MB |
+| Mapped font pages | 175 MB | 0 MB |
+
 `frames 2000`, mock backend, dev build.
 
 ## Rendered rows on demand
