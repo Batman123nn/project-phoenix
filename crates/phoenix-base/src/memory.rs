@@ -27,6 +27,7 @@ fn trimmer() -> &'static Trimmer {
             .name("phoenix-trim".into())
             .stack_size(64 * 1024)
             .spawn(run)
+            .map_err(|e| tracing::warn!("memory: trimmer thread did not start, memory is only freed by the allocator itself: {e}"))
             .ok();
         Trimmer { due: Mutex::new(None), wake: Condvar::new() }
     })
@@ -37,6 +38,17 @@ pub fn init() {
 }
 
 pub fn tune_allocator() {
+    // Distributions that set transparent huge pages to `always` (CachyOS, Arch kernels with
+    // some configs) back every large anonymous range in 2 MiB pages, and a 2 MiB page stays
+    // resident while any byte of it is used. mimalloc's own switch is read in its constructor,
+    // before `main`, so the process-wide prctl is what actually takes effect here.
+    #[cfg(target_os = "linux")]
+    if !std::env::var("PHX_ALLOW_THP").is_ok_and(|v| v == "1") {
+        // SAFETY: PR_SET_THP_DISABLE only changes how this process's future page faults are backed.
+        unsafe {
+            libc::prctl(libc::PR_SET_THP_DISABLE, 1 as libc::c_ulong, 0 as libc::c_ulong, 0 as libc::c_ulong, 0 as libc::c_ulong);
+        }
+    }
     #[cfg(all(feature = "mimalloc", not(feature = "memprof")))]
     crate::alloc::init();
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
@@ -46,7 +58,7 @@ pub fn tune_allocator() {
             .and_then(|v| v.parse::<libc::c_int>().ok())
             .filter(|n| *n >= 1)
             .unwrap_or(1);
-        // SAFETY: `mallopt` only changes allocator tuning, before other threads start.
+        // SAFETY: `mallopt` only changes allocator tuning; `main` calls this before starting threads.
         unsafe {
             libc::mallopt(libc::M_ARENA_MAX, arenas);
         }
@@ -56,7 +68,7 @@ pub fn tune_allocator() {
 pub fn release_soon() {
     let t = trimmer();
     let Ok(mut due) = t.due.lock() else { return };
-    *due = Some(Instant::now() + SETTLE);
+    due.get_or_insert_with(|| Instant::now() + SETTLE);
     t.wake.notify_one();
 }
 
@@ -92,8 +104,10 @@ fn run() {
         drop(due);
         let t0 = Instant::now();
         trim();
-        trim_font_pages();
         crate::perf::span("malloc_trim", t0);
+        let t0 = Instant::now();
+        trim_font_pages();
+        crate::perf::span("font_trim", t0);
         #[cfg(feature = "memprof")]
         crate::memprof::dump();
         last = Instant::now();
@@ -103,6 +117,13 @@ fn run() {
 #[cfg(all(feature = "mimalloc", not(feature = "memprof")))]
 fn trim() {
     crate::alloc::trim();
+    // The C libraries (GPU driver, fontconfig, Wayland, D-Bus) still allocate through glibc,
+    // which keeps what they free; mimalloc's collect never reaches those pages.
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    // SAFETY: malloc_trim only returns free heap pages to the kernel.
+    unsafe {
+        libc::malloc_trim(0);
+    }
 }
 
 #[cfg(all(any(feature = "memprof", not(feature = "mimalloc")), target_os = "linux", target_env = "gnu"))]
@@ -124,6 +145,9 @@ pub fn map_file(path: &std::path::Path) -> Option<&'static [u8]> {
         if ptr == libc::MAP_FAILED {
             return None;
         }
+        if let Ok(mut maps) = font_maps().lock() {
+            maps.push((ptr as usize, len));
+        }
         Some(std::slice::from_raw_parts(ptr.cast::<u8>(), len))
     }
 }
@@ -134,40 +158,23 @@ pub fn map_file(_: &std::path::Path) -> Option<&'static [u8]> {
 }
 
 #[cfg(target_os = "linux")]
+fn font_maps() -> &'static Mutex<Vec<(usize, usize)>> {
+    static MAPS: OnceLock<Mutex<Vec<(usize, usize)>>> = OnceLock::new();
+    MAPS.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+#[cfg(target_os = "linux")]
 pub fn trim_font_pages() {
-    use std::sync::OnceLock;
-    const EXT: [&str; 8] = ["ttf", "ttc", "otf", "otc", "pfb", "pcf", "woff", "woff2"];
     static OFF: OnceLock<bool> = OnceLock::new();
     if *OFF.get_or_init(|| std::env::var_os("PHX_KEEP_FONT_PAGES").is_some()) {
         return;
     }
-    let Ok(maps) = std::fs::read_to_string("/proc/self/maps") else { return };
-    for line in maps.lines() {
-        let mut fields = line.split_whitespace();
-        let Some(range) = fields.next() else { continue };
-        let Some(perms) = fields.next() else { continue };
-        if !perms.starts_with('r') || fields.nth(2).is_none() {
-            continue;
-        }
-        let Some((start, end)) = range.split_once('-') else { continue };
-        let Some(rest) = fields.next() else { continue };
-        let mut path = rest.to_string();
-        for more in fields {
-            path.push(' ');
-            path.push_str(more);
-        }
-        if !path.contains('/') {
-            continue;
-        }
-        let Some(ext) = path.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()) else { continue };
-        if !EXT.contains(&ext.as_str()) {
-            continue;
-        }
-        let (Ok(start), Ok(end)) = (usize::from_str_radix(start, 16), usize::from_str_radix(end, 16)) else { continue };
-        // SAFETY: the range comes from this process's own mapping table; dropping the resident pages of a read-only
-        // private file mapping only makes the next access read them from the file again.
+    let Some(maps) = font_maps().lock().ok().map(|m| m.clone()) else { return };
+    for (start, len) in maps {
+        // SAFETY: a never-unmapped read-only private file mapping from `map_file`; dropped pages are reread from
+        // the file, so this needs font files replaced by rename, never rewritten in place.
         unsafe {
-            libc::madvise(start as *mut libc::c_void, end.saturating_sub(start), libc::MADV_DONTNEED);
+            libc::madvise(start as *mut libc::c_void, len, libc::MADV_DONTNEED);
         }
     }
 }
@@ -177,3 +184,32 @@ pub fn trim_font_pages() {}
 
 #[cfg(all(any(feature = "memprof", not(feature = "mimalloc")), not(all(target_os = "linux", target_env = "gnu"))))]
 fn trim() {}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    // Not `mincore`: for file mappings it reports the page cache, not this process's pages.
+    fn resident_pages(data: &[u8]) -> usize {
+        use std::io::{Read, Seek, SeekFrom};
+        // SAFETY: sysconf only reads a system constant.
+        let page = usize::try_from(unsafe { libc::sysconf(libc::_SC_PAGESIZE) }).unwrap();
+        let pages = data.len().div_ceil(page);
+        let mut f = std::fs::File::open("/proc/self/pagemap").unwrap();
+        f.seek(SeekFrom::Start((data.as_ptr() as usize / page * 8) as u64)).unwrap();
+        let mut buf = vec![0u8; pages * 8];
+        f.read_exact(&mut buf).unwrap();
+        buf.as_chunks::<8>().0.iter().filter(|e| u64::from_le_bytes(**e) >> 63 == 1).count()
+    }
+
+    #[test]
+    fn trimmed_font_map_reads_back_from_the_file() {
+        let path = std::env::temp_dir().join(format!("phx-map-{}.ttf", std::process::id()));
+        std::fs::write(&path, vec![0x5a_u8; 3 * 4096 + 7]).unwrap();
+        let data = super::map_file(&path).unwrap();
+        assert!(data.iter().all(|b| *b == 0x5a));
+        assert!(resident_pages(data) > 0, "reading the mapping left no page resident");
+        super::trim_font_pages();
+        assert_eq!(resident_pages(data), 0, "trim_font_pages left pages of the mapping resident");
+        assert!(data.iter().all(|b| *b == 0x5a));
+        let _ = std::fs::remove_file(&path);
+    }
+}

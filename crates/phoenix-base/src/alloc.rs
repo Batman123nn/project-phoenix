@@ -3,10 +3,13 @@ use std::ffi::c_void;
 
 use libmimalloc_sys as mi;
 
+// `mi_option_e` positions in mimalloc v3's mimalloc.h; v2 numbers them differently.
+const MI_MAJOR: i32 = 3;
 const OPTION_PURGE_DELAY: i32 = 15;
 const OPTION_PAGE_COMMIT_ON_DEMAND: i32 = 40;
 const OPTION_PAGE_RECLAIM_ON_FREE: i32 = 35;
 const OPTION_VISIT_ABANDONED: i32 = 28;
+const OPTION_ALLOW_THP: i32 = 43;
 
 pub struct PhoenixAlloc;
 
@@ -45,8 +48,19 @@ pub fn init() {
     let commit = option("PHX_MI_COMMIT_ON_DEMAND", 1);
     let reclaim = option("PHX_MI_RECLAIM_ON_FREE", 1);
     let visit = option("PHX_MI_VISIT_ABANDONED", 1);
+    // Transparent huge pages back the arenas in 2 MiB pieces and purge only whole 2 MiB
+    // ranges: 242 MB RSS against 183 MB without, demo account at rest after 60 s. This stops
+    // mimalloc asking for them; `memory::tune_allocator` turns them off for the process.
+    let thp = option("PHX_MI_ALLOW_THP", i32::from(std::env::var("PHX_ALLOW_THP").is_ok_and(|v| v == "1")));
+    // SAFETY: `mi_version` only reads a constant.
+    let version = unsafe { mi::mi_version() };
+    if version / 10000 != MI_MAJOR {
+        eprintln!("discord-phoenix: mimalloc {version} is not v{MI_MAJOR}, leaving its options at their defaults");
+        return;
+    }
     // SAFETY: the option API only changes allocator tuning and `init` runs
     unsafe {
+        mi::mi_option_set(OPTION_ALLOW_THP, thp.into());
         mi::mi_option_set(OPTION_PURGE_DELAY, purge.into());
         mi::mi_option_set(OPTION_PAGE_COMMIT_ON_DEMAND, commit.into());
         mi::mi_option_set(OPTION_PAGE_RECLAIM_ON_FREE, reclaim.into());
@@ -88,6 +102,13 @@ mod tests {
             a.dealloc(p, big);
             a.dealloc(z, zeroed);
         }
+    }
+
+    #[test]
+    fn linked_mimalloc_matches_the_option_numbers() {
+        // SAFETY: `mi_version` only reads a constant.
+        let version = unsafe { mi::mi_version() };
+        assert_eq!(version / 10000, MI_MAJOR, "mimalloc {version}: recheck the OPTION_* numbers against its mimalloc.h");
     }
 
     #[test]
