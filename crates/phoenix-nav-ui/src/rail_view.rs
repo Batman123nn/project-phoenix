@@ -298,11 +298,32 @@ pub fn unread_dm_items<H: RailHost>(app: &H, entity: &Entity<H>) -> Vec<AnyEleme
             let id = ch.id;
             let key = id.0;
             let hover = hovered(key);
-            let u = ch.voice_users.first().and_then(|u| app.user(*u));
+            let extra = app.nav().extras.get(&id);
+            let is_group = extra.is_some_and(|e| e.recipients > 1 || e.group_icon.is_some());
+            let u = (!is_group).then(|| ch.voice_users.first().and_then(|u| app.user(*u))).flatten();
             let name = u.map(|u| u.display_name.clone()).unwrap_or_else(|| ch.name.clone());
+            let kind = if is_group { phoenix_ui_kit::a11y::Kind::GroupDm } else { phoenix_ui_kit::a11y::Kind::Dm };
+            let members = extra.map_or(0, |e| (e.recipients + 1) as u32);
+            let icon_el: AnyElement = if is_group {
+                match extra.and_then(|e| e.group_icon.clone()) {
+                    Some(ImageRef::Url(url)) => gpui::img(url).size(z(ICON)).rounded_full().flex_none().into_any_element(),
+                    _ => div()
+                        .size(z(ICON))
+                        .flex_none()
+                        .rounded_full()
+                        .bg(c(phoenix_theme::DEFAULT_AVATAR[(id.0 % 5) as usize]))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(icon(Icon::Members, 22., gpui::white()))
+                        .into_any_element(),
+                }
+            } else {
+                phoenix_ui_kit::avatar::avatar(u, ICON)
+            };
             let e = entity.clone();
             a11y::named(row(("rail-dm", id.0), key, entity).tag(move || format!("guildsnav___{}", id.0)), gpui::Role::TreeItem, || {
-                phoenix_ui_kit::a11y::channel(phoenix_ui_kit::a11y::Kind::Dm, &name, &phoenix_ui_kit::a11y::ChannelInfo { mentions: ch.mentions, unread: ch.unread, ..Default::default() })
+                phoenix_ui_kit::a11y::channel(kind, &name, &phoenix_ui_kit::a11y::ChannelInfo { mentions: ch.mentions, unread: ch.unread, members, ..Default::default() })
             })
                 .on_click(move |_, _, cx| {
                     e.update(cx, |a, cx| {
@@ -311,7 +332,7 @@ pub fn unread_dm_items<H: RailHost>(app: &H, entity: &Entity<H>) -> Vec<AnyEleme
                     })
                 })
                 .child(pill(key, app.selected_guild().is_none() && app.selected_channel() == Some(id), hover, ch.mentions > 0))
-                .child(masked(ICON, false, phoenix_ui_kit::avatar::avatar(u, ICON), voice_badge(app.dm_media(id)), count(ch.mentions)))
+                .child(masked(ICON, false, icon_el, voice_badge(app.dm_media(id)), count(ch.mentions)))
                 .when(hover, |d| d.child(right_tooltip(name, ICON)))
                 .into_any_element()
         })
