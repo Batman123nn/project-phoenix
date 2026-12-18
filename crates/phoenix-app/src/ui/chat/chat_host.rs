@@ -158,7 +158,12 @@ impl phoenix_chat_ui::header::ChatHeaderHost for PhoenixApp {
         self.view.show_members && (self.sel.guild.is_none() || crate::ui::chat::members_fit())
     }
     fn hdr_ring_call(&mut self, ch: Id, cx: &mut Context<Self>) {
-        self.blocked_write(crate::actions::guard::GuardedWrite::ring_call(ch.0), cx);
+        self.join_voice(Some(ch), cx);
+        crate::ui::call_view::show(ch);
+        if crate::actions::guard::writes_enabled() {
+            self.blocked_write(crate::actions::guard::GuardedWrite::ring_call(ch.0), cx);
+        }
+        cx.notify();
     }
     fn hdr_toggle_pins(&mut self, cx: &mut Context<Self>) {
         PhoenixApp::toggle_pins(self, cx)
