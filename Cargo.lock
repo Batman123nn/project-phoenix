@@ -3372,7 +3372,7 @@ dependencies = [
 [[package]]
 name = "gpui-base"
 version = "0.10.0"
-source = "git+https://github.com/RoxasYTB/project-phoenix?rev=5ca1e8fb8aa855d86c9828cbb6073ad9ab75bb0c#5ca1e8fb8aa855d86c9828cbb6073ad9ab75bb0c"
+source = "git+https://github.com/RoxasYTB/project-phoenix?rev=3af4d2708433f3cd3f6929dcbf7080e0df8bc3b4#3af4d2708433f3cd3f6929dcbf7080e0df8bc3b4"
 dependencies = [
  "aho-corasick",
  "anyhow",
@@ -5011,6 +5011,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "keyboard-types"
+version = "0.8.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0fbe853b403ae61a04233030ae8a79d94975281ed9770a1f9e246732b534b28d"
+dependencies = [
+ "bitflags 2.13.2",
+ "serde",
+]
+
+[[package]]
 name = "keyring"
 version = "3.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5875,6 +5885,26 @@ checksum = "bb85c154ba489f01b25c0d36ae69a87e4a1c73a72631fc6c0eb6dde34a73e44b"
 dependencies = [
  "num-traits",
  "pxfm",
+]
+
+[[package]]
+name = "muda"
+version = "0.22.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a5073c48b89ec3e90a41614d8cce4872454709a1247ff1dd7e78796fd7ff6343"
+dependencies = [
+ "block2 0.6.2",
+ "crossbeam-channel",
+ "dpi",
+ "keyboard-types",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-core-foundation",
+ "objc2-foundation 0.3.2",
+ "objc2-ui-kit",
+ "png 0.18.1",
+ "thiserror 2.0.21",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -7566,6 +7596,7 @@ dependencies = [
  "tauri-winrt-notification",
  "tokio",
  "tracing",
+ "tray-icon",
  "tungstenite",
  "wayland-client",
  "wayland-protocols",
@@ -8154,7 +8185,7 @@ name = "phoenix-voice"
 version = "0.1.0"
 dependencies = [
  "aes-gcm",
- "ashpd 0.14.3",
+ "ashpd 0.13.13",
  "audiopus",
  "chacha20poly1305",
  "cpal",
@@ -11596,6 +11627,24 @@ checksum = "1ad61aed86bc3faea4300c7aee358b4c6d0c8d6ccc36524c96e4c92ccf26e77e"
 dependencies = [
  "num-integer",
  "strength_reduce",
+]
+
+[[package]]
+name = "tray-icon"
+version = "0.28.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0c4ea5f492c12baa44222dfec8412992f5f5ddec759282c5d270e52ab0211ebd"
+dependencies = [
+ "crossbeam-channel",
+ "muda",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation 0.3.2",
+ "png 0.18.1",
+ "thiserror 2.0.21",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

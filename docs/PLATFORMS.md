@@ -9,7 +9,7 @@ Status as of 2026-11-30. Legend: ✅ works, 🟡 partial or untested, ❌ missin
 | Area | Linux | Windows | Notes |
 |---|---|---|---|
 | Window frame and title bar | ✅ client decorations on Wayland, server decorations elsewhere | ✅ client-drawn, like the official client | `ui/title_bar.rs`: minimize, maximize and close are drawn by Phoenix and mapped to `WindowControlArea::{Min,Max,Close}` so Windows handles hit testing, Snap Layouts and the system menu. The drag region covers the bar outside the buttons. The maximize glyph does not switch to the "restore" glyph when maximized yet. |
-| Close button behaviour | ✅ saves the chat position, honours "minimize to tray" | 🟡 | On Windows the close button goes through the OS (`WM_CLOSE`) and ends in `on_window_should_close`; "minimize to tray" has no effect because there is no tray (below). |
+| Close button behaviour | ✅ saves the chat position, honours "minimize to tray" | 🟡 (added 2026-12-19, untested) | With "minimize to tray" on, both close paths (`on_window_should_close` and the title bar X) call `tray::hide`. Windows hides the window with `ShowWindow(SW_HIDE)` and shows it again from the tray. Wayland cannot hide a toplevel, so Linux closes the window, keeps the `PhoenixApp` entity in a global and mounts it in a new window (`phoenix-app/src/tray.rs`). |
 | UI font (gg sans) | ✅ | ✅ | gg sans is extracted at runtime from the local Discord install or cache, same code path on every OS. |
 | Font fallback | ✅ fontconfig (`fc-match`) | ✅ DirectWrite native fallback | `fonts/fallback.rs`: `fc-match` is never called on Windows. The CSS stack `gg sans, Noto Sans, Helvetica Neue, Helvetica, Arial` ends in Arial on a stock Windows install, like the official client. Script fonts per locale include Yu Gothic, Malgun Gothic, Microsoft YaHei/JhengHei, Leelawadee UI, Nirmala UI and Segoe UI. |
 | Code block font | ✅ | ✅ (fixed 2026-11-30) | Without fontconfig the code font used to fall back to "DejaVu Sans Mono", which Windows does not ship. It now falls back to Consolas, the first font of Discord's code stack present on Windows. |
@@ -17,7 +17,7 @@ Status as of 2026-11-30. Legend: ✅ works, 🟡 partial or untested, ❌ missin
 | Local Discord install (build number, splash, sounds, icons) | ✅ | ✅ (fixed 2026-11-30) | Splash and resources scan `%LOCALAPPDATA%\Discord*\app-*\resources`. Icons and fonts scan `%APPDATA%\discord*\Cache\Cache_Data`. The build-info probe now also looks at `%LOCALAPPDATA%\Discord` (its `app-x.y.z` folders) and `%APPDATA%\discord`, so the client build number matches the installed client. |
 | Token storage | ✅ Secret Service | 🟡 Windows Credential Manager | `keyring` with `windows-native`. Untested by the main developers. |
 | Notifications | ✅ D-Bus, actions, click to open, close by tag | 🟡 | `notify-rust` (WinRT toast) with title and body only. No click action, no "clear when read": both need a registered AppUserModelID (Start menu shortcut) and the `windows` crate `ToastNotification` API with an `Activated` handler, which cannot be tested without a Windows machine. |
-| System tray and taskbar badge | ✅ StatusNotifierItem, Unity launcher count | ❌ | `tray.rs` is D-Bus only and is skipped on other platforms. Needs a `Shell_NotifyIcon` backend, and `ITaskbarList3::SetOverlayIcon` for the unread badge (the count to show is already computed by `tray::unread_icon` and the launcher count). The tray icons should come from `%LOCALAPPDATA%\Discord\app-*\modules\discord_desktop_core-*\discord_desktop_core\app\images\systemtray`. |
+| System tray and taskbar badge | ✅ StatusNotifierItem, Unity launcher count | 🟡 tray icon (added 2026-12-19, untested) | `tray/windows.rs` uses `tray-icon`, built on GPUI's main thread so its message loop drives it. Same menu as Linux. The unread state draws a red dot on the app icon. No taskbar badge yet (`ITaskbarList3::SetOverlayIcon`), and the Discord client's own tray icons are not used. |
 | Idle detection (auto "Idle" status) | ✅ Wayland `ext-idle-notify` | 🟡 (added 2026-11-30, untested) | `phoenix-base/src/idle.rs` polls `GetLastInputInfo` every 5 s and fires each timeout once (`poll_changes`, unit tested). Screen lock is still Linux only (logind). |
 | Global hotkeys (push to talk, mute, deafen) | ✅ XDG portal `GlobalShortcuts` | 🟡 | Windows backend in `keybinds.rs` and `phoenix-voice` (`windows-sys` keyboard APIs). Untested by the main developers. |
 | Voice audio | ✅ cpal (PipeWire/ALSA) | 🟡 cpal (WASAPI) | Same code. Device names and default device switching are untested. |
@@ -48,7 +48,10 @@ Requirements:
 
 - Windows 10 21H2 or later, x86_64.
 - Rust stable through `rustup`, with the MSVC toolchain (`x86_64-pc-windows-msvc`). The GNU target is not supported for release builds.
-- Visual Studio 2022 Build Tools with the "Desktop development with C++" workload (MSVC linker and Windows SDK).
+- Visual Studio 2026 Build Tools with the "Desktop development with C++" workload (MSVC linker and Windows SDK).
+- NASM and CMake, for BoringSSL (`btls-sys`).
+- LLVM, for bindgen's libclang. Set `LIBCLANG_PATH=C:\Program Files\LLVM\bin`.
+- CMake 4.4 detects NASM 3.x as "MSVC", which breaks `btls-sys`. Work around it from a `vcvars64` shell, with `CMAKE_GENERATOR=Ninja` and a toolchain file (passed through `CMAKE_TOOLCHAIN_FILE`) that contains `set(CMAKE_ASM_NASM_COMPILER_ID NASM CACHE STRING "" FORCE)`.
 - Git. Long paths help: `git config --global core.longpaths true`.
 - Optional, for parity assets: the official Discord client installed and opened once, so `%LOCALAPPDATA%\Discord` and `%APPDATA%\discord\Cache` exist. Phoenix reads fonts, icons and sounds from there at runtime and never ships them.
 

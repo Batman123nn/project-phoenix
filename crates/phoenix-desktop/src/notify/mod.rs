@@ -614,7 +614,7 @@ fn on_click<H: crate::host::DesktopHost>(c: dbus::Click, cx: &mut gpui::App) {
     if let Some(t) = c.token {
         crate::activation::provide(t);
     }
-    crate::tray::activate(cx);
+    crate::tray::activate::<H>(cx);
     let Some(app) = cx.try_global::<crate::tray::Target<H>>().and_then(|t| t.0.upgrade()) else { return };
     app.update(cx, |a, cx| a.open_notification(c.target, cx));
 }
