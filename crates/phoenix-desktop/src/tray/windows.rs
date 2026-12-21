@@ -81,7 +81,6 @@ pub(super) fn serve(tx: mpsc::UnboundedSender<Cmd>, mut states: mpsc::UnboundedR
         Some(i) => tray.with_icon(i),
         None => tray,
     };
-    // Built on gpui's main thread: its GetMessageW loop pumps the tray's hidden window.
     let tray = match tray.build() {
         Ok(t) => t,
         Err(e) => {
@@ -149,9 +148,9 @@ pub fn hide(window: &mut Window, _: &mut App) {
         return;
     };
     HIDDEN.store(h, Ordering::Relaxed);
-    // Async so the window proc does not re-enter gpui while the app is borrowed.
     // SAFETY: `h` is the live HWND of this gpui window.
-    let _ = unsafe { ShowWindowAsync(HWND(h as *mut _), SW_HIDE) };
+    let posted = unsafe { ShowWindowAsync(HWND(h as *mut _), SW_HIDE) };
+    tracing::info!(hwnd = h, posted = posted.as_bool(), "hiding the main window to the tray");
 }
 
 pub(super) fn activate(cx: &mut App) {

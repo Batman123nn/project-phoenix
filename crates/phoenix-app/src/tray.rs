@@ -8,7 +8,6 @@ pub fn activate(cx: &mut gpui::App) {
     phoenix_desktop::tray::activate::<crate::app::PhoenixApp>(cx);
 }
 
-// Wayland cannot hide a toplevel, so the window is closed and the view kept alive to remount later.
 #[cfg(target_os = "linux")]
 struct Parked {
     view: gpui::Entity<crate::app::PhoenixApp>,
@@ -25,7 +24,6 @@ pub fn hide(w: &mut gpui::Window, cx: &mut gpui::App) {
         return;
     };
     let unfocus = view.clone();
-    // Deferred: the title bar X calls this while the view is already being updated.
     cx.defer(move |cx| unfocus.update(cx, |a, cx| a.set_window_focused(false, cx)));
     cx.set_global(Parked { view, bounds: w.window_bounds() });
     cx.set_quit_mode(gpui::QuitMode::Explicit);

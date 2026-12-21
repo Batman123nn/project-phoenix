@@ -164,6 +164,7 @@ pub(crate) fn mount(view: gpui::Entity<app::PhoenixApp>, window: &mut gpui::Wind
             view.update(cx, |app, _| app.persist_chat_position());
         }
         let hide = tray::running() && weak.upgrade().is_some_and(|v| v.read(cx).prefs.local.minimize_to_tray);
+        tracing::info!(hide, "main window close requested");
         if hide {
             tray::hide(w, cx);
         }
