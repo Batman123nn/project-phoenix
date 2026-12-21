@@ -995,6 +995,11 @@ impl WindowsWindowInner {
             return drag_area;
         }
 
+        // Caption buttons beat the top resize band, or the button's top strip resizes instead of clicking.
+        if matches!(drag_area, Some(a) if a == HTCLOSE as isize || a == HTMAXBUTTON as isize || a == HTMINBUTTON as isize) {
+            return drag_area;
+        }
+
         let dpi = unsafe { GetDpiForWindow(handle) };
         // We do not use the OS title bar, so the default `DefWindowProcW` will only register a 1px edge for resizes
         // We need to calculate the frame thickness ourselves and do the hit test manually.
