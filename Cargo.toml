@@ -43,5 +43,5 @@ gpui-pre = { git = "https://github.com/RoxasYTB/project-phoenix", rev = "5ca1e8f
 gpui-pre-wgpu = { git = "https://github.com/RoxasYTB/project-phoenix", rev = "5ca1e8fb8aa855d86c9828cbb6073ad9ab75bb0c" }
 gpui-base = { git = "https://github.com/RoxasYTB/project-phoenix", rev = "3af4d2708433f3cd3f6929dcbf7080e0df8bc3b4" }
 gpui-pre-linux = { git = "https://github.com/RoxasYTB/project-phoenix", rev = "5ca1e8fb8aa855d86c9828cbb6073ad9ab75bb0c" }
-gpui-pre-windows = { git = "https://github.com/RoxasYTB/project-phoenix", rev = "5ca1e8fb8aa855d86c9828cbb6073ad9ab75bb0c" }
+gpui-pre-windows = { git = "https://github.com/Batman123nn/project-phoenix", rev = "3d17bf05c4986796de2dbfba584de686c1350f4c" }
 cosmic-text = { path = "vendor/cosmic-text" }
