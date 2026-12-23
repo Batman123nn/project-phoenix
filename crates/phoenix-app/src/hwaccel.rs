@@ -65,6 +65,41 @@ pub fn only_nvidia_gpus(drm: &Path) -> bool {
     !vendors.is_empty() && vendors.iter().all(|v| v == "0x10de")
 }
 
+const OFFLOAD_VARS: &[&str] = &["__NV_PRIME_RENDER_OFFLOAD", "DRI_PRIME", "ZED_DEVICE_ID", "PHX_ALL_GPUS"];
+
+fn card_vendors(drm: &Path) -> Vec<(String, bool)> {
+    let Ok(it) = std::fs::read_dir(drm) else { return Vec::new() };
+    it.flatten()
+        .filter(|e| e.file_name().to_str().is_some_and(|n| n.starts_with("card") && !n.contains('-')))
+        .filter_map(|e| {
+            let dev = e.path().join("device");
+            let vendor = std::fs::read_to_string(dev.join("vendor")).ok()?.trim().to_ascii_lowercase();
+            let boot = std::fs::read_to_string(dev.join("boot_vga")).is_ok_and(|b| b.trim() == "1");
+            Some((vendor, boot))
+        })
+        .collect()
+}
+
+pub fn display_gpu_is_not_nvidia(drm: &Path) -> bool {
+    let cards = card_vendors(drm);
+    cards.iter().any(|(v, _)| v == "0x10de") && cards.iter().any(|(v, boot)| *boot && v != "0x10de")
+}
+
+pub fn skip_nvidia_env(icd_dirs: &[&Path], egl_dirs: &[&Path], skip: bool) -> Vec<(&'static str, String)> {
+    if !skip {
+        return Vec::new();
+    }
+    let others = |n: &str| n.ends_with(".json") && !n.starts_with("nvidia_icd") && !n.starts_with("lvp_icd");
+    if first_named(icd_dirs, others).is_none() {
+        return Vec::new();
+    }
+    let mut v = vec![("VK_LOADER_DRIVERS_DISABLE", "nvidia_icd*".to_owned())];
+    if let Some(egl) = first_named(egl_dirs, |n| n.contains("mesa") && n.ends_with(".json")) {
+        v.push(("__EGL_VENDOR_LIBRARY_FILENAMES", egl.to_string_lossy().into_owned()));
+    }
+    v
+}
+
 pub fn apply_at_startup() {
     let dirs: Vec<&Path> = ICD_DIRS.iter().map(Path::new).collect();
     if enabled(&crate::ui::settings::LocalPrefs::load()) {
@@ -72,8 +107,13 @@ pub fn apply_at_startup() {
             return;
         }
         let egl: Vec<&Path> = EGL_VENDOR_DIRS.iter().map(Path::new).collect();
-        let nvidia_only = Path::new("/proc/driver/nvidia/version").exists() && only_nvidia_gpus(Path::new("/sys/class/drm"));
-        set_startup_env(nvidia_only_env(&dirs, &egl, nvidia_only));
+        let drm = Path::new("/sys/class/drm");
+        let nvidia_only = Path::new("/proc/driver/nvidia/version").exists() && only_nvidia_gpus(drm);
+        let mut env = nvidia_only_env(&dirs, &egl, nvidia_only);
+        if env.is_empty() && !OFFLOAD_VARS.iter().any(|k| std::env::var_os(k).is_some()) {
+            env = skip_nvidia_env(&dirs, &egl, display_gpu_is_not_nvidia(drm));
+        }
+        set_startup_env(env);
         return;
     }
     set_startup_env(software_env(lavapipe_icd(&dirs).as_deref()).into_iter().filter(|(k, _)| std::env::var_os(k).is_none()).collect());
@@ -149,6 +189,46 @@ mod tests {
         std::fs::create_dir_all(d.join("card0/device")).unwrap();
         std::fs::write(d.join("card0/device/vendor"), "0x8086\n").unwrap();
         assert!(!only_nvidia_gpus(&d));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn skips_nvidia_only_when_the_boot_display_gpu_is_another_vendor() {
+        let d = std::env::temp_dir().join(format!("phoenix-hybrid-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let card = |name: &str, vendor: &str, boot: Option<&str>| {
+            std::fs::create_dir_all(d.join(name).join("device")).unwrap();
+            std::fs::write(d.join(name).join("device/vendor"), format!("{vendor}\n")).unwrap();
+            if let Some(b) = boot {
+                std::fs::write(d.join(name).join("device/boot_vga"), format!("{b}\n")).unwrap();
+            }
+        };
+        card("card0", "0x10de", None);
+        assert!(!display_gpu_is_not_nvidia(&d), "NVIDIA alone");
+        card("card1", "0x1002", Some("0"));
+        assert!(!display_gpu_is_not_nvidia(&d), "the AMD card does not drive the boot display");
+        std::fs::write(d.join("card1/device/boot_vga"), "1\n").unwrap();
+        assert!(display_gpu_is_not_nvidia(&d), "hybrid laptop, display on the AMD iGPU");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn skip_nvidia_env_needs_another_hardware_vulkan_driver() {
+        let d = std::env::temp_dir().join(format!("phoenix-skipnv-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("icd")).unwrap();
+        std::fs::create_dir_all(d.join("egl")).unwrap();
+        let (icd, egl) = (d.join("icd"), d.join("egl"));
+        std::fs::write(icd.join("nvidia_icd.json"), "{}").unwrap();
+        std::fs::write(icd.join("lvp_icd.x86_64.json"), "{}").unwrap();
+        assert!(skip_nvidia_env(&[icd.as_path()], &[egl.as_path()], true).is_empty(), "only NVIDIA and software Vulkan");
+        std::fs::write(icd.join("radeon_icd.json"), "{}").unwrap();
+        assert!(skip_nvidia_env(&[icd.as_path()], &[egl.as_path()], false).is_empty());
+        assert_eq!(skip_nvidia_env(&[icd.as_path()], &[egl.as_path()], true), vec![("VK_LOADER_DRIVERS_DISABLE", "nvidia_icd*".to_owned())]);
+        std::fs::write(egl.join("10_nvidia.json"), "{}").unwrap();
+        std::fs::write(egl.join("50_mesa.json"), "{}").unwrap();
+        let env = skip_nvidia_env(&[icd.as_path()], &[egl.as_path()], true);
+        assert_eq!(env[1], ("__EGL_VENDOR_LIBRARY_FILENAMES", egl.join("50_mesa.json").to_string_lossy().into_owned()));
         let _ = std::fs::remove_dir_all(&d);
     }
 

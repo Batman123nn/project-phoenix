@@ -69,8 +69,16 @@ impl BootHost for PhoenixApp {
     }
 }
 
-pub fn render(app: &mut PhoenixApp, window: &mut Window, _cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
-    phoenix_shell_ui::boot::render(app, window)
+pub fn render(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
+    static FIRST: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+    let was_showing = app.boot().showing();
+    let out = phoenix_shell_ui::boot::render(app, window);
+    if !app.boot().showing() && (was_showing || FIRST.swap(false, std::sync::atomic::Ordering::Relaxed))
+        && let Some(spinner) = PhoenixApp::boot_spinner()
+    {
+        spinner.remove_asset(cx);
+    }
+    out
 }
 
 #[cfg(test)]

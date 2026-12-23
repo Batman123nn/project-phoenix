@@ -68,16 +68,16 @@ async fn open(kind: Kind) -> ashpd::Result<Opened> {
     }
     let proxy = Screencast::with_connection(conn).await?;
     let session = proxy.create_session(Default::default()).await?;
-    let types = match kind {
-        Kind::Screen => SourceType::MONITOR,
-        Kind::Window => SourceType::WINDOW,
-        Kind::Any => SourceType::MONITOR | SourceType::WINDOW,
+    let types: ashpd::enumflags2::BitFlags<SourceType> = match kind {
+        Kind::Screen => SourceType::Monitor.into(),
+        Kind::Window => SourceType::Window.into(),
+        Kind::Any => SourceType::Monitor | SourceType::Window,
     };
     proxy
         .select_sources(
             &session,
             SelectSourcesOptions::default()
-                .set_cursor_mode(CursorMode::EMBEDDED)
+                .set_cursor_mode(CursorMode::Embedded)
                 .set_sources(types)
                 .set_multiple(false)
                 .set_persist_mode(PersistMode::DoNot),

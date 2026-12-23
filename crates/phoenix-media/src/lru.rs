@@ -21,6 +21,7 @@ const COLD_LEVEL: i32 = 1;
 const RECENT_CONTEXTS: usize = 14;
 const KEEP_FRAMES: u64 = 2;
 const KEEP_FOR: Duration = Duration::from_secs(5);
+const FORGET_AFTER: Duration = Duration::from_secs(45);
 const MAX_FAILED_ITEMS: usize = 512;
 const SWEEP_EVERY: u64 = 64;
 
@@ -360,9 +361,14 @@ impl LruImageCache {
             keep
         });
         let current = CONTEXT.get();
+        let mut victims = Vec::new();
         for (k, e) in &mut self.items {
             let off = e.off_screen();
             let idle = *k != protected && e.used.elapsed() >= KEEP_FOR && (off || e.frame < fresh);
+            if idle && e.used.elapsed() >= FORGET_AFTER {
+                victims.push(*k);
+                continue;
+            }
             let settle = idle && e.held().is_some_and(|(img, _)| settles(e.context, current, off, &img, 2));
             if settle
                 && e.still.is_some()
@@ -387,7 +393,7 @@ impl LruImageCache {
                 entries.push(Candidate { tier, frame: e.frame, key: *k, bytes });
             }
         }
-        let victims = select_evictions(&mut entries, self.budget, self.recent_extra);
+        victims.extend(select_evictions(&mut entries, self.budget, self.recent_extra));
         for k in victims {
             READY.with_borrow_mut(|r| r.remove(&k));
             if let Some(mut e) = self.items.remove(&k) {

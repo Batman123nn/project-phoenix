@@ -316,6 +316,14 @@ impl FontSystem {
 
     /// Get a font by its ID and weight.
     pub fn get_font(&mut self, id: fontdb::ID, weight: fontdb::Weight) -> Option<Arc<Font>> {
+        if let Some(font) = self.font_cache.get(&(id, weight)) {
+            return font.clone();
+        }
+        let shared = self
+            .font_cache
+            .iter()
+            .find_map(|((i, _), f)| (*i == id).then_some(f.as_ref()).flatten())
+            .map(|f| f.shaper_data());
         self.font_cache
             .entry((id, weight))
             .or_insert_with(|| {
@@ -323,7 +331,7 @@ impl FontSystem {
                 unsafe {
                     self.db.make_shared_face_data(id);
                 }
-                if let Some(font) = Font::new(&self.db, id, weight) {
+                if let Some(font) = Font::new_shared(&self.db, id, weight, shared) {
                     Some(Arc::new(font))
                 } else {
                     log::warn!(

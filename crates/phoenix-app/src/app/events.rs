@@ -37,6 +37,7 @@ impl PhoenixApp {
                 if cx.has_global::<crate::ui::pickers::Pickers>() {
                     crate::ui::pickers::load_frecency(self, cx);
                 }
+                crate::memory::release_soon();
             }
             AppEvent::MessageCreate(m) => {
                 ui::call_toasts::on_message(self, &m, cx);

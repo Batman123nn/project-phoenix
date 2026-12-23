@@ -26,7 +26,7 @@ mod system;
 
 struct OwnedFaceData {
     data: Arc<dyn AsRef<[u8]> + Send + Sync>,
-    shaper_data: harfrust::ShaperData,
+    shaper_data: Arc<harfrust::ShaperData>,
     shaper_instance: harfrust::ShaperInstance,
     metrics: Metrics,
 }
@@ -102,6 +102,10 @@ impl Font {
         &self.harfrust.borrow_owner().metrics
     }
 
+    pub(crate) fn shaper_data(&self) -> Arc<harfrust::ShaperData> {
+        Arc::clone(&self.harfrust.borrow_owner().shaper_data)
+    }
+
     #[cfg(feature = "peniko")]
     pub fn as_peniko(&self) -> PenikoFont {
         self.data.clone()
@@ -120,6 +124,15 @@ impl Font {
 
 impl Font {
     pub fn new(db: &fontdb::Database, id: fontdb::ID, weight: fontdb::Weight) -> Option<Self> {
+        Self::new_shared(db, id, weight, None)
+    }
+
+    pub(crate) fn new_shared(
+        db: &fontdb::Database,
+        id: fontdb::ID,
+        weight: fontdb::Weight,
+        shaper_data: Option<Arc<harfrust::ShaperData>>,
+    ) -> Option<Self> {
         let info = db.face(id)?;
 
         let data = match &info.source {
@@ -200,7 +213,7 @@ impl Font {
         let (shaper_instance, shaper_data) = {
             (
                 harfrust::ShaperInstance::from_coords(&font_ref, location.coords().iter().copied()),
-                harfrust::ShaperData::new(&font_ref),
+                shaper_data.unwrap_or_else(|| Arc::new(harfrust::ShaperData::new(&font_ref))),
             )
         };
 
@@ -242,6 +255,15 @@ impl Font {
 
 #[cfg(test)]
 mod test {
+    #[test]
+    fn weights_of_one_face_share_shaper_data() {
+        let mut fs = crate::FontSystem::new();
+        let Some(id) = fs.db().faces().next().map(|f| f.id) else { return };
+        let a = fs.get_font(id, fontdb::Weight(400)).unwrap();
+        let b = fs.get_font(id, fontdb::Weight(700)).unwrap();
+        assert!(std::sync::Arc::ptr_eq(&a.shaper_data(), &b.shaper_data()));
+    }
+
     #[test]
     fn test_fonts_load_time() {
         use crate::FontSystem;
