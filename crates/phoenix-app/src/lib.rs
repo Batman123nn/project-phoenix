@@ -71,15 +71,18 @@ pub mod streamer;
 pub mod theme;
 pub use phoenix_model::thread_recent;
 pub mod tts;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 pub mod tray;
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", windows)))]
 pub mod tray {
     pub fn running() -> bool {
         false
     }
     pub fn spawn(_: &mut gpui::App) {}
     pub fn set_target(_: &mut gpui::App, _: gpui::WeakEntity<crate::app::PhoenixApp>) {}
+    pub fn hide(w: &mut gpui::Window, _: &mut gpui::App) {
+        w.minimize_window();
+    }
 }
 pub mod ui;
 pub mod updater;
@@ -148,20 +151,26 @@ pub fn open_main_window(backend: Arc<dyn backend::Backend>, cx: &mut App) -> Opt
         streamer::watch(view.downgrade(), cx);
         ui::device_suggest::watch(view.downgrade(), cx);
         tts::enable_output();
-        let weak = view.downgrade();
-        window.on_window_should_close(cx, move |w, cx| {
-            if let Some(view) = weak.upgrade() {
-                view.update(cx, |app, _| app.persist_chat_position());
-            }
-            let hide = tray::running() && w.window_controls().minimize && weak.upgrade().is_some_and(|v| v.read(cx).prefs.local.minimize_to_tray);
-            if hide {
-                w.minimize_window();
-            }
-            !hide
-        });
-        view.read(cx).focus.clone().focus(window, cx);
-        cx.new(|cx| Root::new(view, window, cx))
+        mount(view, window, cx)
     })
     .ok()
     .map(Into::into)
+}
+
+pub(crate) fn mount(view: gpui::Entity<app::PhoenixApp>, window: &mut gpui::Window, cx: &mut App) -> gpui::Entity<Root> {
+    let weak = view.downgrade();
+    window.on_window_should_close(cx, move |w, cx| {
+        if let Some(view) = weak.upgrade() {
+            view.update(cx, |app, _| app.persist_chat_position());
+        }
+        let hide = tray::running() && weak.upgrade().is_some_and(|v| v.read(cx).prefs.local.minimize_to_tray);
+        tracing::info!(hide, "main window close requested");
+        if hide {
+            tray::hide(w, cx);
+        }
+        !hide
+    });
+    view.update(cx, |app, cx| app.watch_window(window, cx));
+    view.read(cx).focus.clone().focus(window, cx);
+    cx.new(|cx| Root::new(view, window, cx))
 }

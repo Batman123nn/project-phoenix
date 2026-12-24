@@ -15,15 +15,6 @@ pub(super) fn wire(
     cx: &mut Context<PhoenixApp>,
 ) -> Wiring {
     let mut subs = Vec::new();
-    subs.push(cx.observe_window_activation(window, |this, window, cx| {
-        let active = window.is_window_active();
-        this.profile_fx_clock.set_active(active);
-        if !active {
-            ui::states::blur_all();
-        }
-        this.set_window_focused(active, cx);
-        cx.notify();
-    }));
     subs.extend(ui::pickers::install(composer, window, cx));
     subs.push(cx.subscribe_in(composer, window, |this, _, ev: &InputEvent, window, cx| {
         match ev {

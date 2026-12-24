@@ -108,6 +108,7 @@ pub struct PhoenixApp {
     pub view: phoenix_backend::state::view::ViewSlice,
     pub(crate) regions: Option<ui::region::Regions>,
     _subs: Vec<Subscription>,
+    window_sub: Option<Subscription>,
 }
 
 pub(crate) use resolver::Resolver;
@@ -182,7 +183,20 @@ impl PhoenixApp {
             login_ui: Default::default(),
             regions: None,
             _subs: subs,
+            window_sub: None,
         }
+    }
+
+    pub(crate) fn watch_window(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.window_sub = Some(cx.observe_window_activation(window, |this, window, cx| {
+            let active = window.is_window_active();
+            this.profile_fx_clock.set_active(active);
+            if !active {
+                ui::states::blur_all();
+            }
+            this.set_window_focused(active, cx);
+            cx.notify();
+        }));
     }
 
     pub fn apply_ready(&mut self, r: ReadyData, cx: &mut Context<Self>) {

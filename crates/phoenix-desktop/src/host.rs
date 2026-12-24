@@ -16,9 +16,10 @@ pub trait DesktopHost: Sized + 'static {
     fn voice_view(&self) -> VoiceView;
     fn ptt_cue_allowed(&self) -> bool;
     fn open_notification(&mut self, target: Target, cx: &mut Context<Self>);
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     fn tray_state(&self) -> crate::tray::TrayState;
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     fn tray_command(&mut self, cmd: crate::tray::Cmd, cx: &mut Context<Self>);
+    fn show_main(cx: &mut App);
     fn quit(cx: &mut App);
 }

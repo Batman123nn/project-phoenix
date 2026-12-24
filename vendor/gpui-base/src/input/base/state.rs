@@ -606,6 +606,8 @@ pub struct InputBaseState<M: InputModeKind> {
     pub(super) emit_events: bool,
 
     _subscriptions: Vec<Subscription>,
+    _window_subscriptions: Vec<Subscription>,
+    bound_window: gpui::AnyWindowHandle,
 
     pub(super) auto_scroll: AutoScroll,
 }
@@ -955,24 +957,8 @@ impl<M: InputModeKind> InputBaseState<M> {
             }),
             // Observe the blink cursor to repaint the view when it changes.
             cx.observe(&blink_cursor, |_, _, cx| cx.notify()),
-            // Blink the cursor when the window is active, pause when it's not.
-            cx.observe_window_activation(window, |input, window, cx| {
-                if !window.is_window_active() {
-                    input.cancel_mouse_gesture(cx);
-                }
-                if window.is_window_active() {
-                    let focus_handle = input.focus_handle.clone();
-                    if focus_handle.is_focused(window) {
-                        input.blink_cursor.update(cx, |blink_cursor, cx| {
-                            blink_cursor.start(cx);
-                        });
-                    }
-                }
-            }),
-            cx.observe_window_bounds(window, |input, _, cx| input.cancel_mouse_gesture(cx)),
-            cx.on_focus(&focus_handle, window, Self::on_focus),
-            cx.on_blur(&focus_handle, window, Self::on_blur),
         ];
+        let _window_subscriptions = Self::window_subscriptions(&focus_handle, window, cx);
 
         let text_style = window.text_style();
 
@@ -1064,6 +1050,8 @@ impl<M: InputModeKind> InputBaseState<M> {
             silent_replace_text: false,
             emit_events: true,
             _subscriptions,
+            _window_subscriptions,
+            bound_window: window.window_handle(),
             _pending_update: false,
             cursor_line_end_affinity: false,
             auto_scroll: AutoScroll::default(),
@@ -4079,6 +4067,39 @@ impl<M: InputModeKind> InputBaseState<M> {
             && window.is_window_active()
     }
 
+    fn window_subscriptions(focus_handle: &FocusHandle, window: &mut Window, cx: &mut Context<Self>) -> Vec<Subscription> {
+        vec![
+            // Blink the cursor when the window is active, pause when it's not.
+            cx.observe_window_activation(window, |input, window, cx| {
+                if !window.is_window_active() {
+                    input.cancel_mouse_gesture(cx);
+                }
+                if window.is_window_active() {
+                    let focus_handle = input.focus_handle.clone();
+                    if focus_handle.is_focused(window) {
+                        input.blink_cursor.update(cx, |blink_cursor, cx| {
+                            blink_cursor.start(cx);
+                        });
+                    }
+                }
+            }),
+            cx.observe_window_bounds(window, |input, _, cx| input.cancel_mouse_gesture(cx)),
+            cx.on_focus(focus_handle, window, Self::on_focus),
+            cx.on_blur(focus_handle, window, Self::on_blur),
+        ]
+    }
+
+    fn rebind_window(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.bound_window == window.window_handle() {
+            return;
+        }
+        self.bound_window = window.window_handle();
+        self._window_subscriptions = Self::window_subscriptions(&self.focus_handle.clone(), window, cx);
+        if self.focus_handle.is_focused(window) {
+            self.blink_cursor.update(cx, |cursor, cx| cursor.start(cx));
+        }
+    }
+
     fn on_focus(&mut self, _: &mut Window, cx: &mut Context<Self>) {
         self.blink_cursor.update(cx, |cursor, cx| {
             cursor.start(cx);
@@ -5241,6 +5262,7 @@ impl<M: InputModeKind> Focusable for InputBaseState<M> {
 
 impl<M: InputModeKind> Render for InputBaseState<M> {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.rebind_window(window, cx);
         // Before anything reads it: the element resolves this style during
         // layout and paint, and both happen after this call in the same frame.
         self.editor_style = self
@@ -5468,6 +5490,44 @@ mod tests {
             assert_eq!(state.value(), "hello");
             assert_eq!(state.display_map().wrap_row_count(), 1);
         });
+    }
+
+    #[gpui::test]
+    fn input_moved_to_a_new_window_still_reports_focus(cx: &mut TestAppContext) {
+        let view = InputView::build(cx, |state| state);
+        let input = view.input.clone();
+        let focused = Rc::new(Cell::new(0));
+        let seen = focused.clone();
+        let _subscription = cx.update(|cx| {
+            cx.subscribe(&input, move |_, event: &InputEvent, _| {
+                if matches!(event, InputEvent::Focus) {
+                    seen.set(seen.get() + 1);
+                }
+            })
+        });
+        view.window_handle
+            .update(cx, |_, window, _| window.remove_window())
+            .unwrap();
+        cx.run_until_parked();
+        let moved = input.clone();
+        let second = cx.update(|cx| {
+            cx.open_window(Default::default(), |_, cx| cx.new(|_| TestRoot(moved)))
+                .unwrap()
+        });
+        let mut visual = VisualTestContext::from_window(second.into(), cx);
+        visual.update(|window, cx| {
+            window.activate_window();
+            window.draw(cx).clear(cx);
+        });
+        visual.run_until_parked();
+        visual.update(|window, cx| {
+            input.update(cx, |state, cx| state.focus(window, cx));
+            window.draw(cx).clear(cx);
+        });
+        visual.run_until_parked();
+        assert_eq!(focused.get(), 1);
+        let cursor = input.read_with(&visual, |state, _| state.blink_cursor.clone());
+        assert!(cursor.read_with(&visual, |cursor, _| cursor.visible()));
     }
 
     #[gpui::test]

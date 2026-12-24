@@ -197,7 +197,10 @@ pub fn win_buttons<V: 'static>(cx: &mut Context<V>, on_close: fn(&mut V, &mut gp
                         .text_color(fg)
                         .group_hover("win-close", |s| s.text_color(c(tok(idx::CONTROL_CRITICAL_PRIMARY_ICON_DEFAULT)))),
                 )
-                .when(!cfg!(windows), |d| d.on_click(cx.listener(move |a, _, w, cx| on_close(a, w, cx)))),
+                .on_click(cx.listener(move |a, _, w, cx| {
+                    cx.stop_propagation();
+                    on_close(a, w, cx);
+                })),
         )
 }
 
